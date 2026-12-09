@@ -112,3 +112,22 @@ raised again as oversights. Outstanding work lives in GitHub issues.
   metrics, which the owner accepts the risk on, and the weak point is access to the
   Railway project itself, which the account baseline in #94 covers. Reopen if a worker
   ever holds anything more sensitive than counts, or if content-level data is added.
+
+- **Journal entries, daily reflections and mood, energy, focus, stress and meaning
+  tracking.** Decided on 2026-12-09 (#163). The final build opens a public site, and
+  these are the most private things the app was going to hold. Building them only to
+  keep them off the public site is not worth it for the finished project. Reopen only
+  as a private-only domain with its own decision.
+- **Computer activity and manually recorded iPhone Screen Time.** Decided on 2026-12-09
+  (#163). Dropped from the final build. Neither has a source that runs without the
+  owner's daily effort, and neither is wanted on the public site.
+- **A deliberate delay before data is published.** Decided on 2026-12-09 (#163). A
+  3-hour delay was proposed and dropped. The hourly sync workers already lag behind
+  real time, runs carry no location, and a delay is what would have forced a scheduled
+  copy instead of live views ([ADR 0002](adr/0002-public-site-reads-owner-run-views.md)).
+  The public site shows full run start times. Reopen only if the owner wants
+  "where I am now" to be less inferable.
+- **Unpublishing a single run, or a single domain on a day.** Decided on 2026-12-09
+  (#163). The only switch is a whole **Unpublished day**, which the owner does not
+  expect to use often. Finer switches add a table and a filter per domain for little
+  use.

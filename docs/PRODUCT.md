@@ -4,7 +4,7 @@ Personal Observability is a private, mobile-first web application for one person
 
 ## Purpose
 
-A single-user dashboard that brings together data that's normally scattered across separate apps, so patterns across health, work, and mood become visible in one place. It is not a multi-user product, and has no public-facing or social component.
+A single-user dashboard that brings together data that's normally scattered across separate apps, so patterns across health, work, and mood become visible in one place. It is not a multi-user product. A filtered part of the record is published on a read-only public site; everything else stays private (see [ADR 0002](adr/0002-public-site-reads-owner-run-views.md)).
 
 ## Data domains
 
@@ -30,7 +30,7 @@ for the exact status.
 - No OAuth integrations
 - No AI features
 - No payments
-- No public profiles or social features
+- No social features, and no public pages beyond the read-only public site
 - No unnecessary dependencies
 
 These are current-stage constraints, not permanent restrictions — revisit them as the roadmap progresses.
