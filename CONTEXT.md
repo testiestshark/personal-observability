@@ -56,7 +56,7 @@ An ended **Local day**, on or after the **MFP link date**, with no **Calories ea
 _Avoid_: Zero calories, missing intake
 
 **MFP link date**:
-2026-09-28, the first day MyFitnessPal passed food to Garmin. Before it, no day has **Calories eaten**, and that is expected rather than a gap in logging.
+2026-09-28, the first day MyFitnessPal passed food to Garmin. Before it, no day has **Calories eaten**, and that is expected rather than a gap in logging. After it, a day with no **Calories eaten** is unknown: nothing was logged, or the link broke. The two cannot be told apart, and neither one means nothing was eaten.
 
 ### GitHub
 
@@ -84,6 +84,10 @@ _Avoid_: Privacy mode, visibility
 **Worker run**:
 One completed scheduled pull of a source (Garmin, Hevy or GitHub) into the app. A run that finds nothing new still counts: it proves the pipeline is alive.
 _Avoid_: Sync (alone, when the watch could be meant), update, refresh
+
+**Failed run**:
+A **Worker run** that could not fetch or store a dataset the source is the only route to, such as Garmin's daily summary or its activities, or a Hevy workout. It is failed even if it stored everything else. Data that only decorates a record, such as splits or **Run weather**, is retried later and never fails a run.
+_Avoid_: Partial run, partial success
 
 **Device sync**:
 The moment the owner's Garmin watch last synced to Garmin Connect, which is the only way Garmin has new data to hand over. It happens when the owner opens the Garmin app, not on a schedule, so an old one means "open the app", not "something is broken".
