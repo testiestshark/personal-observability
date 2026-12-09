@@ -1,7 +1,8 @@
 # Personal Observability
 
-A private, single-user record of one person's activity, health and work, gathered
-from the providers that already hold it.
+A single-user record of one person's activity, health and work, gathered from the
+providers that already hold it. The record is private; a filtered part of it is
+**published** on the **public site**.
 
 ## Language
 
@@ -50,6 +51,10 @@ _Avoid_: Total calories (the former UI label), calories burned, TDEE
 The daily food-energy target the owner sets in MyFitnessPal, as it stood on that day. A goal change does not rewrite past days.
 _Avoid_: Target, budget, net calorie goal
 
+**Untracked food day**:
+An ended **Local day**, on or after the **MFP link date**, with no **Calories eaten**, while Garmin is known to be working for it: a Garmin **Worker run** completed after the day ended and Garmin has other daily data for that day. Today is never one, because food may still be logged. A day with no Calories eaten that fails these tests is a gap in the source, not an untracked day.
+_Avoid_: Zero calories, missing intake
+
 **MFP link date**:
 2026-09-28, the first day MyFitnessPal passed food to Garmin. Before it, no day has **Calories eaten**, and that is expected rather than a gap in logging. After it, a day with no **Calories eaten** is unknown: nothing was logged, or the link broke. The two cannot be told apart, and neither one means nothing was eaten.
 
@@ -96,3 +101,21 @@ _Avoid_: Out of date, outdated, offline
 
 **Local day**:
 The `Europe/London` calendar date a record counts towards, taken from when it started, never from when it was created or synced.
+
+### Publishing
+
+**Published**:
+Allowed to leave the private app: a field or record that may appear on the **public site**. Anything not explicitly published is private.
+_Avoid_: Public (alone, which also names the database schema), shared, visible
+
+**Published view**:
+A live, filtered window onto the private record, and the only thing the public site can read. It shows published fields of the owner's records, minus **Unpublished days**, as they stand now: there is no deliberate delay.
+_Avoid_: Snapshot, copy, export, public data
+
+**Public site**:
+The pages anyone can open without signing in.
+_Avoid_: Public profile, front end (for the whole app)
+
+**Unpublished day**:
+A **Local day** the owner has hidden from the public site. Everything that counts towards it is withheld from the published views, including the GitHub day with the same date, while the private record keeps it. It can be republished.
+_Avoid_: Deleted day, hidden data
