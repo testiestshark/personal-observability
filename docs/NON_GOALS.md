@@ -112,3 +112,20 @@ raised again as oversights. Outstanding work lives in GitHub issues.
   metrics, which the owner accepts the risk on, and the weak point is access to the
   Railway project itself, which the account baseline in #94 covers. Reopen if a worker
   ever holds anything more sensitive than counts, or if content-level data is added.
+
+- **A time of day for weigh-ins.** Accepted on 2026-12-09 (#161). Every weigh-in is
+  stamped at noon UTC, so the time it was taken is lost. Weight is a once-a-day value,
+  and noon UTC keeps the **Local day** correct in both GMT and BST. Reopen only if
+  more than one weigh-in a day becomes useful.
+- **Preparing for Hevy Pro lapsing.** Accepted on 2026-12-09 (#161). The Hevy API is
+  Pro-only, and what happens to an existing key when Pro ends is unverified
+  ([HEVY.md](integrations/HEVY.md)). Nothing is built ahead of time: if it lapses,
+  the sync fails, stored workouts stay, and the failure alert (#167) reports it.
+- **A second weather source, or a guarantee for run weather.** Accepted on 2026-12-09
+  (#161). Open-Meteo is free, keyless and unguaranteed, and its values are modelled,
+  not measured. Run weather only decorates a run, so an outage costs little
+  ([ADR 0001](adr/0001-run-weather-from-a-discarded-start-point.md)).
+- **Telling an unlogged day from a broken MyFitnessPal link.** Accepted on 2026-12-09
+  (#161). Calories eaten reach the app second-hand through Garmin, and a missing day
+  reads as unknown (see **MFP link date** in [CONTEXT.md](../CONTEXT.md)). Whether a
+  route the project controls is added is decided in #25, not here.
