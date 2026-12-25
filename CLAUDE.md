@@ -191,7 +191,8 @@ All permanent database changes must exist as version-controlled SQL migrations u
 **If the change touches table privileges or RLS, verify — locally and again against hosted, since their default privileges are not guaranteed to match:**
 
 1. `anon` has no grant on the table (`information_schema.role_table_grants`, or a `curl` with the publishable key returns `42501 permission denied for table`, not `200 []`)
-2. a second real test account cannot read, insert-as, update, or delete the first account's rows, and an anonymous request sees nothing
+2. `authenticated` holds exactly `SELECT`, `INSERT`, `UPDATE` and `DELETE` on the table; `scripts/verify-table-privileges.sql` checks this and the `anon` grants for every private table
+3. a second real test account cannot read, insert-as, update, or delete the first account's rows, and an anonymous request sees nothing
 
 This is mandatory, not best-effort — see [docs/ARCHITECTURE.md § Roles and ownership policy](docs/ARCHITECTURE.md#roles-and-ownership-policy) for why.
 
