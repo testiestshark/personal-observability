@@ -106,6 +106,41 @@ the database write is an idempotent upsert. Sync only runs while the computer,
 Docker Desktop, and local Supabase are available; a missed run is recovered by
 the next seven-day fetch.
 
+## Upgrading on purpose
+
+The worker's build is pinned, so rebuilding the same commit installs the same Python and the same
+packages. Nothing upgrades until one of these files changes:
+
+- `scripts/garmin/Dockerfile` pins the base image by digest.
+- `scripts/garmin/requirements.in` lists the two packages the worker uses directly.
+- `scripts/garmin/requirements.txt` is the lock generated from it: every package, including indirect
+  ones, with hashes. The image build and CI refuse a package that does not match. Do not edit it by hand.
+
+To upgrade, from the repository root:
+
+1. **Bump the pin.** For the base image, get the current digest and put it in the Dockerfile's
+   `FROM` line:
+
+   ```powershell
+   docker buildx imagetools inspect python:3.13-slim
+   ```
+
+   For a package, edit its version in `requirements.in`. Then regenerate the lock inside the pinned
+   image, so it is resolved for the Python and Linux the worker runs on:
+
+   ```powershell
+   $base = (Select-String '^FROM (\S+)' scripts/garmin/Dockerfile).Matches[0].Groups[1].Value
+   docker run --rm -v "${PWD}/scripts/garmin:/w" -w /w $base sh -c "pip install -q pip-tools==7.7.0 && pip-compile --generate-hashes --strip-extras requirements.in"
+   ```
+
+   Indirect packages keep their locked versions unless they have to move. Add `--upgrade` after
+   `pip-compile` to move them all to the latest.
+
+2. **Rebuild and test.** `bun run garmin:build`, then `bun run garmin:test`.
+3. **Run one sync.** `bun run garmin:sync` against local Supabase, before opening the pull request.
+4. **Merge and check.** The merge redeploys the Railway worker. Check that it built the new commit and
+   that its next run succeeds ([RAILWAY.md](RAILWAY.md#verify-and-cut-over)). To go back, revert the merge.
+
 ## Canonical record
 
 `public.daily_health_metrics` owns normalized daily history, while

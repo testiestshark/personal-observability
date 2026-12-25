@@ -1,0 +1,5 @@
+# The two packages the worker uses directly. requirements.txt is the lock generated
+# from this file, and is what the image and CI install. To change a version, follow
+# "Upgrading on purpose" in docs/integrations/GARMIN.md.
+garminconnect==0.3.11
+curl-cffi==0.16.3
