@@ -16,13 +16,16 @@ watch uploads self-healing.
 
 ## One-time Railway setup
 
+This records how the service was first created. Its build, schedule and volume settings now live in
+[`.railway/railway.ts`](#settings-kept-in-the-repo), so change them there and not in the dashboard.
+
 1. Create a Railway project and add a service from the GitHub repository's
    `main` branch.
 2. In the service variables, paste the keys from
    `scripts/garmin/railway.env.example`, substituting the two public hosted
    Supabase values from `.env.production`. Enter the app email and password
    directly in Railway's private Variables editor; never commit the password.
-3. Attach a persistent volume named `garmin-data` at `/data`. The worker refuses
+3. Attach a persistent volume named `garmin-sync-volume` at `/data`. The worker refuses
    to run on Railway without one, protecting the sessions from disappearing
    with an ephemeral container.
 4. Set the service cron schedule to `5 * * * *` (05 minutes past each hour,
@@ -36,7 +39,7 @@ it, link this folder to the new project/service, then copy the Garmin session
 into the volume:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/garmin/upload-railway-state.ps1 -Volume garmin-data
+powershell -ExecutionPolicy Bypass -File scripts/garmin/upload-railway-state.ps1 -Volume garmin-sync-volume
 ```
 
 The helper uploads `.garmin-sync/garmin/` to `/data/garmin/`. It never uploads
@@ -44,10 +47,11 @@ the Garmin password. The worker signs in to Supabase afresh on every run using
 the private Railway app-login variables, avoiding shared refresh-token rotation.
 
 Since 2026-10-11 the service is connected to the repository's `main` branch (Service
-→ Settings → Source), so each merge to `main` redeploys it, as it does `github-sync` and
-`hevy-sync`. None of the three has watch patterns, so every merge rebuilds all of them;
-that is harmless for cron jobs. Because a worker deploys on merge, push any migration it
-depends on to hosted **before** merging.
+→ Settings → Source), so a merge to `main` that changes `scripts/garmin/` redeploys it.
+Other merges leave it alone (see [Settings kept in the repo](#settings-kept-in-the-repo)).
+`github-sync` and `hevy-sync` have no watch patterns, so every merge rebuilds both; that is
+harmless for cron jobs. Because a worker deploys on merge, push any migration it depends on
+to hosted **before** merging.
 
 Check what a service actually built, rather than trusting a green deployment:
 
@@ -56,7 +60,8 @@ railway status --json
 ```
 
 In it, each service's latest deployment has `meta.commitHash` and `meta.reason`; the
-hash should match `git log -1 origin/main`. An empty hash means the service has no
+hash should match `git log -1 origin/main`, or for `garmin-sync` the last merge that changed
+its files: `git log -1 --first-parent origin/main -- scripts/garmin`. An empty hash means the service has no
 repository connection (this is how `garmin-sync` was deployed until 2026-10-11, when a
 dashboard **Redeploy** quietly rebuilt the previous upload and shipped none of the new
 worker code).
@@ -72,6 +77,35 @@ Railway respects `.gitignore` for its source archive, and `.dockerignore`
 independently excludes `.garmin-sync/` plus all local environment files from the
 Docker build context. A repository connection is not required for scheduled
 execution, only for automatic redeployment from `main`.
+
+## Settings kept in the repo
+
+[`.railway/railway.ts`](../../.railway/railway.ts) holds the `garmin-sync` service's source,
+Dockerfile path, watch patterns, cron schedule, restart policy and volume. It uses Railway's
+Infrastructure as Code, because the older `railway.json` and `railway.toml` files stop being read
+on 2027-01-01.
+
+Railway does not read the file when it deploys, so merging a change to it does nothing by itself.
+After the merge, from an up-to-date checkout linked to the project (`railway link`):
+
+```powershell
+bun install
+railway config plan
+railway config apply
+```
+
+- **Read the plan first.** It should list only the change you made. Anything else means a setting was
+  edited in the dashboard: copy it into the file, or let the apply undo it. Never apply a plan that
+  deletes or detaches the volume, which holds the Garmin session.
+- **Only `garmin-sync` is covered.** The file is a named partial, so it cannot change or delete
+  `github-sync` or `hevy-sync`. To cover them too, add them to this same file.
+- **Variables are not covered.** Credentials stay in Railway, and the file never reads or writes them.
+  One of them, `RAILWAY_DOCKERFILE_PATH`, repeats the Dockerfile path, so if the Dockerfile moves,
+  change both.
+
+`watchPatterns` limits rebuilds to changes under `scripts/garmin/`. To check it, merge something
+unrelated and run `railway status --json`: the `garmin-sync` deployment should keep its earlier
+`meta.commitHash`.
 
 ## Verify and cut over
 
