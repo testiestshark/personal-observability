@@ -145,13 +145,13 @@ If a genuine second tier is ever needed, it is **data** (a column checked inside
 
 **Mandatory verification after every migration that touches table privileges or RLS.** This is required, not best-effort — it already caught a real bug once (`weight_entries` shipped with `anon` holding table-level `SELECT`/`INSERT` on hosted that no migration asked for; typechecking and the build were both clean, only direct testing found it). After any `db push` that creates or changes a table:
 
-1. Confirm `anon` has no grant on the table — either query `information_schema.role_table_grants`, or `curl` the table with the anon/publishable key and confirm `42501 permission denied for table`, not `200 []`. A `200` with an empty array means the table is reachable and only RLS is filtering — that's one gate, not two.
+1. Confirm `anon` has no grant on the table — either run `scripts/verify-table-privileges.sql` (below), or `curl` the table with the anon/publishable key and confirm `42501 permission denied for table`, not `200 []`. A `200` with an empty array means the table is reachable and only RLS is filtering — that's one gate, not two.
 2. Confirm `authenticated` holds exactly `SELECT`, `INSERT`, `UPDATE` and `DELETE` on the table. `TRUNCATE`, `TRIGGER`, `REFERENCES` and `MAINTAIN` come from Supabase's defaults and must not be there; `TRUNCATE` in particular ignores RLS (#97). `scripts/verify-table-privileges.sql` checks this and the `anon` grants for every table in `public` and `weather`; add any new schema of private tables to it. Use it rather than `information_schema.role_table_grants`, which does not list `MAINTAIN`.
 3. Confirm ownership isolation with a real second account — sign up a second test user, and confirm it cannot `select`, `insert` (as the first user), `update`, or `delete` the first user's rows. Anonymous (no session) must also see nothing.
 
 Do this locally before pushing, and again against hosted after pushing — the two environments' default privileges are not guaranteed to match (this is exactly how the `weight_entries` gap happened: `db push` runs as `postgres`, and Supabase's default privileges auto-grant more to `anon` on hosted than local ever showed).
 
-The `scripts/verify-*.sql` files roll everything back. Locally, pipe one to the database container:
+The `scripts/verify-*.sql` files roll everything back. The `-rls` ones need two auth users in the database; `verify-table-privileges.sql` needs none. Locally, pipe one to the database container:
 
 ```powershell
 Get-Content scripts/verify-table-privileges.sql | docker exec -i supabase_db_personal_observability psql -U postgres

@@ -1,10 +1,11 @@
 \set ON_ERROR_STOP on
 
 -- Verifies table privileges on every private table (#97, #175): `authenticated` holds
--- exactly SELECT, INSERT, UPDATE and DELETE, `anon` holds nothing, and a new table does
--- not inherit more than that for `authenticated`.
+-- exactly SELECT, INSERT, UPDATE and DELETE, `anon` holds nothing, and a new table in
+-- `public` does not inherit more than that for `authenticated`.
 -- Run against a Supabase database, local or hosted:
 --   psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f scripts/verify-table-privileges.sql
+-- For hosted, see docs/ARCHITECTURE.md, Roles and ownership policy.
 -- Everything is rolled back, so it leaves nothing behind.
 --
 -- It reads pg_class.relacl, not information_schema.role_table_grants, because the
@@ -20,7 +21,7 @@ declare
   problems text;
 begin
   with private_tables as (
-    select c.oid, c.relacl, c.relowner,
+    select c.oid, c.relkind, c.relacl, c.relowner,
            format('%I.%I', n.nspname, c.relname) as name,
            c.oid = 'public.privilege_probe'::regclass as is_probe
     from pg_class c
@@ -35,6 +36,14 @@ begin
            a.privilege_type
     from private_tables t
     cross join lateral aclexplode(coalesce(t.relacl, acldefault('r', t.relowner))) a
+    union all
+    -- Grants on single columns are stored apart from the table's own.
+    select format('%s.%I', t.name, c.attname), t.is_probe,
+           case when a.grantee = 0 then 'public' else a.grantee::regrole::text end,
+           a.privilege_type
+    from private_tables t
+    join pg_attribute c on c.attrelid = t.oid and c.attacl is not null
+    cross join lateral aclexplode(c.attacl) a
   ),
   found as (
     select format('%s: %s holds %s', name, grantee, privilege_type) as problem
@@ -48,6 +57,7 @@ begin
     from private_tables t
     cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE']) as p(privilege)
     where not t.is_probe
+      and t.relkind in ('r', 'p')
       and not has_table_privilege('authenticated', t.oid, p.privilege)
   )
   select string_agg(problem, E'\n' order by problem) into problems from found;
