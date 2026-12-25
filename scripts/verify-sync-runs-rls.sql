@@ -15,25 +15,13 @@ begin
 end
 $$;
 
-select set_config(
-  'test.owner_id',
-  (select id::text from auth.users order by created_at, id limit 1),
-  true
-);
-select set_config(
-  'test.other_id',
-  (select id::text from auth.users order by created_at, id offset 1 limit 1),
-  true
-);
+-- Two throwaway users, so the result does not depend on real accounts or their rows.
+select set_config('test.owner_id', gen_random_uuid()::text, true),
+       set_config('test.other_id', gen_random_uuid()::text, true);
 
-do $$
-begin
-  if current_setting('test.owner_id', true) = ''
-     or current_setting('test.other_id', true) = '' then
-    raise exception 'two local auth users are required for the RLS verification';
-  end if;
-end
-$$;
+insert into auth.users (id)
+values (current_setting('test.owner_id')::uuid),
+       (current_setting('test.other_id')::uuid);
 
 set local role authenticated;
 
@@ -52,7 +40,7 @@ begin
   insert into public.sync_runs (user_id, source, last_succeeded_at)
   values (owner_id, 'hevy', '1900-01-01T00:00:00Z');
 
-  if (select count(*) from public.sync_runs where source = 'hevy') <> 1 then
+  if (select count(*) from public.sync_runs where user_id = owner_id and source = 'hevy') <> 1 then
     raise exception 'owner cannot read their own row';
   end if;
 

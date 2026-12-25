@@ -147,7 +147,7 @@ reports no laps for do not use it up; those are asked about again on each run.
 **Verification.** The table and its replace function follow the roles and ownership policy
 ([ARCHITECTURE.md](../ARCHITECTURE.md#roles-and-ownership-policy)). Run
 `scripts/verify-fitness-activity-laps-rls.sql` after the migration, locally and again
-against hosted; it uses two accounts and rolls everything back.
+against hosted; it creates two throwaway users and rolls everything back.
 
 ## Run weather
 

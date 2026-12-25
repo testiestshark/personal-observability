@@ -1,7 +1,7 @@
 \set ON_ERROR_STOP on
 
 -- Verifies github_accounts, github_daily_contributions and github_commits.
--- Run against local Supabase after `supabase db reset`, with two auth users:
+-- Run against a Supabase database, local or hosted:
 --   Get-Content scripts/verify-github-rls.sql | docker exec -i supabase_db_personal_observability psql -U postgres -v ON_ERROR_STOP=1
 -- Everything is rolled back.
 
@@ -30,25 +30,13 @@ begin
 end
 $$;
 
-select set_config(
-  'test.owner_id',
-  (select id::text from auth.users order by created_at, id limit 1),
-  true
-);
-select set_config(
-  'test.other_id',
-  (select id::text from auth.users order by created_at, id offset 1 limit 1),
-  true
-);
+-- Two throwaway users, so the result does not depend on real accounts or their rows.
+select set_config('test.owner_id', gen_random_uuid()::text, true),
+       set_config('test.other_id', gen_random_uuid()::text, true);
 
-do $$
-begin
-  if current_setting('test.owner_id', true) = ''
-     or current_setting('test.other_id', true) = '' then
-    raise exception 'two local auth users are required for the RLS verification';
-  end if;
-end
-$$;
+insert into auth.users (id)
+values (current_setting('test.owner_id')::uuid),
+       (current_setting('test.other_id')::uuid);
 
 set local role authenticated;
 

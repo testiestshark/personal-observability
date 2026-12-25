@@ -35,12 +35,9 @@ bunx supabase db push
 ```
 
 Then verify, as required for any privilege or RLS change. The two SQL scripts
-(`scripts/verify-fitness-workout-rls.sql`, `scripts/verify-sync-runs-rls.sql`) roll
-back, but they need two auth users and the hosted project has only the owner's
-(signup is closed), so the cross-account half needs a temporary second test account
-created and deleted by the owner. The schema half (no `anon` grants, four policies
-per table, function privileges) can be checked read-only with
-`bunx supabase db query --linked "<sql>"`.
+(`scripts/verify-fitness-workout-rls.sql`, `scripts/verify-sync-runs-rls.sql`) create
+two throwaway users and roll everything back, so they run on the hosted project as
+it is; [ARCHITECTURE.md](../ARCHITECTURE.md#roles-and-ownership-policy) gives the command.
 
 Also confirm that a request with the publishable key and no sign-in gets
 `42501 permission denied` for `fitness_exercises`, `fitness_sets` and `sync_runs`,

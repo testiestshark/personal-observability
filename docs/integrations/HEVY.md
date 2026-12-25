@@ -79,7 +79,7 @@ docker compose --env-file .env.local -f docker-compose.hevy.yml run --rm hevy-sy
 ```
 
 After a migration or policy change, run
-`scripts/verify-fitness-workout-rls.sql` (it needs two local accounts and rolls
+`scripts/verify-fitness-workout-rls.sql` (it creates two throwaway users and rolls
 back; the header says how). It checks the `anon` grants, the four policies per
 table, the function's privileges, atomicity and that a second account can touch
 nothing of the first account's. `scripts/verify-sync-runs-rls.sql` does the same for
