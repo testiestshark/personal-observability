@@ -80,13 +80,28 @@ only from views in the `published` schema. The first is `published.daily_steps` 
 - **The published owner** is one row in `publishing.published_owner`. The `publishing`
   schema is not exposed to the API, and no API role can use it. With no row, every view is
   empty. `bun run local` sets it to the dev account.
-- **Unpublished days** are not filtered out yet; that is #178.
+- **Unpublished days** are rows in `public.unpublished_days`, an ordinary owned table. The
+  switch on the day view under `/me` adds and removes them. Every published view leaves
+  them out through one shared view, `publishing.owner_unpublished_days`, with its own
+  record's day in place of `metrics.day`:
+
+  ```sql
+  and not exists (
+    select 1 from publishing.owner_unpublished_days as hidden
+    where hidden.day = metrics.day
+  )
+  ```
+
+  `scripts/verify-published-views.sql` fails for a published view that does not use it.
+  Add a check there that a hidden day's rows really go, as it does for steps.
+
 - **The server** reads the views with `src/lib/public-site/published-client.server.ts`,
   which is always `anon` and reads no cookies.
 - **Public pages** send `Cache-Control: public, max-age=300`, or `no-store` when their data
-  failed to load. A cached page is served to everyone, so it must not depend on who asked:
-  the root route does not look the user up on them (`readsSession` in
-  `src/lib/auth/route-guard.ts`), because router context is written into the HTML.
+  failed to load. A day the owner hides can stay on a cached page for that long. A cached
+  page is served to everyone, so it must not depend on who asked: the root route does not
+  look the user up on them (`readsSession` in `src/lib/auth/route-guard.ts`),
+  because router context is written into the HTML.
 
 **Owner steps on hosted**, once, in this order:
 
@@ -114,6 +129,10 @@ only from views in the `published` schema. The first is `published.daily_steps` 
    curl.exe -H "apikey: <publishable key>" -H "Accept-Profile: published" "<url>/rest/v1/daily_steps?limit=1"
    curl.exe -H "apikey: <publishable key>" "<url>/rest/v1/daily_health_metrics?limit=1"
    ```
+
+For the unpublished days migration (#178), repeat steps 1 and 2, and also run
+`scripts/verify-unpublished-days-rls.sql`. Until it is applied, the day view says it can't
+tell whether a day is published, and no day is hidden.
 
 Until step 3, `/` says that steps can't be shown; between steps 3 and 4 it says none are
 published yet.
