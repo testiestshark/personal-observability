@@ -2,7 +2,7 @@ FROM python:3.13-slim
 
 WORKDIR /app
 
-# Keeps stdout and stderr in order in the log, so a Failed run ends with its error.
+# Without this, stdout reaches the log only at exit, after every error on stderr.
 ENV PYTHONUNBUFFERED=1
 
 COPY scripts/garmin/requirements.txt ./requirements.txt

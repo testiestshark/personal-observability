@@ -1334,7 +1334,7 @@ def sync(days: int) -> None:
         )
         activities = normalize_activities(raw_activities, user_id, synced_at)
     except Exception as error:
-        record_failure("fetching the activities", error)
+        record_failure("fetching or reading the activities", error)
     else:
         try:
             supabase.upsert_activities(activities, session)

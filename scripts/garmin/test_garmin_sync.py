@@ -1200,6 +1200,7 @@ class FailedRunTests(unittest.TestCase):
         self.assertEqual(len(supabase.successes), 1)
 
     def test_a_failed_activities_fetch_keeps_the_daily_data_but_fails_the_run(self) -> None:
+        # Shipped in 735fbd3 as a warning, with the run recorded as a success.
         supabase = _SyncSupabase()
         code, err = self._sync(_SyncGarmin(activities_fail=True), supabase)
 

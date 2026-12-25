@@ -40,8 +40,8 @@ fetch or store either one makes the run a **Failed run** (see [CONTEXT.md](../..
 
 - Whatever else was fetched is still stored. One day's summary failing does not stop the other
   days or the activities, and a failed day is not written at all, so stored values are kept.
-- The worker exits non-zero and the log ends with `Failed run, not recorded as a success:` and
-  what failed.
+- The worker exits non-zero and the log has a line with `Failed run, not recorded as a success:`
+  and what failed.
 - `sync_runs` is not updated, so Garmin becomes **Stale** on schedule.
 
 Days are fetched newest first. Three daily summaries failing in a row is treated as an outage or

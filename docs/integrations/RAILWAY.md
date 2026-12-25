@@ -83,7 +83,7 @@ Synced 7 Garmin health day(s), 2026-08-31 to 2026-09-06.
 Synced 3 recorded activity/activities.
 ```
 
-Lines about splits and weather follow. A log ending in `Failed run, not recorded as a success:`
+Lines about splits and weather follow. A log containing `Failed run, not recorded as a success:`
 means the daily summary or the activities could not be fetched or stored; see
 [What counts as a Failed run](GARMIN.md#what-counts-as-a-failed-run).
 
