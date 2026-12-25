@@ -11,7 +11,7 @@ create table public.<thing> (
 create index <thing>_user_idx on public.<thing> (user_id);
 
 alter table public.<thing> enable row level security;
-revoke all on public.<thing> from anon;                    -- close Gate 1 for anon
+revoke all on public.<thing> from anon, authenticated;     -- close Gate 1, drop inherited defaults
 grant select, insert, update, delete on public.<thing> to authenticated;
 
 -- Gate 2, all four verbs. WITH CHECK on write stops forging rows owned by others.
@@ -26,8 +26,8 @@ create policy "delete own" on public.<thing> for delete to authenticated using (
 - **`on delete cascade`** — deleting the user cleans up their data automatically. No orphaned rows to hunt down later.
 - **Index on `user_id`** — every real query is "this user's rows," so this is the only index that earns its keep at this stage.
 - **`enable row level security`** — without this, RLS policies exist but are never consulted; Postgres just runs the query as if they weren't there.
-- **`revoke all ... from anon`** — closes **Gate 1** (table-level access) explicitly. Supabase's default privileges otherwise auto-grant broad access to `anon`/`authenticated` on any table created as `postgres` (which `db push` does), so without this, `anon` gets more than intended. Belt-and-braces: **Gate 2** (the policies, via `auth.uid()` returning `NULL` for anonymous requests) already blocks anonymous reads of real rows even without the revoke — this is defense in depth, not the only thing standing between anon and your data.
-- **`grant ... to authenticated`** — opens Gate 1 for the one role that should have it. Skipping this is the single most common way to break a brand-new table: RLS policies can be perfect and every query still fails with `permission denied for table`, because the role was never allowed to touch it in the first place.
+- **`revoke all ... from anon, authenticated`** — closes **Gate 1** (table-level access) explicitly. Supabase's default privileges otherwise auto-grant broad access to `anon`/`authenticated` on any table created as `postgres` (which `db push` does), so without this, `anon` gets more than intended. Belt-and-braces: **Gate 2** (the policies, via `auth.uid()` returning `NULL` for anonymous requests) already blocks anonymous reads of real rows even without the revoke — this is defense in depth, not the only thing standing between anon and your data. `authenticated` is in the same line so that the `grant` after it is the whole of what that role holds.
+- **`grant ... to authenticated`** — opens Gate 1 for the one role that should have it. Skipping this is the single most common way to break a brand-new table: RLS policies can be perfect and every query still fails with `permission denied for table`, because the role was never allowed to touch it in the first place. `authenticated` holds exactly `SELECT`, `INSERT`, `UPDATE` and `DELETE`, never `TRUNCATE` (it ignores RLS), `TRIGGER`, `REFERENCES` or `MAINTAIN`. `scripts/verify-table-privileges.sql` checks this for every table.
 - **Four separate policies, not one** — `select`/`insert`/`update`/`delete` are checked independently. A table with only a `select` policy denies every write by default (which is often what you want, but must be a deliberate choice, not an oversight).
 - **`with check` on insert/update** — `using` alone only filters what you can _see_; `with check` is what stops a request from _writing_ a row it shouldn't own. Insert has no existing row to filter on, so `using` wouldn't apply there at all — `with check` is the only gate available for insert.
 
