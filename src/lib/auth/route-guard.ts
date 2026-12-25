@@ -7,6 +7,15 @@ export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.has(pathname);
 }
 
+/**
+ * Whether a page's response may depend on who is asking. The public site's must not:
+ * its pages are cached for everyone, and router context is written into the HTML, so
+ * looking the user up there would put the owner's id and email in a shared copy.
+ */
+export function readsSession(pathname: string): boolean {
+  return !isPublicPath(pathname) || pathname === "/login";
+}
+
 /** Where to send this request instead, or null to let it through. */
 export function guardRedirect(pathname: string, signedIn: boolean): "/login" | "/me" | null {
   if (!signedIn && !isPublicPath(pathname)) return "/login";

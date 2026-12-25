@@ -8,7 +8,9 @@ GitHub issues** — that is where to look when deciding what to do next.
 - Application shell: navigation (Today, Timeline, Insights, Integrations, Journal, Settings), mobile-first layout, mock placeholders.
 - Local development environment: local Supabase stack, `.env.example`/`.env.local` split, repository-control docs (this set of files).
 - Authentication: cookie-based Supabase Auth (email + password), `/login` route, route protection, sign out. Design in [ARCHITECTURE.md](ARCHITECTURE.md#authentication), local verification runbook in [AUTHENTICATION.md](AUTHENTICATION.md).
-- Route layout for the public site (#176): the private app lives under `/me`, and `/` is a public placeholder page.
+- Route layout for the public site (#176): the private app lives under `/me`, and `/` is public.
+- First published data (#177): the public page shows daily steps, read from a `published`
+  schema. See [ARCHITECTURE.md](ARCHITECTURE.md#the-public-sites-read-path).
 - Roles and ownership policy: user-owned-table RLS pattern documented and enforced ([supabase/README.md](../supabase/README.md), [ARCHITECTURE.md](ARCHITECTURE.md#roles-and-ownership-policy)).
 - **Weight tracking — the first data domain wired end-to-end.** Schema and RLS via migration, kilogram scroll-wheel entry, month calendar, full weigh-in history, and a trend chart (raw readings under a 7-day moving average). Historic entries were backfilled once from CSV; that code has since been removed (see [NON_GOALS.md](NON_GOALS.md)).
 - Testing and CI: Vitest + Testing Library, GitHub Actions running lint, format check, typecheck, test and build. See [TESTING.md](TESTING.md).

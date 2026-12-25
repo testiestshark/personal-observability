@@ -16,6 +16,7 @@ import {
   freePort,
   localDatabaseIsEmpty,
   mainCheckout,
+  publishDevAccount,
   pullHostedData,
   say,
   serve,
@@ -44,6 +45,7 @@ async function main() {
     }
   }
   await ensureDevAccount(email);
+  publishDevAccount(email);
 
   freePort();
   const branch = currentBranch();

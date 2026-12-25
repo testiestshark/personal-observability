@@ -21,6 +21,8 @@ create policy "update own" on public.<thing> for update to authenticated using (
 create policy "delete own" on public.<thing> for delete to authenticated using (user_id = auth.uid());
 ```
 
+Published views and the published-owner setting are the exception: they are readable by `anon` or by no API role at all. See [docs/ARCHITECTURE.md § The public site's read path](../docs/ARCHITECTURE.md#the-public-sites-read-path).
+
 ## Why each part matters
 
 - **`on delete cascade`** — deleting the user cleans up their data automatically. No orphaned rows to hunt down later.

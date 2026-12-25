@@ -1,0 +1,192 @@
+\set ON_ERROR_STOP on
+
+-- Verifies the public site's read path (#177, ADR 0002): `anon` can read the views in
+-- `published` and nothing else, and they show only the published owner's rows.
+-- Run against a Supabase database, local or hosted:
+--   psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f scripts/verify-published-views.sql
+-- For hosted, see docs/ARCHITECTURE.md, Roles and ownership policy.
+-- It creates its own two users and rolls everything back, so it leaves nothing behind.
+
+begin;
+
+-- Grants. Schemas Supabase manages are skipped: their grants are not ours to set. Any
+-- other schema is checked, so one added later is covered without editing this.
+do $$
+declare
+  problems text;
+begin
+  with our_schemas as (
+    select oid, nspname
+    from pg_namespace
+    where nspname !~ '^pg_'
+      and nspname not in (
+        'information_schema', 'auth', 'extensions', 'graphql', 'graphql_public', 'net',
+        'pgbouncer', 'realtime', '_realtime', 'storage', 'supabase_functions',
+        'supabase_migrations', 'vault', 'cron'
+      )
+  ),
+  relations as (
+    select c.oid, c.relkind, c.reloptions, s.nspname,
+           format('%I.%I', s.nspname, c.relname) as name
+    from pg_class c
+    join our_schemas s on s.oid = c.relnamespace
+    where c.relkind in ('r', 'p', 'v', 'm', 'f')
+  ),
+  privileges as (
+    select unnest(array[
+      'SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER', 'MAINTAIN'
+    ]) as privilege
+  ),
+  found as (
+    -- The two has_*_privilege calls count grants to PUBLIC as well, and the second also
+    -- counts grants on single columns.
+    select format('anon holds %s on %s', p.privilege, r.name) as problem
+    from relations r
+    cross join privileges p
+    where not (r.nspname = 'published' and p.privilege = 'SELECT')
+      and (has_table_privilege('anon', r.oid, p.privilege)
+           or (p.privilege in ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES')
+               and has_any_column_privilege('anon', r.oid, p.privilege)))
+    union all
+    select format('anon cannot read %s', r.name)
+    from relations r
+    where r.nspname = 'published' and not has_table_privilege('anon', r.oid, 'SELECT')
+    union all
+    select format('%s is not a view', r.name)
+    from relations r
+    where r.nspname = 'published' and r.relkind <> 'v'
+    union all
+    select format('%s is not a security barrier', r.name)
+    from relations r
+    where r.nspname = 'published'
+      and not coalesce(r.reloptions @> array['security_barrier=true'], false)
+    union all
+    -- `public` is Supabase's default schema: anon may use it, but holds nothing in it.
+    select format('anon can use schema %s', s.nspname)
+    from our_schemas s
+    where s.nspname not in ('public', 'published')
+      and has_schema_privilege('anon', s.oid, 'USAGE')
+    union all
+    select format('anon can create in schema %s', s.nspname)
+    from our_schemas s
+    where has_schema_privilege('anon', s.oid, 'CREATE')
+    union all
+    select 'anon cannot use schema published'
+    where not has_schema_privilege('anon', 'published', 'USAGE')
+    union all
+    select 'authenticated can use schema publishing'
+    where has_schema_privilege('authenticated', 'publishing', 'USAGE')
+    union all
+    select format('authenticated holds %s on publishing.published_owner', p.privilege)
+    from privileges p
+    where has_table_privilege('authenticated', 'publishing.published_owner', p.privilege)
+  )
+  select string_agg(problem, E'\n' order by problem) into problems from found;
+
+  if problems is not null then
+    raise exception E'the public read path is not as expected:\n%', problems;
+  end if;
+end
+$$;
+
+-- Adding a column to a published view is a publishing decision, so the list is pinned.
+do $$
+declare
+  columns text;
+begin
+  select string_agg(format('%s.%s', table_name, column_name), ', ' order by table_name, ordinal_position)
+  into columns
+  from information_schema.columns
+  where table_schema = 'published';
+
+  if columns is distinct from 'daily_steps.day, daily_steps.steps' then
+    raise exception 'published columns are not as expected: %', columns;
+  end if;
+end
+$$;
+
+-- Rows. Two throwaway users, the first of them the published owner.
+select set_config('test.owner_id', gen_random_uuid()::text, true),
+       set_config('test.other_id', gen_random_uuid()::text, true);
+
+insert into auth.users (id)
+values (current_setting('test.owner_id')::uuid),
+       (current_setting('test.other_id')::uuid);
+
+insert into public.daily_health_metrics (user_id, day, steps, source, provider)
+values
+  (current_setting('test.owner_id')::uuid, '1900-01-01', 1234, 'garmin', 'garmin_connect_unofficial'),
+  (current_setting('test.owner_id')::uuid, '1900-01-02', 0, 'garmin', 'garmin_connect_unofficial'),
+  (current_setting('test.owner_id')::uuid, '1900-01-03', null, 'garmin', 'garmin_connect_unofficial'),
+  (current_setting('test.other_id')::uuid, '1900-01-01', 9999, 'garmin', 'garmin_connect_unofficial'),
+  (current_setting('test.other_id')::uuid, '1900-01-04', 9999, 'garmin', 'garmin_connect_unofficial');
+
+-- With no published owner, nothing is published.
+delete from publishing.published_owner;
+set local role anon;
+do $$
+begin
+  if exists (select 1 from published.daily_steps) then
+    raise exception 'steps are published with no published owner set';
+  end if;
+end
+$$;
+set local role postgres;
+
+insert into publishing.published_owner (user_id)
+values (current_setting('test.owner_id')::uuid);
+
+-- The setting cannot hold a second owner.
+do $$
+begin
+  begin
+    insert into publishing.published_owner (user_id)
+    values (current_setting('test.other_id')::uuid);
+    raise exception 'a second published owner was accepted';
+  exception
+    when unique_violation then null;
+  end;
+  begin
+    insert into publishing.published_owner (singleton, user_id)
+    values (false, current_setting('test.other_id')::uuid);
+    raise exception 'a second published owner was accepted';
+  exception
+    when check_violation then null;
+  end;
+end
+$$;
+
+set local role anon;
+do $$
+declare
+  published_rows text;
+  statement text;
+begin
+  -- The positive case. A day of 0 steps is a reading; a day with none stored is not.
+  select string_agg(format('%s=%s', day, steps), ', ' order by day)
+  into published_rows
+  from published.daily_steps;
+
+  if published_rows is distinct from '1900-01-01=1234, 1900-01-02=0' then
+    raise exception 'anon does not see exactly the published owner''s steps: %', published_rows;
+  end if;
+
+  foreach statement in array array[
+    'select 1 from public.daily_health_metrics',
+    'select 1 from publishing.published_owner'
+  ]
+  loop
+    begin
+      execute statement;
+      raise exception 'anon can run: %', statement;
+    exception
+      when insufficient_privilege then null;
+    end;
+  end loop;
+end
+$$;
+set local role postgres;
+
+rollback;
+
+select 'published views verification passed' as result;

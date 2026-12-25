@@ -1,6 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { PublishedSteps } from "@/components/published-steps";
+import { publicPageHeaders } from "@/lib/public-site/cache";
+import { getPublishedSteps } from "@/lib/public-site/published-steps.functions";
+
 export const Route = createFileRoute("/")({
+  loader: async () => ({ steps: await getPublishedSteps() }),
+  headers: ({ loaderData }) => publicPageHeaders(loaderData?.steps != null),
   head: () => ({
     meta: [
       { title: "Personal Observability" },
@@ -10,15 +16,18 @@ export const Route = createFileRoute("/")({
   component: PublicHome,
 });
 
-/** Placeholder for the public site. Anyone can open it, so it loads no data. */
+/** The public site. Anyone can open it, so it loads only from published views. */
 function PublicHome() {
+  const { steps } = Route.useLoaderData();
+
   return (
-    <main className="grid min-h-screen place-items-center bg-background px-5 py-12 text-foreground">
-      <div className="w-full max-w-sm">
+    <main className="min-h-screen bg-background px-5 py-12 text-foreground">
+      <div className="mx-auto w-full max-w-sm">
         <h1 className="font-display text-2xl leading-tight">Personal Observability</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          A personal record of training, health and making. Nothing is published here yet.
+          A personal record of training, health and making.
         </p>
+        <PublishedSteps days={steps} />
       </div>
     </main>
   );

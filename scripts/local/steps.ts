@@ -204,6 +204,20 @@ export async function ensureDevAccount(email: string, id?: string) {
   say(`Created the local dev account ${email}.`);
 }
 
+/**
+ * Make the dev account the published owner, so the public site at `/` shows its data.
+ * Hosted has the same setting, set once by hand (docs/ARCHITECTURE.md).
+ */
+export function publishDevAccount(email: string) {
+  const result = psql(`
+    insert into publishing.published_owner (user_id)
+    select id from auth.users where email = '${email}'
+    on conflict (singleton) do update set user_id = excluded.user_id;`);
+  if (!result.ok) {
+    warn(`Could not set the published owner, so / shows no data.\n${lastLines(result.stderr)}`);
+  }
+}
+
 export function localDatabaseIsEmpty(): boolean {
   const result = psql(`
     select coalesce(sum((xpath('/row/n/text()',
@@ -279,6 +293,7 @@ export async function pullHostedData(main: string, email: string) {
 
     // After the load, so the account is created under the hosted id the rows carry.
     await ensureDevAccount(email, hostedId);
+    publishDevAccount(email);
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
