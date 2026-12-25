@@ -80,6 +80,7 @@ only from views in the `published` schema. The first is `published.daily_steps` 
 - **The published owner** is one row in `publishing.published_owner`. The `publishing`
   schema is not exposed to the API, and no API role can use it. With no row, every view is
   empty. `bun run local` sets it to the dev account.
+- **Unpublished days** are not filtered out yet; that is #178.
 - **The server** reads the views with `src/lib/public-site/published-client.server.ts`,
   which is always `anon` and reads no cookies.
 - **Public pages** send `Cache-Control: public, max-age=300`, or `no-store` when their data
@@ -91,8 +92,12 @@ only from views in the `published` schema. The first is `published.daily_steps` 
 
 1. Review and apply the migration: `bunx supabase db push --dry-run`, then
    `bunx supabase db push`.
-2. Dashboard > Settings > API > Exposed schemas: add `published`. Do not add `publishing`.
-3. Dashboard > SQL Editor: name the published owner, using the email of the hosted account.
+2. Run `scripts/verify-published-views.sql` and `scripts/verify-table-privileges.sql`
+   against hosted, as described under
+   [Roles and ownership policy](#roles-and-ownership-policy). Stop here if either fails:
+   nothing is public until the next two steps.
+3. Dashboard > Settings > API > Exposed schemas: add `published`. Do not add `publishing`.
+4. Dashboard > SQL Editor: name the published owner, using the email of the hosted account.
    It must report one row.
 
    ```sql
@@ -102,9 +107,6 @@ only from views in the `published` schema. The first is `published.daily_steps` 
    returning user_id;
    ```
 
-4. Run `scripts/verify-published-views.sql` and `scripts/verify-table-privileges.sql`
-   against hosted, as described under
-   [Roles and ownership policy](#roles-and-ownership-policy).
 5. Check through the API, with the hosted URL and publishable key from `.env.production`.
    The first call returns steps; the second returns `42501 permission denied for table`.
 
@@ -113,7 +115,8 @@ only from views in the `published` schema. The first is `published.daily_steps` 
    curl.exe -H "apikey: <publishable key>" "<url>/rest/v1/daily_health_metrics?limit=1"
    ```
 
-Until these are done, `/` says that steps can't be shown.
+Until step 3, `/` says that steps can't be shown; between steps 3 and 4 it says none are
+published yet.
 
 ## Environments and sync model
 
@@ -193,7 +196,7 @@ If a genuine second tier is ever needed, it is **data** (a column checked inside
 **Mandatory verification after every migration that touches table privileges or RLS.** This is required, not best-effort — it already caught a real bug once (`weight_entries` shipped with `anon` holding table-level `SELECT`/`INSERT` on hosted that no migration asked for; typechecking and the build were both clean, only direct testing found it). After any `db push` that creates or changes a table:
 
 1. Confirm `anon` has no grant on the table — either run `scripts/verify-table-privileges.sql` (below), or `curl` the table with the anon/publishable key and confirm `42501 permission denied for table`, not `200 []`. A `200` with an empty array means the table is reachable and only RLS is filtering — that's one gate, not two.
-2. Confirm `authenticated` holds exactly `SELECT`, `INSERT`, `UPDATE` and `DELETE` on the table. `TRUNCATE`, `TRIGGER`, `REFERENCES` and `MAINTAIN` come from Supabase's defaults and must not be there; `TRUNCATE` in particular ignores RLS (#97). `scripts/verify-table-privileges.sql` checks this and the `anon` grants for every table in `public` and `weather`; add any new schema of private tables to it. Use it rather than `information_schema.role_table_grants`, which does not list `MAINTAIN`.
+2. Confirm `authenticated` holds exactly `SELECT`, `INSERT`, `UPDATE` and `DELETE` on the table. `TRUNCATE`, `TRIGGER`, `REFERENCES` and `MAINTAIN` come from Supabase's defaults and must not be there; `TRUNCATE` in particular ignores RLS (#97). `scripts/verify-table-privileges.sql` checks this and the `anon` grants for every table in `public` and `weather`; add any new schema of private tables to it. The exception is `publishing`, where `authenticated` holds nothing; `scripts/verify-published-views.sql` checks that one. Use it rather than `information_schema.role_table_grants`, which does not list `MAINTAIN`.
 3. If the change touches `published` or `publishing`, run `scripts/verify-published-views.sql`. It shows that `anon` can read the published views and nothing else, and that a second user's rows never appear in them.
 4. Confirm ownership isolation with a real second account — sign up a second test user, and confirm it cannot `select`, `insert` (as the first user), `update`, or `delete` the first user's rows. Anonymous (no session) must also see nothing.
 

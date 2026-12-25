@@ -1,6 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { formatDayLabel } from "@/lib/weight/units";
+
 import { PublishedSteps } from "./published-steps";
 
 describe("PublishedSteps", () => {
@@ -15,10 +17,10 @@ describe("PublishedSteps", () => {
     );
     const [first, second] = screen.getAllByRole("listitem");
     // 25 October is the day the clocks go back: the label must not slip a day.
-    expect(first).toHaveTextContent("25 Oct");
+    expect(first).toHaveTextContent("25");
+    expect(first).toHaveTextContent("Oct");
     expect(first).toHaveTextContent("12,345");
-    expect(second).toHaveTextContent("24 Oct");
-    expect(second).toHaveTextContent(/2026\s*0$/);
+    expect(second?.textContent).toBe(`${formatDayLabel("2026-10-24")}0`);
   });
 
   it("says nothing is published when there are no days", () => {

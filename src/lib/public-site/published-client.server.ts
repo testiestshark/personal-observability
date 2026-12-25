@@ -3,7 +3,21 @@ import { createClient } from "@supabase/supabase-js";
 
 import { createSupabaseFetch, supabasePublicConfig } from "@/lib/supabase-config.server";
 
-import type { PublishedDatabase } from "./published-steps";
+import type { PublishedStepsDay } from "./published-steps";
+
+/**
+ * The generated `Database` type covers `public` only, so the `published` schema is
+ * described here. The view leaves out days with no reading, so `steps` is never null.
+ */
+type PublishedDatabase = {
+  published: {
+    Tables: Record<string, never>;
+    Views: {
+      daily_steps: { Row: PublishedStepsDay; Relationships: [] };
+    };
+    Functions: Record<string, never>;
+  };
+};
 
 /**
  * A Supabase client that is always `anon` and defaults to the `published` schema. It

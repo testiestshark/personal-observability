@@ -74,8 +74,22 @@ begin
     select 'anon cannot use schema published'
     where not has_schema_privilege('anon', 'published', 'USAGE')
     union all
-    select 'authenticated can use schema publishing'
-    where has_schema_privilege('authenticated', 'publishing', 'USAGE')
+    -- Postgres lets everyone run a new function unless its migration revokes that, and a
+    -- security definer one would get round every check above.
+    select format('anon can run %s', p.oid::regprocedure)
+    from pg_proc p
+    join our_schemas s on s.oid = p.pronamespace
+    where has_schema_privilege('anon', s.oid, 'USAGE')
+      and has_function_privilege('anon', p.oid, 'EXECUTE')
+      and not exists (
+        select 1 from pg_depend d
+        where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e'
+      )
+    union all
+    select format('authenticated can use schema %s', s.nspname)
+    from our_schemas s
+    where s.nspname in ('published', 'publishing')
+      and has_schema_privilege('authenticated', s.oid, 'USAGE')
     union all
     select format('authenticated holds %s on publishing.published_owner', p.privilege)
     from privileges p

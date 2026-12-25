@@ -94,5 +94,8 @@ Then disable the Public `bun.exe` and `node.exe` rules in Windows Defender Firew
   again to rebuild from this branch's migrations and re-pull the data.
 - **"Port 8080 is held by …".** Something that is not a dev server has the port. The
   command will not kill it; close it yourself.
+- **The public page says steps can't be shown.** The local API reads its list of exposed
+  schemas only when it starts, so a stack that was already running does not serve
+  `published`. Run `bunx supabase stop`, then `bun run local`. The data is kept.
 - **Phone shows nothing.** Check both devices are on the same Wi-Fi, then see the
   firewall section above. Guest networks often block devices from seeing each other.
