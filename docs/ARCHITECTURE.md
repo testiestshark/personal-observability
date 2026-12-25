@@ -202,7 +202,7 @@ If a genuine second tier is ever needed, it is **data** (a column checked inside
 
 Do this locally before pushing, and again against hosted after pushing — the two environments' default privileges are not guaranteed to match (this is exactly how the `weight_entries` gap happened: `db push` runs as `postgres`, and Supabase's default privileges auto-grant more to `anon` on hosted than local ever showed).
 
-The `scripts/verify-*.sql` files roll everything back. The `-rls` ones need two auth users in the database; `verify-table-privileges.sql` and `verify-published-views.sql` need none. Locally, pipe one to the database container:
+The `scripts/verify-*.sql` files roll everything back. None of them needs existing accounts: the `-rls` ones and `verify-published-views.sql` create two throwaway users inside that transaction, so real accounts and their data do not affect the result, and `verify-table-privileges.sql` uses no users. The `-rls` scripts do not replace the real second account in step 3. Locally, pipe one to the database container:
 
 ```powershell
 Get-Content scripts/verify-table-privileges.sql | docker exec -i supabase_db_personal_observability psql -U postgres

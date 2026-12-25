@@ -1,7 +1,7 @@
 \set ON_ERROR_STOP on
 
 -- Verifies fitness_activity_laps and replace_fitness_activity_laps() (#95).
--- Run against a Supabase database that has two auth users, local or hosted:
+-- Run against a Supabase database, local or hosted:
 --   psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f scripts/verify-fitness-activity-laps-rls.sql
 -- Everything is rolled back, so it leaves no rows behind.
 
@@ -37,25 +37,13 @@ begin
 end
 $$;
 
-select set_config(
-  'test.owner_id',
-  (select id::text from auth.users order by created_at, id limit 1),
-  true
-);
-select set_config(
-  'test.other_id',
-  (select id::text from auth.users order by created_at, id offset 1 limit 1),
-  true
-);
+-- Two throwaway users, so the result does not depend on real accounts or their rows.
+select set_config('test.owner_id', gen_random_uuid()::text, true),
+       set_config('test.other_id', gen_random_uuid()::text, true);
 
-do $$
-begin
-  if current_setting('test.owner_id', true) = ''
-     or current_setting('test.other_id', true) = '' then
-    raise exception 'two auth users are required for the RLS verification';
-  end if;
-end
-$$;
+insert into auth.users (id)
+values (current_setting('test.owner_id')::uuid),
+       (current_setting('test.other_id')::uuid);
 
 set local role authenticated;
 
