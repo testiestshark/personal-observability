@@ -16,7 +16,8 @@ and the address (and QR code) for a phone on the same Wi-Fi. On the login page, 
 3. Applies migrations this worktree has that the local database lacks. It never resets
    the database.
 4. If the local database has no rows, pulls a copy of the hosted data (see below).
-5. Makes sure the dev account exists and has the dev password.
+5. Makes sure the dev account exists and has the dev password, and makes it the
+   published owner, so the public site at `/` shows its data.
 6. Takes over port 8080 from any dev server already running, so the phone address is
    always the same, and starts Vite.
 
@@ -93,5 +94,8 @@ Then disable the Public `bun.exe` and `node.exe` rules in Windows Defender Firew
   again to rebuild from this branch's migrations and re-pull the data.
 - **"Port 8080 is held by …".** Something that is not a dev server has the port. The
   command will not kill it; close it yourself.
+- **The public page says steps can't be shown.** The local API reads its list of exposed
+  schemas only when it starts, so a stack that was already running does not serve
+  `published`. Run `bunx supabase stop`, then `bun run local`. The data is kept.
 - **Phone shows nothing.** Check both devices are on the same Wi-Fi, then see the
   firewall section above. Guest networks often block devices from seeing each other.

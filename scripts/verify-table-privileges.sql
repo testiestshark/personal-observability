@@ -1,6 +1,6 @@
 \set ON_ERROR_STOP on
 
--- Verifies table privileges on every private table (#97, #175): `authenticated` holds
+-- Verifies table privileges on every user-owned table (#97, #175): `authenticated` holds
 -- exactly SELECT, INSERT, UPDATE and DELETE, `anon` holds nothing, and a new table in
 -- `public` does not inherit more than that for `authenticated`.
 -- Run against a Supabase database, local or hosted:

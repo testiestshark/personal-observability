@@ -16,7 +16,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AppShell } from "../components/app-shell";
 import { DevBadge } from "../components/dev-badge";
 import { getCurrentUser, getLocalDevInfo } from "../lib/auth/auth.functions";
-import { guardRedirect, homePath, isPublicPath } from "../lib/auth/route-guard";
+import { guardRedirect, homePath, isPublicPath, readsSession } from "../lib/auth/route-guard";
 
 // Asked once and kept: the answer comes from how the dev server was started, not
 // from who is signed in, so it cannot differ between requests or users.
@@ -86,7 +86,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   // Runs on the server during SSR and on the client for later navigations, so the
   // session is resolved before anything renders — no authenticated-looking flash.
   beforeLoad: async ({ location }) => {
-    const user = await getCurrentUser();
+    const user = readsSession(location.pathname) ? await getCurrentUser() : null;
     // Dev server only, so the hosted build makes no extra request and the dev
     // sign-in button and branch badge are compiled out of it entirely.
     const localDev = import.meta.env.DEV ? await (localDevInfo ??= getLocalDevInfo()) : null;
