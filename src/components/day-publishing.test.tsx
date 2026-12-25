@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import { DayPublishing } from "./day-publishing";
 
-// The day the clocks go back: an instant-based day would slip here.
 const DAY = "2026-10-25";
 
 describe("DayPublishing", () => {
@@ -54,6 +53,6 @@ describe("DayPublishing", () => {
     render(<DayPublishing day={DAY} published={null} onChange={vi.fn()} />);
 
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
-    expect(screen.getByText(/can't tell whether this day is public/i)).toBeInTheDocument();
+    expect(screen.getByText(/can't tell whether this day is published/i)).toBeInTheDocument();
   });
 });

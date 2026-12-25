@@ -100,7 +100,8 @@ only from views in the `published` schema. The first is `published.daily_steps` 
 - **Public pages** send `Cache-Control: public, max-age=300`, or `no-store` when their data
   failed to load. A day the owner hides can stay on a cached page for that long. A cached
   page is served to everyone, so it must not depend on who asked: the root route does not
-  look the user up on them (`readsSession` in `src/lib/auth/route-guard.ts`), because router context is written into the HTML.
+  look the user up on them (`readsSession` in `src/lib/auth/route-guard.ts`),
+  because router context is written into the HTML.
 
 **Owner steps on hosted**, once, in this order:
 
@@ -131,7 +132,7 @@ only from views in the `published` schema. The first is `published.daily_steps` 
 
 For the unpublished days migration (#178), repeat steps 1 and 2, and also run
 `scripts/verify-unpublished-days-rls.sql`. Until it is applied, the day view says it can't
-tell whether a day is public, and no day is hidden.
+tell whether a day is published, and no day is hidden.
 
 Until step 3, `/` says that steps can't be shown; between steps 3 and 4 it says none are
 published yet.
