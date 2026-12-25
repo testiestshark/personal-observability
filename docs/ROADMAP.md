@@ -25,7 +25,8 @@ GitHub issues** — that is where to look when deciding what to do next.
   [integrations/RAILWAY_HEVY.md](integrations/RAILWAY_HEVY.md).
 - GitHub contributions across two accounts, operational on Railway since 2026-10-11:
   an hourly cron worker for per-day contribution counts (and one account's commit
-  headlines), backfilled from 2026-01-01. Not yet shown in the app (#78). Design and
+  headlines), backfilled from 2026-01-01. Shown in the app as the "Making" card on
+  Today, with per-account status and a token-expiry warning on Sources (#78). Design and
   probe findings in
   [integrations/GITHUB_MULTI_ACCOUNT.md](integrations/GITHUB_MULTI_ACCOUNT.md), runbook
   in [integrations/RAILWAY_GITHUB.md](integrations/RAILWAY_GITHUB.md);
@@ -38,9 +39,8 @@ GitHub issues** — that is where to look when deciding what to do next.
 
 ## Next
 
-- GitHub activity in the app (#78): the "Making" section on Today and per-account
-  status, last sync and token-expiry warning on Integrations, from the data the worker
-  now stores.
+- Alerts when a source breaks, and a weekly backup of hand-entered data (#167), after
+  the data-source hardening in #161.
 
 ## Later (unordered, one per data domain in [PRODUCT.md](PRODUCT.md))
 

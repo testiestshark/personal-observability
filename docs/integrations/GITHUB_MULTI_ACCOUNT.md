@@ -10,7 +10,7 @@ had written rows, so it was not vacuous. It is a snapshot: re-run it after any
 change to a table or a policy. **The worker is
 built (#76, `scripts/github/github_sync.py`; see [§ The worker](#the-worker-76)).**
 The worker has been operational on Railway since 2026-10-11 (#77, runbook in
-[RAILWAY_GITHUB.md](RAILWAY_GITHUB.md)); the UI (#78) is not built yet. Research written 2026-09-23. Supersedes [GITHUB.md](GITHUB.md) (Milestone 1,
+[RAILWAY_GITHUB.md](RAILWAY_GITHUB.md)); the UI (#78) is built. Research written 2026-09-23. Supersedes [GITHUB.md](GITHUB.md) (Milestone 1,
 "Connect GitHub") for reading data — read §0 for where this note agrees and departs
 from that plan.
 
@@ -31,15 +31,15 @@ Anything not confirmed in a primary source is marked **unverified**.
 
 ## Decisions (2026-10-10, #20)
 
-| Question (§8)           | Decision                                                                                                                                                                                                                                                                                                                                                                        |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PAT route or GitHub App | **PAT route.** One token per account in Railway. GITHUB.md Milestone 1 is superseded.                                                                                                                                                                                                                                                                                           |
-| What is account B       | A separate account with private repositories; private contributions only. **No repo names or commit headlines may be stored or shown**; counts are fine.                                                                                                                                                                                                                        |
-| Token scope             | **Account A: fine-grained, read-only**, repository-selected, 90-day expiry, `Metadata: read` only (the probe showed that is enough). **Account B: a classic token with the `read:user` scope and nothing else**, because GitHub only splits private-repo work by type for that scope and fine-grained tokens cannot carry it. It cannot read code. **No classic `repo` token.** |
-| Default branch or all   | **Default branch only.**                                                                                                                                                                                                                                                                                                                                                        |
-| "Today" day             | **GitHub's own day, which the probe showed is a UTC calendar date** (decided 2026-10-10 after sub-day windows proved not to be honoured). Not `Europe/London`. The page says so.                                                                                                                                                                                                |
-| What counts as activity | **Contributions, split by type**: commits, PRs opened, PR reviews, issues opened, plus an `unsplit` bucket for what a token cannot see. Labelled "contributions", never "commits", for totals.                                                                                                                                                                                  |
-| Backfill depth          | **From 2026-01-01.**                                                                                                                                                                                                                                                                                                                                                            |
+| Question (§8)           | Decision                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| PAT route or GitHub App | **PAT route.** One token per account in Railway. GITHUB.md Milestone 1 is superseded.                                                                                                                                                                                                                                                                                                                        |
+| What is account B       | A separate account with private repositories; private contributions only. **No repo names or commit headlines may be stored or shown**; counts are fine.                                                                                                                                                                                                                                                     |
+| Token scope             | **Account A: fine-grained, read-only**, repository-selected, 366-day expiry (90 until 2026-12-09, #161), `Metadata: read` only (the probe showed that is enough). **Account B: a classic token with the `read:user` scope and nothing else**, because GitHub only splits private-repo work by type for that scope and fine-grained tokens cannot carry it. It cannot read code. **No classic `repo` token.** |
+| Default branch or all   | **Default branch only.**                                                                                                                                                                                                                                                                                                                                                                                     |
+| "Today" day             | **GitHub's own day, which the probe showed is a UTC calendar date** (decided 2026-10-10 after sub-day windows proved not to be honoured). Not `Europe/London`. The page says so.                                                                                                                                                                                                                             |
+| What counts as activity | **Contributions, split by type**: commits, PRs opened, PR reviews, issues opened, plus an `unsplit` bucket for what a token cannot see. Labelled "contributions", never "commits", for totals.                                                                                                                                                                                                               |
+| Backfill depth          | **From 2026-01-01.**                                                                                                                                                                                                                                                                                                                                                                                         |
 
 Consequences that change the research above:
 
@@ -71,9 +71,10 @@ Consequences that change the research above:
   cannot be stored. `scripts/verify-github-rls.sql` is the local privilege and
   isolation check (HEVY.md shows how to run these scripts). The privileges
   `authenticated` inherited from Supabase's defaults are revoked on every table by the #175 migration; `scripts/verify-table-privileges.sql` checks that.
-- **Tokens.** 90-day expiry; the worker records `token_expires_at` from the
+- **Tokens.** Both replaced on the same day; the worker records `token_expires_at` from the
   `github-authentication-token-expiration` header and the app warns 14 days ahead.
-  Rotation is manual. Separate sealed Railway variables per account; logs carry counts
+  Replacement is manual: see the
+  [runbook](RAILWAY_GITHUB.md#replacing-the-tokens). Separate sealed Railway variables per account; logs carry counts
   and timings only; local runs use fixtures except for the one-off probe.
 - **Warnings.** A non-zero `unsplit` count on a `full` account means its token cannot
   see some repositories, and is surfaced rather than silently undercounted.
@@ -125,7 +126,9 @@ and Hevy workers (a single file, so each Docker image can copy just it). Tests a
 `scripts/github/test_github_sync.py` and run in the CI Python job.
 Deployment (Railway service, schedule, runbook) is #77: the image and variable template are
 `scripts/github/Dockerfile` and `scripts/github/railway.env.example`, and the runbook is
-[RAILWAY_GITHUB.md](RAILWAY_GITHUB.md). It has been operational since 2026-10-11.
+[RAILWAY_GITHUB.md](RAILWAY_GITHUB.md). It has been operational since 2026-10-11. To
+replace the tokens before they expire, follow
+[Replacing the tokens](RAILWAY_GITHUB.md#replacing-the-tokens).
 
 ```text
 python scripts/github/github_sync.py setup      # sign in to the app once, cache the session
