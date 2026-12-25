@@ -54,7 +54,8 @@ the backfill.
 **Account A: fine-grained, read-only.**
 
 1. github.com/settings/personal-access-tokens -> Generate new token.
-2. Name `po-github-sync-A`, expiration **90 days**, resource owner A.
+2. Name `po-github-sync-A-<year it expires>`, resource owner A, expiration
+   **Custom, 366 days from today** (see [Expiry](#expiry-366-days-never-none)).
 3. Repository access: the repositories whose commit headlines should be kept.
    Repositories left out are invisible to the commit list.
 4. Permissions: **Metadata: read** and nothing else. That is the decided scope, and
@@ -68,11 +69,25 @@ scope that makes GitHub split private-repository work by type, and fine-grained 
 have no equivalent ([the probe findings][probe]).
 
 1. github.com/settings/tokens -> Generate new token (classic).
-2. Note `po-github-sync-B`, expiration **90 days**.
+2. Note `po-github-sync-B-<year it expires>`, expiration **Custom, the same date as
+   A's** (see [Expiry](#expiry-366-days-never-none)).
 3. Scopes: tick `read:user` and **nothing else**. No `repo`, no `user`, no
    `user:email`.
 
-**Check B's scopes** before relying on it. Either read them off github.com/settings/tokens,
+### Expiry: 366 days, never none
+
+366 days is the longest dated expiry GitHub documents for a fine-grained token. It
+documents no maximum for a classic token, so B simply gets the same date as A, and
+both come up for replacement together.
+
+Do not choose a token that never expires, even where GitHub offers it. The worker
+learns the date from a header GitHub sends for a token that expires. Without the
+header it leaves the old `token_expires_at` in place, so the app would warn about a
+date that no longer means anything.
+
+### Check B's scopes
+
+Do this before relying on the token. Either read them off github.com/settings/tokens,
 or ask the API (the token is typed at a hidden prompt, so it does not reach your
 shell history):
 
@@ -177,7 +192,7 @@ group by a.label;
 ```
 
 `last_synced_at` should be within the hour for both accounts, and
-`token_expires_at` should be about 90 days out.
+`token_expires_at` should be the expiry date chosen in step 1.
 
 Then check A's commit list, since that is the part the probe did not cover:
 
@@ -245,35 +260,76 @@ Tick the issue's boxes only for what was observed: the service and schedule, the
 sealed variables, the first run's log (counts only) and the backfill. The two-factor
 checks in step 0 belong on #94 as well.
 
-## Rotating a token at 90 days
+## Replacing the tokens
 
-Tokens expire after 90 days. There is **no alert yet**: the app's expiry warning is
-part of [#78](https://github.com/testiestshark/personal-observability/issues/78), so
-until it lands, put a reminder in your calendar for about 75 days after creating
-each token, and check by query:
+Replace both on the same day, before the earlier of the two expires. Creating,
+pasting and deleting tokens is the owner's step; an agent can run the queries.
+
+The Sources page warns from 14 days before a token expires. A message sent to the
+owner from 7 days before is planned in [#167][alerts]; until that ships, keep a
+calendar reminder as well.
+
+### 1. Note what is there now
+
+Run this and keep the result, to compare with afterwards:
 
 ```sql
-select label, token_expires_at,
-       (token_expires_at::date - current_date) as days_left
-from github_accounts order by token_expires_at;
+select a.label, a.detail, a.last_synced_at, a.token_expires_at,
+       coalesce(sum(d.count) filter (where d.kind = 'unsplit'), 0) as unsplit
+from github_accounts a
+left join github_daily_contributions d on d.account_id = a.id
+group by a.id
+order by a.display_order;
 ```
 
-To rotate (A and B are independent; do one at a time):
+Then, signed in as account A, open the current token at
+github.com/settings/personal-access-tokens and note its **repository access** and
+**permissions**. The new token must match both: a repository left out disappears from
+the commit list and can turn up as an **Unsplit contribution**.
 
-1. Create the replacement token as in step 1, with the same scopes. Check B's
-   scopes again.
-2. In Railway, open `github-sync` -> Variables -> `GITHUB_TOKEN_<slot>` -> three-dot
-   menu -> Edit, and paste the new value. It stays sealed.
-3. Redeploy the service so the next run reads it. Railway does not apply a variable
-   change to a running deployment without one.
-4. Wait for the next `:15` and check `last_synced_at` and `token_expires_at` moved
-   (about 90 days from now).
-5. Delete the old token on GitHub. Do this last, so a mistake in step 2 leaves the
-   old token working instead of a gap in the data.
+### 2. Create both tokens and put them in Railway
+
+Make new tokens rather than regenerating the old ones, so the old ones stay available
+until the new ones are proven. For each account, A then B:
+
+1. Create the token as in [step 1](#1-create-the-tokens), signed in as that account.
+   For A, use the repository access and permissions you just noted. For B, tick
+   `read:user` and nothing else, and [check its scopes](#check-bs-scopes).
+2. In Railway, open `github-sync` -> Variables -> `GITHUB_TOKEN_A` (or
+   `GITHUB_TOKEN_B`) -> three-dot menu -> Edit, and paste the new value. A sealed
+   variable stays sealed; it cannot be changed from the Raw Editor.
+
+Railway holds both edits as staged changes. **Review and deploy them**: until then
+the worker keeps using the old tokens.
+
+### 3. Confirm after the next Worker run
+
+The worker runs at `:15` past each hour. After the first run that follows the deploy:
+
+- [ ] The run's log has a "wrote 14 day(s)" line for both accounts and no error. If
+      not, see [What a failed run looks like](#what-a-failed-run-looks-like).
+- [ ] Run the query from step 1 again. For **both** accounts `last_synced_at` is after
+      the deploy and `token_expires_at` is the new date.
+- [ ] `unsplit` is no higher than before for either account. If A's rose, its new
+      token is missing a repository: compare it with the old one. If B's token lost
+      `read:user`, B's run fails instead of storing the count.
+
+If one account still shows the old date, its variable was not changed or not
+deployed. Do not go on to step 4 for that account.
+
+### 4. Delete the old tokens
+
+Only once step 3 passes, delete each old token on GitHub: A at
+github.com/settings/personal-access-tokens, B at github.com/settings/tokens. Check the
+name and expiry date first, so the new one is not deleted by mistake. The next run
+should still succeed for both accounts.
+
+### If a token expires first
 
 An expired token is not data loss: the trailing 14 dates are refetched, so a gap of
 up to about two weeks heals on the first good run. Past that, run the backfill in
-step 4 again.
+[step 4](#4-backfill-the-history) again. A sealed token cannot be read back for that,
+so run it while the new token is still to hand.
 
 ## If a token leaks
 
@@ -287,7 +343,8 @@ It still gets revoked at once:
    Delete. This is immediate and the worker simply fails until step 3.
 2. Look for use you did not make: the account's security log at
    github.com/settings/security-log.
-3. Create a replacement and put it in Railway, as in the rotation steps above.
+3. Create a replacement and put it in Railway, as in
+   [Replacing the tokens](#2-create-both-tokens-and-put-them-in-railway).
 4. Find where it was exposed (a log, a message, a file) and remove it there too. A
    token that reached this public repository, an issue or a PR is an incident for the
    repository's security process, not for a public issue: see
@@ -304,7 +361,8 @@ the other, but the run still exits non-zero.
 There is no alerting. Read the Railway log; each failure names the account by slot
 letter:
 
-- `GitHub request failed (HTTP 401)`: the token expired or was revoked. Rotate it.
+- `GitHub request failed (HTTP 401)`: the token expired or was revoked. [Replace
+  it](#replacing-the-tokens).
 - `belongs to a different GitHub login than GITHUB_LOGIN_x`: the token was pasted into
   the wrong slot, or belongs to the wrong account. Nothing was written.
 - `lost the read:user scope` (account B): remake B's token with `read:user` ticked.
@@ -326,4 +384,5 @@ letter:
 
 [issue]: https://github.com/testiestshark/personal-observability/issues/77
 [hardening]: https://github.com/testiestshark/personal-observability/issues/94
+[alerts]: https://github.com/testiestshark/personal-observability/issues/167
 [probe]: GITHUB_MULTI_ACCOUNT.md#decisions-2026-10-10-20
