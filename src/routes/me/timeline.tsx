@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { PageHeader, Placeholder } from "@/components/app-shell";
 
-export const Route = createFileRoute("/timeline")({
+export const Route = createFileRoute("/me/timeline")({
   head: () => ({
     meta: [
       { title: "Timeline — Personal Observability" },

@@ -9,7 +9,7 @@ import { formatDayLabel } from "@/lib/weight/units";
 
 const daySchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-([12]\d|3[01]|0[1-9])$/);
 
-export const Route = createFileRoute("/github/$day")({
+export const Route = createFileRoute("/me/github/$day")({
   head: () => ({
     meta: [{ title: "GitHub — Personal Observability" }],
   }),
@@ -32,7 +32,7 @@ function GithubDay() {
   return (
     <>
       <Link
-        to="/"
+        to="/me"
         search={{ day }}
         className="mb-5 inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >

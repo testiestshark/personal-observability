@@ -16,13 +16,11 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AppShell } from "../components/app-shell";
 import { DevBadge } from "../components/dev-badge";
 import { getCurrentUser, getLocalDevInfo } from "../lib/auth/auth.functions";
+import { guardRedirect, homePath, isPublicPath } from "../lib/auth/route-guard";
 
 // Asked once and kept: the answer comes from how the dev server was started, not
 // from who is signed in, so it cannot differ between requests or users.
 let localDevInfo: ReturnType<typeof getLocalDevInfo> | undefined;
-
-// Routes reachable without a session. Everything else redirects to /login.
-const PUBLIC_PATHS = new Set(["/login"]);
 
 function NotFoundComponent() {
   return (
@@ -35,7 +33,7 @@ function NotFoundComponent() {
         </p>
         <div className="mt-6">
           <Link
-            to="/"
+            to="/me"
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
             Go home
@@ -73,7 +71,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
             Try again
           </button>
           <a
-            href="/"
+            href={homePath(router.state.location.pathname)}
             className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
             Go home
@@ -92,10 +90,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     // Dev server only, so the hosted build makes no extra request and the dev
     // sign-in button and branch badge are compiled out of it entirely.
     const localDev = import.meta.env.DEV ? await (localDevInfo ??= getLocalDevInfo()) : null;
-    const isPublic = PUBLIC_PATHS.has(location.pathname);
 
-    if (!user && !isPublic) throw redirect({ to: "/login" });
-    if (user && isPublic) throw redirect({ to: "/" });
+    const redirectTo = guardRedirect(location.pathname, user !== null);
+    if (redirectTo) throw redirect({ to: redirectTo });
 
     return { user, localDev };
   },
@@ -161,8 +158,8 @@ function RootComponent() {
   const { queryClient, localDev } = Route.useRouteContext();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
 
-  // Signed-out pages render bare — the shell's navigation is meaningless there.
-  const content = PUBLIC_PATHS.has(pathname) ? (
+  // Public pages render bare: the shell's navigation belongs to the private app.
+  const content = isPublicPath(pathname) ? (
     <Outlet />
   ) : (
     <AppShell>

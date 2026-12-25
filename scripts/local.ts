@@ -58,7 +58,7 @@ async function main() {
     () => {
       const print = (qr: string | null) =>
         console.log(renderBanner({ port: PORT, lanAddress, branch, qr }));
-      if (lanAddress) qrcode.generate(`http://${lanAddress}:${PORT}`, { small: true }, print);
+      if (lanAddress) qrcode.generate(`http://${lanAddress}:${PORT}/me`, { small: true }, print);
       else print(null);
     },
   );

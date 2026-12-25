@@ -145,8 +145,8 @@ describe("renderBanner", () => {
       qr: "<QR>",
     });
 
-    expect(banner).toContain("http://192.168.55.137:8080");
-    expect(banner).toContain("http://localhost:8080");
+    expect(banner).toContain("http://192.168.55.137:8080/me");
+    expect(banner).toContain("http://localhost:8080/me");
     expect(banner).toContain("feature/local-command");
     expect(banner).toContain("<QR>");
   });
@@ -154,7 +154,7 @@ describe("renderBanner", () => {
   it("says so plainly when there is no network to reach the phone on", () => {
     const banner = renderBanner({ port: 8080, lanAddress: null, branch: "main", qr: null });
 
-    expect(banner).toContain("http://localhost:8080");
+    expect(banner).toContain("http://localhost:8080/me");
     expect(banner).toContain("No Wi-Fi address found");
   });
 });

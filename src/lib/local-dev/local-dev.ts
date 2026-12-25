@@ -83,9 +83,9 @@ export function renderBanner(input: {
   const rule = "=".repeat(60);
   const lines = ["", rule, "", `  Serving ${input.branch}`, ""];
 
-  lines.push(`  This computer   http://localhost:${input.port}`);
+  lines.push(`  This computer   http://localhost:${input.port}/me`);
   if (input.lanAddress) {
-    lines.push(`  PHONE           http://${input.lanAddress}:${input.port}`);
+    lines.push(`  PHONE           http://${input.lanAddress}:${input.port}/me`);
     lines.push("", '  Same Wi-Fi only. Tap "Sign in as dev" on the login page.');
     if (input.qr) lines.push("", input.qr);
     lines.push("  Phone can't connect? See the firewall section of docs/LOCAL_DEV.md.");

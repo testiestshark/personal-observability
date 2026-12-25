@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { PageHeader, Placeholder } from "@/components/app-shell";
 
-export const Route = createFileRoute("/insights")({
+export const Route = createFileRoute("/me/insights")({
   head: () => ({
     meta: [
       { title: "Insights — Personal Observability" },

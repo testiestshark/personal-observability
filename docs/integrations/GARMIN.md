@@ -104,7 +104,7 @@ access is revoked, and all four authenticated operations are protected by RLS.
 ## Run splits
 
 `public.fitness_activity_laps` holds one row per lap of a run or walk, shown as the
-**Splits** table on the activity detail page (`/activities/$id`): each lap's time, pace,
+**Splits** table on the activity detail page (`/me/activities/$id`): each lap's time, pace,
 average heart rate and net elevation, with a bar per pace so a fade or a fast finish is
 visible at a glance. It is a child of `fitness_activities`, following the
 `fitness_exercises` precedent (own RLS with four policies, `anon` revoked, deleted with

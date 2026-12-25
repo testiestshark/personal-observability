@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { PageHeader, Placeholder } from "@/components/app-shell";
 
-export const Route = createFileRoute("/journal")({
+export const Route = createFileRoute("/me/journal")({
   head: () => ({
     meta: [
       { title: "Journal — Personal Observability" },

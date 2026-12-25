@@ -199,7 +199,7 @@ function AccountBlock({
 
   return hasDetail ? (
     <Link
-      to="/github/$day"
+      to="/me/github/$day"
       params={{ day }}
       className="block rounded-xl border border-border bg-background/40 p-3.5 transition-colors hover:bg-accent"
     >
