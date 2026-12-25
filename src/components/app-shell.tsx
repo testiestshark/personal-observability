@@ -32,7 +32,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
 
         <p className="mt-auto px-3 text-[11px] leading-relaxed text-muted-foreground">
-          Nothing here is shared. Data stays yours.
+          Private. Only daily steps appear on the public page.
         </p>
       </aside>
 

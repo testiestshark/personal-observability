@@ -11,8 +11,9 @@
 project_id = "personal_observability"
 
 # The default exposes only public and graphql_public. weather.run_weather (#135)
-# is read and written through the API, so the schema is listed here. Hosted is a
-# separate manual step: Dashboard > Settings > API > Exposed schemas.
+# is read and written through the API, and published (#177) is what the public site
+# reads, so both are listed here. Hosted is a separate manual step:
+# Dashboard > Settings > API > Exposed schemas.
 [api]
-schemas = ["public", "graphql_public", "weather"]
+schemas = ["public", "graphql_public", "weather", "published"]
 extra_search_path = ["public", "extensions"]

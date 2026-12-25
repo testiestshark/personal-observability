@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { navItems } from "@/components/nav-items";
 
-import { guardRedirect, homePath, isPublicPath } from "./route-guard";
+import { guardRedirect, homePath, isPublicPath, readsSession } from "./route-guard";
 
 const PRIVATE_PATHS = [
   "/me",
@@ -57,4 +57,17 @@ describe("homePath", () => {
     expect(homePath("/me/weight")).toBe("/me");
     expect(homePath("/")).toBe("/");
   });
+});
+
+describe("readsSession", () => {
+  it("never looks the user up on the public site, whose pages are cached for everyone", () => {
+    expect(readsSession("/")).toBe(false);
+  });
+
+  it.each(["/login", "/me", "/me/weight", "/ME", "/anything"])(
+    "looks the user up on %s",
+    (path) => {
+      expect(readsSession(path)).toBe(true);
+    },
+  );
 });
