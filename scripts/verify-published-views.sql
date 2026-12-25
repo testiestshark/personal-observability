@@ -1,7 +1,8 @@
 \set ON_ERROR_STOP on
 
--- Verifies the public site's read path (#177, ADR 0002): `anon` can read the views in
--- `published` and nothing else, and they show only the published owner's rows.
+-- Verifies the public site's read path (#177, #178, ADR 0002): `anon` can read the views
+-- in `published` and nothing else, and they show only the published owner's rows, minus
+-- the owner's unpublished days.
 -- Run against a Supabase database, local or hosted:
 --   psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f scripts/verify-published-views.sql
 -- For hosted, see docs/ARCHITECTURE.md, Roles and ownership policy.
@@ -91,9 +92,25 @@ begin
     where s.nspname in ('published', 'publishing')
       and has_schema_privilege('authenticated', s.oid, 'USAGE')
     union all
-    select format('authenticated holds %s on publishing.published_owner', p.privilege)
-    from privileges p
-    where has_table_privilege('authenticated', 'publishing.published_owner', p.privilege)
+    select format('authenticated holds %s on %s', p.privilege, r.name)
+    from relations r
+    cross join privileges p
+    where r.nspname = 'publishing'
+      and has_table_privilege('authenticated', r.oid, p.privilege)
+    union all
+    -- Shows that a view uses the shared filter, not that it uses it correctly: each view
+    -- still needs its own rows checked below.
+    select format('%s does not filter on publishing.owner_unpublished_days', r.name)
+    from relations r
+    where r.nspname = 'published'
+      and not exists (
+        select 1
+        from pg_rewrite w
+        join pg_depend d on d.classid = 'pg_rewrite'::regclass and d.objid = w.oid
+        where w.ev_class = r.oid
+          and d.refclassid = 'pg_class'::regclass
+          and d.refobjid = to_regclass('publishing.owner_unpublished_days')
+      )
   )
   select string_agg(problem, E'\n' order by problem) into problems from found;
 
@@ -187,7 +204,9 @@ begin
 
   foreach statement in array array[
     'select 1 from public.daily_health_metrics',
-    'select 1 from publishing.published_owner'
+    'select 1 from publishing.published_owner',
+    'select 1 from public.unpublished_days',
+    'select 1 from publishing.owner_unpublished_days'
   ]
   loop
     begin
@@ -197,6 +216,61 @@ begin
       when insufficient_privilege then null;
     end;
   end loop;
+end
+$$;
+set local role postgres;
+
+-- Unpublished days. The other user hides the owner's first day, which must change
+-- nothing. The owner hides the second: only that day goes, not the ones either side.
+insert into public.daily_health_metrics (user_id, day, steps, source, provider)
+values
+  (current_setting('test.owner_id')::uuid, '1900-01-05', 55, 'garmin', 'garmin_connect_unofficial'),
+  (current_setting('test.owner_id')::uuid, '1900-01-06', 66, 'garmin', 'garmin_connect_unofficial'),
+  (current_setting('test.owner_id')::uuid, '1900-01-07', 77, 'garmin', 'garmin_connect_unofficial');
+
+insert into public.unpublished_days (user_id, day)
+values
+  (current_setting('test.other_id')::uuid, '1900-01-01'),
+  (current_setting('test.owner_id')::uuid, '1900-01-06');
+
+set local role anon;
+do $$
+declare
+  published_rows text;
+begin
+  select string_agg(format('%s=%s', day, steps), ', ' order by day)
+  into published_rows
+  from published.daily_steps;
+
+  if published_rows is distinct from
+     '1900-01-01=1234, 1900-01-02=0, 1900-01-05=55, 1900-01-07=77' then
+    raise exception 'an unpublished day does not hide exactly itself: %', published_rows;
+  end if;
+end
+$$;
+set local role postgres;
+
+-- The private record keeps the day, and republishing brings it back.
+do $$
+begin
+  if not exists (
+    select 1 from public.daily_health_metrics
+    where user_id = current_setting('test.owner_id')::uuid and day = '1900-01-06' and steps = 66
+  ) then
+    raise exception 'unpublishing a day changed the private record';
+  end if;
+end
+$$;
+
+delete from public.unpublished_days
+where user_id = current_setting('test.owner_id')::uuid and day = '1900-01-06';
+
+set local role anon;
+do $$
+begin
+  if not exists (select 1 from published.daily_steps where day = '1900-01-06' and steps = 66) then
+    raise exception 'a republished day did not come back';
+  end if;
 end
 $$;
 set local role postgres;

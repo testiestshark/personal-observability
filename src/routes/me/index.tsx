@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import {
   ChevronLeft,
   ChevronRight,
@@ -14,6 +14,7 @@ import type { ComponentType, ReactNode } from "react";
 import { z } from "zod";
 
 import { PageHeader } from "@/components/app-shell";
+import { DayPublishing } from "@/components/day-publishing";
 import { MakingCard } from "@/components/making-card";
 import { StaleStrip } from "@/components/stale-strip";
 import { getGithubMaking } from "@/lib/github/github.functions";
@@ -38,6 +39,7 @@ import {
   getWorkerRun,
 } from "@/lib/health/health.functions";
 import { runWeatherPreview } from "@/lib/health/run-weather";
+import { getDayPublished, setDayPublished } from "@/lib/public-site/unpublished-days.functions";
 import { formatStale, isWorkerStale, oldestWorkerRun, staleWorkers } from "@/lib/sync/freshness";
 import { currentLondonDay, formatDayLabel, shiftDay } from "@/lib/weight/units";
 
@@ -64,15 +66,17 @@ export const Route = createFileRoute("/me/")({
   }).parse,
   loaderDeps: ({ search: { day } }) => ({ day: day ?? currentLondonDay() }),
   loader: async ({ deps: { day } }) => {
-    const [health, activities, making, garminRun, githubRun, hevyRun] = await Promise.all([
-      getDailyHealth({ data: { day } }),
-      getFitnessActivitiesForDay({ data: { day } }),
-      getGithubMaking({ data: { day } }),
-      getWorkerRun({ data: { source: "garmin" } }),
-      getWorkerRun({ data: { source: "github" } }),
-      getWorkerRun({ data: { source: "hevy" } }),
-    ]);
-    return { day, health, activities, making, garminRun, githubRun, hevyRun };
+    const [health, activities, making, published, garminRun, githubRun, hevyRun] =
+      await Promise.all([
+        getDailyHealth({ data: { day } }),
+        getFitnessActivitiesForDay({ data: { day } }),
+        getGithubMaking({ data: { day } }),
+        getDayPublished({ data: { day } }),
+        getWorkerRun({ data: { source: "garmin" } }),
+        getWorkerRun({ data: { source: "github" } }),
+        getWorkerRun({ data: { source: "hevy" } }),
+      ]);
+    return { day, health, activities, making, published, garminRun, githubRun, hevyRun };
   },
   component: Today,
 });
@@ -82,11 +86,13 @@ function Today() {
     health,
     activities,
     making,
+    published,
     garminRun,
     githubRun,
     hevyRun,
     day: viewedDay,
   } = Route.useLoaderData();
+  const router = useRouter();
   const today = currentLondonDay();
   const isToday = viewedDay === today;
   const now = new Date();
@@ -98,6 +104,14 @@ function Today() {
   // The card combines two sources, so it is only as fresh as the older one.
   const fitnessRun = oldestWorkerRun([garminRun, hevyRun]);
   const fitnessStale = isWorkerStale(fitnessRun, now);
+
+  /** Returns an error message, or null once the change is stored and the page refreshed. */
+  async function handlePublishedChange(day: string, next: boolean): Promise<string | null> {
+    const result = await setDayPublished({ data: { day, published: next } });
+    if (result.error) return result.error;
+    await router.invalidate();
+    return null;
+  }
 
   return (
     <>
@@ -112,6 +126,14 @@ function Today() {
       />
 
       <DayNavigator day={viewedDay} isToday={isToday} />
+
+      {/* Keyed by day, so an error or a pending change stays with the day it was for. */}
+      <DayPublishing
+        key={viewedDay}
+        day={viewedDay}
+        published={published}
+        onChange={handlePublishedChange}
+      />
 
       <div className="grid gap-5">
         <section className="rounded-2xl border border-border bg-card p-4 md:p-5">
