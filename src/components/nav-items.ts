@@ -8,8 +8,8 @@ export type NavItem = {
 };
 
 export const navItems: NavItem[] = [
-  { to: "/", label: "Today", icon: Sun, exact: true },
-  { to: "/weight", label: "Weight", icon: Scale, exact: false },
-  { to: "/integrations", label: "Sources", icon: Plug, exact: false },
-  { to: "/settings", label: "Settings", icon: SettingsIcon, exact: false },
+  { to: "/me", label: "Today", icon: Sun, exact: true },
+  { to: "/me/weight", label: "Weight", icon: Scale, exact: false },
+  { to: "/me/integrations", label: "Sources", icon: Plug, exact: false },
+  { to: "/me/settings", label: "Settings", icon: SettingsIcon, exact: false },
 ];

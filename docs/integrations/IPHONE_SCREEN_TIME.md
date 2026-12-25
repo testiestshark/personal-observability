@@ -6,7 +6,7 @@ This note answers one question: as of September 2026, is there a reliable, autom
 to get iPhone Screen Time data into Personal Observability? Today the app only has
 _manually recorded_ iPhone Screen Time ([PRODUCT.md](../PRODUCT.md),
 [ROADMAP.md](../ROADMAP.md)). There is no table for it yet. The integrations page shows it
-as "Manual entry" (`src/routes/integrations.tsx`).
+as "Manual entry" (`src/routes/me/integrations.tsx`).
 
 Every claim below links to the source it comes from. Claims marked **(unverified)** come
 from developer reports or from code that has not been checked against Apple, and should be

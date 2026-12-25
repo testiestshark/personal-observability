@@ -20,7 +20,7 @@ describe("StaleStrip", () => {
   it("names every stale source and links to the sources page", () => {
     render(<StaleStrip sources={["Garmin", "GitHub"]} />);
     const link = screen.getByRole("link");
-    expect(link).toHaveAttribute("href", "/integrations");
+    expect(link).toHaveAttribute("href", "/me/integrations");
     expect(link).toHaveTextContent("Garmin sync stopped");
     expect(link).toHaveTextContent("GitHub sync stopped");
   });

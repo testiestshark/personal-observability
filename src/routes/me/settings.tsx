@@ -5,7 +5,7 @@ import { PageHeader, Placeholder, PlaceholderRow } from "@/components/app-shell"
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/lib/auth/auth.functions";
 
-export const Route = createFileRoute("/settings")({
+export const Route = createFileRoute("/me/settings")({
   head: () => ({
     meta: [
       { title: "Settings — Personal Observability" },

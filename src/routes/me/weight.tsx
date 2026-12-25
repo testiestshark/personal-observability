@@ -25,7 +25,7 @@ import {
 
 const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-export const Route = createFileRoute("/weight")({
+export const Route = createFileRoute("/me/weight")({
   head: () => ({
     meta: [
       { title: "Weight — Personal Observability" },

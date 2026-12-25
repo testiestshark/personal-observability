@@ -6,7 +6,7 @@ import { getGithubStatus } from "@/lib/github/github.functions";
 import { accountStatus } from "@/lib/github/making";
 import { getGarminSyncStatus, getHevySyncStatus } from "@/lib/health/health.functions";
 
-export const Route = createFileRoute("/integrations")({
+export const Route = createFileRoute("/me/integrations")({
   head: () => ({
     meta: [
       { title: "Sources — Personal Observability" },

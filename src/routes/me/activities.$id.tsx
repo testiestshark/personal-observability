@@ -38,7 +38,7 @@ const SUPERSET_RULE_CLASSES: readonly string[] = [
   "border-chart-5",
 ];
 
-export const Route = createFileRoute("/activities/$id")({
+export const Route = createFileRoute("/me/activities/$id")({
   head: () => ({
     meta: [{ title: "Workout — Personal Observability" }],
   }),
@@ -73,7 +73,7 @@ function ActivityDetail() {
 function BackToDay({ day }: { day: string }) {
   return (
     <Link
-      to="/"
+      to="/me"
       search={{ day }}
       className="mb-5 inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
     >

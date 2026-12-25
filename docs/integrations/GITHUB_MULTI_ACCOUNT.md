@@ -502,9 +502,9 @@ Notes:
 
 ## 7. UI: combined, but clearly separate
 
-It fits what's there: the **"Making"** placeholder on Today (`src/routes/index.tsx`,
+It fits what's there: the **"Making"** placeholder on Today (`src/routes/me/index.tsx`,
 "Commits across both GitHub accounts") and the two "GitHub — account one/two" rows on
-Integrations (`src/routes/integrations.tsx`).
+Integrations (`src/routes/me/integrations.tsx`).
 
 - **Today → "Making" card** (same card style as the Garmin sections):
   - Headline: **combined distinct commits today**, e.g. "7 commits".
