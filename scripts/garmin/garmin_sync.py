@@ -37,6 +37,8 @@ LONDON = ZoneInfo("Europe/London")
 SPLITS_PAUSE_SECONDS = 1.0
 # Failures this many in a row mean Garmin is rate-limiting or down: stop asking.
 MAX_CONSECUTIVE_SPLIT_FAILURES = 5
+# The same for daily summaries, which are the run's own data rather than an extra.
+MAX_CONSECUTIVE_DAILY_FAILURES = 3
 ACTIVITIES_PAGE_SIZE = 500
 FOOT_ACTIVITY_PATTERN = re.compile(r"running|walking|hiking")
 # "treadmill_running" matches the foot pattern but has no outdoor weather.
@@ -913,16 +915,26 @@ class SupabaseSession:
         return access_token
 
     def upsert(self, rows: list[dict[str, Any]], session: dict[str, Any]) -> None:
+        """Store daily rows, one request per set of columns.
+
+        A day whose sleep was unavailable has no sleep keys, so that stored sleep
+        is left alone, and PostgREST rejects a batch whose rows differ in keys.
+        """
         if not rows:
             return
         access_token = self._access_token(session)
-        self._request(
-            "POST",
-            "/rest/v1/daily_health_metrics?" + urlencode({"on_conflict": "user_id,day,source"}),
-            rows,
-            access_token=access_token,
-            extra_headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
-        )
+        batches: dict[frozenset[str], list[dict[str, Any]]] = {}
+        for row in rows:
+            batches.setdefault(frozenset(row), []).append(row)
+        for batch in batches.values():
+            self._request(
+                "POST",
+                "/rest/v1/daily_health_metrics?"
+                + urlencode({"on_conflict": "user_id,day,source"}),
+                batch,
+                access_token=access_token,
+                extra_headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
+            )
 
     def upsert_activities(
         self, rows: list[dict[str, Any]], session: dict[str, Any]
@@ -1210,6 +1222,13 @@ def setup() -> None:
 
 
 def sync(days: int) -> None:
+    """Fetch and store the latest days, their activities, and what decorates them.
+
+    Daily summaries and activities have no other route into the app, so failing
+    to fetch or store either makes this a Failed run (CONTEXT.md): the rest is
+    still stored, then SyncError is raised instead of recording a success.
+    A failed sleep, VO2 max, splits or weather fetch is only a warning.
+    """
     if days < 1 or days > 365:
         raise SyncError("--days must be between 1 and 365.")
 
@@ -1225,12 +1244,34 @@ def sync(days: int) -> None:
 
     end = current_london_day()
     start = end - timedelta(days=days - 1)
+    failures: list[str] = []
+
+    def record_failure(what: str, error: object) -> None:
+        failures.append(what)
+        print(f"Error: {what} failed: {error}", file=sys.stderr)
+
     raw_rows = []
+    consecutive_failures = 0
     sleep_by_day: dict[str, Any] = {}
     max_metrics_by_day: dict[str, Any] = {}
     for offset in range(days):
         requested_day = (start + timedelta(days=offset)).isoformat()
-        summary = garmin.get_stats(requested_day)
+        try:
+            summary = garmin.get_stats(requested_day)
+        except Exception as error:  # Garmin's exception hierarchy changes between releases.
+            # Nothing else is asked for this day: a row without its summary
+            # would overwrite stored steps and calories with nulls.
+            record_failure(f"fetching the daily summary for {requested_day}", error)
+            consecutive_failures += 1
+            if consecutive_failures >= MAX_CONSECUTIVE_DAILY_FAILURES:
+                print(
+                    f"Error: {consecutive_failures} daily summaries failed in a row; "
+                    "not asking for the remaining days.",
+                    file=sys.stderr,
+                )
+                break
+            continue
+        consecutive_failures = 0
         if isinstance(summary, dict) and not summary.get("calendarDate"):
             summary = {**summary, "calendarDate": requested_day}
         raw_rows.append(summary)
@@ -1259,14 +1300,6 @@ def sync(days: int) -> None:
                 file=sys.stderr,
             )
 
-    try:
-        raw_activities = garmin.get_activities_by_date(
-            start.isoformat(), end.isoformat(), sortorder="asc"
-        )
-    except Exception as error:
-        print(f"Warning: Garmin activities were unavailable: {error}", file=sys.stderr)
-        raw_activities = []
-
     synced_at = datetime.now(timezone.utc).isoformat()
     rows = normalize_daily_health(
         raw_rows,
@@ -1275,19 +1308,36 @@ def sync(days: int) -> None:
         sleep_by_day=sleep_by_day,
         max_metrics_by_day=max_metrics_by_day,
     )
-    activities = normalize_activities(raw_activities, user_id, synced_at)
-    if not rows:
-        raise SyncError(
-            "Garmin returned no usable daily-health records for the requested range."
+    if rows:
+        try:
+            supabase.upsert(rows, session)
+            print(
+                f"Synced {len(rows)} Garmin health day(s), "
+                f"{rows[0]['day']} to {rows[-1]['day']}."
+            )
+        except Exception as error:
+            record_failure("storing the daily summaries", error)
+    elif raw_rows:
+        record_failure(
+            "reading the daily summaries",
+            "Garmin returned no usable daily-health records for the requested range.",
         )
 
-    supabase.upsert(rows, session)
-    supabase.upsert_activities(activities, session)
-    print(
-        f"Synced {len(rows)} Garmin health day(s), "
-        f"{rows[0]['day']} to {rows[-1]['day']}, "
-        f"plus {len(activities)} recorded activity/activities."
-    )
+    raw_activities: list[dict[str, Any]] = []
+    activities: list[dict[str, Any]] = []
+    try:
+        raw_activities = garmin.get_activities_by_date(
+            start.isoformat(), end.isoformat(), sortorder="asc"
+        )
+        activities = normalize_activities(raw_activities, user_id, synced_at)
+    except Exception as error:
+        record_failure("fetching the activities", error)
+    else:
+        try:
+            supabase.upsert_activities(activities, session)
+            print(f"Synced {len(activities)} recorded activity/activities.")
+        except Exception as error:
+            record_failure("storing the activities", error)
 
     # The window's activities are revisited every run, but their splits are
     # asked for only while none are stored: one request per new activity, not
@@ -1316,9 +1366,10 @@ def sync(days: int) -> None:
     except Exception as error:
         print(f"Warning: run weather was skipped: {_describe_failure(error)}", file=sys.stderr)
 
-    # Reached only when the health and activity writes succeeded: a failed run
-    # must leave the heartbeat old, and a run that found nothing new must still
-    # advance it.
+    # A Failed run must leave the heartbeat old, so Garmin becomes Stale on
+    # schedule; a run that found nothing new must still advance it.
+    if failures:
+        raise SyncError(f"Failed run, not recorded as a success: {'; '.join(failures)}.")
     supabase.record_sync_run(synced_at, session)
 
 

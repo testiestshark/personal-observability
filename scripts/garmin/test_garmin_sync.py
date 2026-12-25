@@ -18,6 +18,7 @@ from garmin_sync import (
     has_embedded_rows,
     is_foot_activity,
     is_garmin_activity_id,
+    main,
     normalize_activities,
     normalize_daily_health,
     normalize_laps,
@@ -1049,6 +1050,224 @@ class RecordSyncRunTests(unittest.TestCase):
         supabase = SupabaseSession("http://localhost", "key", Path("session.json"))
         with self.assertRaises(SyncError):
             supabase.record_sync_run("2026-10-25T12:00:00+00:00", {"user": {}})
+
+
+class UpsertDailyHealthTests(unittest.TestCase):
+    def test_a_day_without_sleep_is_sent_apart_from_days_that_have_it(self) -> None:
+        # PostgREST rejects a whole batch whose rows have different keys (PGRST102),
+        # so one failed sleep lookup would otherwise lose every day.
+        rows = [
+            {"day": "2026-10-18", "steps": 1, "total_sleep_seconds": 100},
+            {"day": "2026-10-19", "steps": 2},
+            {"day": "2026-10-20", "steps": 3, "total_sleep_seconds": 300},
+        ]
+        supabase = SupabaseSession("http://localhost", "key", Path("session.json"))
+        with patch.object(SupabaseSession, "_request") as request:
+            supabase.upsert(rows, {"access_token": "token"})
+
+        self.assertEqual(
+            [call.args[2] for call in request.call_args_list], [[rows[0], rows[2]], [rows[1]]]
+        )
+
+
+class _SyncGarmin:
+    """A Garmin account for a whole `sync`; the parts named in the arguments fail."""
+
+    def __init__(
+        self,
+        failed_days: set[str] | None = None,
+        all_days_fail: bool = False,
+        empty_days: bool = False,
+        activities_fail: bool = False,
+        splits_fail: bool = False,
+    ) -> None:
+        self.failed_days = failed_days or set()
+        self.all_days_fail = all_days_fail
+        self.empty_days = empty_days
+        self.activities_fail = activities_fail
+        self.splits_fail = splits_fail
+        self.days_requested: list[str] = []
+
+    def login(self, token_store: str) -> None:
+        pass
+
+    def get_stats(self, day: str) -> object:
+        self.days_requested.append(day)
+        if self.all_days_fail or day in self.failed_days:
+            raise RuntimeError("Garmin summary outage")
+        return {"calendarDate": day} if self.empty_days else {"calendarDate": day, "totalSteps": 1}
+
+    def get_sleep_data(self, day: str) -> object:
+        return {}
+
+    def get_max_metrics(self, day: str) -> object:
+        return []
+
+    def get_training_status(self, day: str) -> object:
+        return {}
+
+    def get_activities_by_date(self, start: str, end: str, sortorder: str = "asc") -> list:
+        if self.activities_fail:
+            raise RuntimeError("Garmin activities outage")
+        return [_outdoor(activityId=1)]
+
+    def get_activity_splits(self, activity_id: str) -> object:
+        if self.splits_fail:
+            raise RuntimeError("Garmin splits outage")
+        return {"lapDTOs": [_lap(), _lap(lapIndex=2)]}
+
+
+class _SyncSupabase(_WeatherSupabase):
+    """Records what a whole `sync` stores, and whether it was recorded as a success."""
+
+    def __init__(self, fail_on: str | None = None) -> None:
+        super().__init__({"1": "uuid-1"})
+        self.fail_on = fail_on
+        self.days: list[str] = []
+        self.activity_ids: list[str] = []
+        self.laps: list[str] = []
+        self.successes: list[str] = []
+
+    def upsert(self, rows: list[dict[str, object]], session: dict[str, object]) -> None:
+        if self.fail_on == "daily":
+            raise SyncError("Supabase request failed (500): boom")
+        self.days += [str(row["day"]) for row in rows]
+
+    def upsert_activities(
+        self, rows: list[dict[str, object]], session: dict[str, object]
+    ) -> None:
+        if self.fail_on == "activities":
+            raise TimeoutError("timed out")
+        self.activity_ids += [str(row["external_id"]) for row in rows]
+
+    def garmin_activities(
+        self, session: dict[str, object], external_ids: list[str] | None = None
+    ) -> list[dict[str, object]]:
+        return [
+            {"external_id": value, "activity_type": "running", "has_laps": False}
+            for value in external_ids or []
+        ]
+
+    def replace_laps(
+        self, external_id: str, laps: list[dict[str, object]], session: dict[str, object]
+    ) -> None:
+        self.laps.append(external_id)
+
+    def record_sync_run(self, succeeded_at: str, session: dict[str, object]) -> None:
+        self.successes.append(succeeded_at)
+
+
+class FailedRunTests(unittest.TestCase):
+    """What makes a Worker run a Failed run (CONTEXT.md), through the command itself."""
+
+    TODAY = datetime(2026, 10, 20, tzinfo=timezone.utc).date()
+    WEEK = [f"2026-10-{day}" for day in range(14, 21)]
+
+    def _sync(
+        self, garmin: _SyncGarmin, supabase: _SyncSupabase, weather_fails: bool = False
+    ) -> tuple[int, str]:
+        session = {"user": {"id": "user-1"}, "access_token": "t"}
+
+        def open_url(url: str, timeout: int) -> object:
+            if weather_fails:
+                raise URLError("Open-Meteo outage")
+            return io.BytesIO(json.dumps(_archive("2026-10-20", {7: {}})).encode())
+
+        err = io.StringIO()
+        with (
+            patch("garmin_sync.Garmin", return_value=garmin),
+            patch("garmin_sync.configuration", return_value=(supabase, Path("tokens"))),
+            patch("garmin_sync.session_for_sync", return_value=session),
+            patch("garmin_sync.current_london_day", return_value=self.TODAY),
+            patch("garmin_sync.urlopen", side_effect=open_url),
+            patch("garmin_sync.time.sleep"),
+            patch("sys.argv", ["garmin_sync.py", "sync"]),
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(err),
+        ):
+            code = main()
+        return code, err.getvalue()
+
+    def test_a_run_that_stores_everything_is_a_success(self) -> None:
+        supabase = _SyncSupabase()
+        code, _ = self._sync(_SyncGarmin(), supabase)
+
+        self.assertEqual(code, 0)
+        self.assertEqual(supabase.days, self.WEEK)
+        self.assertEqual(supabase.activity_ids, ["1"])
+        self.assertEqual(supabase.laps, ["1"])
+        self.assertEqual(len(supabase.inserted), 1)
+        self.assertEqual(len(supabase.successes), 1)
+
+    def test_a_failed_activities_fetch_keeps_the_daily_data_but_fails_the_run(self) -> None:
+        supabase = _SyncSupabase()
+        code, err = self._sync(_SyncGarmin(activities_fail=True), supabase)
+
+        self.assertEqual(code, 1)
+        self.assertEqual(supabase.days, self.WEEK)
+        self.assertEqual(supabase.successes, [])
+        self.assertIn("Garmin activities outage", err)
+
+    def test_a_failed_daily_summary_keeps_the_other_days_and_activities_but_fails_the_run(
+        self,
+    ) -> None:
+        # The failed day must not be written at all: a row of nulls would
+        # overwrite what an earlier run stored for it.
+        supabase = _SyncSupabase()
+        code, err = self._sync(_SyncGarmin(failed_days={"2026-10-16"}), supabase)
+
+        self.assertEqual(code, 1)
+        self.assertEqual(supabase.days, [day for day in self.WEEK if day != "2026-10-16"])
+        self.assertEqual(supabase.activity_ids, ["1"])
+        self.assertEqual(supabase.successes, [])
+        self.assertIn("2026-10-16", err)
+
+    def test_a_daily_summary_outage_stops_asking_and_still_stores_activities(self) -> None:
+        garmin, supabase = _SyncGarmin(all_days_fail=True), _SyncSupabase()
+        code, _ = self._sync(garmin, supabase)
+
+        self.assertEqual(code, 1)
+        self.assertEqual(garmin.days_requested, self.WEEK[:3])
+        self.assertEqual(supabase.days, [])
+        self.assertEqual(supabase.activity_ids, ["1"])
+        self.assertEqual(supabase.successes, [])
+
+    def test_daily_summaries_with_nothing_usable_in_them_fail_the_run(self) -> None:
+        supabase = _SyncSupabase()
+        code, _ = self._sync(_SyncGarmin(empty_days=True), supabase)
+
+        self.assertEqual(code, 1)
+        self.assertEqual(supabase.activity_ids, ["1"])
+        self.assertEqual(supabase.successes, [])
+
+    def test_a_failed_write_of_either_dataset_keeps_the_other_but_fails_the_run(self) -> None:
+        for fail_on, days, activity_ids in (
+            ("daily", [], ["1"]),
+            ("activities", self.WEEK, []),
+        ):
+            with self.subTest(fail_on=fail_on):
+                supabase = _SyncSupabase(fail_on=fail_on)
+                code, _ = self._sync(_SyncGarmin(), supabase)
+
+                self.assertEqual(code, 1)
+                self.assertEqual(supabase.days, days)
+                self.assertEqual(supabase.activity_ids, activity_ids)
+                self.assertEqual(supabase.successes, [])
+
+    def test_failed_splits_or_weather_still_give_a_successful_run(self) -> None:
+        for name, garmin, weather_fails in (
+            ("splits", _SyncGarmin(splits_fail=True), False),
+            ("weather", _SyncGarmin(), True),
+        ):
+            with self.subTest(name):
+                supabase = _SyncSupabase()
+                code, err = self._sync(garmin, supabase, weather_fails=weather_fails)
+
+                self.assertEqual(code, 0)
+                self.assertIn("Warning", err)
+                self.assertEqual(supabase.laps, [] if name == "splits" else ["1"])
+                self.assertEqual(len(supabase.inserted), 0 if name == "weather" else 1)
+                self.assertEqual(len(supabase.successes), 1)
 
 
 if __name__ == "__main__":

@@ -33,6 +33,27 @@ revisits recent dates so a late watch sync or Garmin correction overwrites the
 same `(user_id, day, source)` row instead of creating duplicates. Missing or
 malformed measurements are not converted to zero.
 
+## What counts as a Failed run
+
+The daily summary and the activities reach the app only through this worker, so failing to
+fetch or store either one makes the run a **Failed run** (see [CONTEXT.md](../../CONTEXT.md)):
+
+- Whatever else was fetched is still stored. One day's summary failing does not stop the other
+  days or the activities, and a failed day is not written at all, so stored values are kept.
+- The worker exits non-zero and the log ends with `Failed run, not recorded as a success:` and
+  what failed.
+- `sync_runs` is not updated, so Garmin becomes **Stale** on schedule.
+
+Three daily summaries failing in a row is treated as an outage or a rate limit: the remaining
+days are not asked for, but the activities still are. A response with no usable daily data for
+the whole window is a failure too. A run that cannot sign in fails before storing anything.
+
+Splits and **Run weather** only decorate a run. If they fail, the log has a warning, a later run
+retries them, and the run still counts as a success. A failed sleep or VO2 max lookup is also
+only a warning.
+
+The next run fetches the same seven days again, so a passing failure repairs itself.
+
 ## Why this route
 
 Garmin's official Health API requires an approved commercial integration. This
