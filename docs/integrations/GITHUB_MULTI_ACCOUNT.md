@@ -10,7 +10,7 @@ had written rows, so it was not vacuous. It is a snapshot: re-run it after any
 change to a table or a policy. **The worker is
 built (#76, `scripts/github/github_sync.py`; see [§ The worker](#the-worker-76)).**
 The worker has been operational on Railway since 2026-10-11 (#77, runbook in
-[RAILWAY_GITHUB.md](RAILWAY_GITHUB.md)); the UI (#78) is not built yet. Research written 2026-09-23. Supersedes [GITHUB.md](GITHUB.md) (Milestone 1,
+[RAILWAY_GITHUB.md](RAILWAY_GITHUB.md)); the UI (#78) is built. Research written 2026-09-23. Supersedes [GITHUB.md](GITHUB.md) (Milestone 1,
 "Connect GitHub") for reading data — read §0 for where this note agrees and departs
 from that plan.
 
@@ -71,8 +71,7 @@ Consequences that change the research above:
   cannot be stored. `scripts/verify-github-rls.sql` is the local privilege and
   isolation check (HEVY.md shows how to run these scripts). The privileges
   `authenticated` inherited from Supabase's defaults are revoked on every table by the #175 migration; `scripts/verify-table-privileges.sql` checks that.
-- **Tokens.** 366-day expiry (90 until 2026-12-09, #161), both replaced on the same
-  day; the worker records `token_expires_at` from the
+- **Tokens.** Both replaced on the same day; the worker records `token_expires_at` from the
   `github-authentication-token-expiration` header and the app warns 14 days ahead.
   Replacement is manual: see the
   [runbook](RAILWAY_GITHUB.md#replacing-the-tokens). Separate sealed Railway variables per account; logs carry counts

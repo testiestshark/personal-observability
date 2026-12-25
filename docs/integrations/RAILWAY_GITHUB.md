@@ -145,8 +145,9 @@ lump over real counts.
 
    Because a sealed value cannot be read back and the backfill needs the tokens on
    this machine, sealing comes last: a typo found while still unsealed is a quick
-   fix, and after sealing it means re-entering the token. Rotation (below) is
-   always a replacement, which sealing does not get in the way of.
+   fix, and after sealing it means re-entering the token. [Replacing the
+   tokens](#replacing-the-tokens) always enters new values, so sealing does not get
+   in the way.
 
 5. Attach a persistent volume at `/data`. The worker refuses to run on Railway
    without one, so that a cached app session cannot vanish with the container. Only
@@ -263,38 +264,46 @@ checks in step 0 belong on #94 as well.
 ## Replacing the tokens
 
 Replace both on the same day, before the earlier of the two expires. Creating,
-pasting and deleting tokens is the owner's step; an agent can run the queries.
+pasting and deleting tokens is the owner's step; an agent can run the queries. Why
+the two tokens differ is in [NON_GOALS.md](../NON_GOALS.md).
 
 The Sources page warns from 14 days before a token expires. A message sent to the
 owner from 7 days before is planned in [#167][alerts]; until that ships, keep a
 calendar reminder as well.
 
-### 1. Note what is there now
+### Note what is there now
 
-Run this and keep the result, to compare with afterwards:
+Run both queries with `bunx supabase db query --linked` and keep the results, to
+compare with afterwards:
 
 ```sql
-select a.label, a.detail, a.last_synced_at, a.token_expires_at,
-       coalesce(sum(d.count) filter (where d.kind = 'unsplit'), 0) as unsplit
-from github_accounts a
-left join github_daily_contributions d on d.account_id = a.id
-group by a.id
-order by a.display_order;
+select label, detail, last_synced_at, token_expires_at
+from github_accounts order by display_order;
+
+-- Every GitHub day with an Unsplit contribution. Normally no rows.
+select a.label, d.local_day, d.count
+from github_daily_contributions d
+join github_accounts a on a.id = d.account_id
+where d.kind = 'unsplit' and d.count > 0
+order by a.display_order, d.local_day;
 ```
 
 Then, signed in as account A, open the current token at
 github.com/settings/personal-access-tokens and note its **repository access** and
-**permissions**. The new token must match both: a repository left out disappears from
-the commit list and can turn up as an **Unsplit contribution**.
+**permissions**. The new token must match both: new commits in a private repository
+that is left out never reach the commit list, and can turn up as an **Unsplit
+contribution**.
 
-### 2. Create both tokens and put them in Railway
+### Create both tokens and put them in Railway
 
 Make new tokens rather than regenerating the old ones, so the old ones stay available
 until the new ones are proven. For each account, A then B:
 
-1. Create the token as in [step 1](#1-create-the-tokens), signed in as that account.
-   For A, use the repository access and permissions you just noted. For B, tick
-   `read:user` and nothing else, and [check its scopes](#check-bs-scopes).
+1. Create the token as in [Create the tokens](#1-create-the-tokens), signed in as
+   that account. For A, use the repository access and permissions you just noted. For
+   B, tick `read:user` and nothing else, and [check its scopes](#check-bs-scopes)
+   now: the variable is already sealed, so the token cannot be read back from Railway
+   once pasted.
 2. In Railway, open `github-sync` -> Variables -> `GITHUB_TOKEN_A` (or
    `GITHUB_TOKEN_B`) -> three-dot menu -> Edit, and paste the new value. A sealed
    variable stays sealed; it cannot be changed from the Raw Editor.
@@ -302,24 +311,31 @@ until the new ones are proven. For each account, A then B:
 Railway holds both edits as staged changes. **Review and deploy them**: until then
 the worker keeps using the old tokens.
 
-### 3. Confirm after the next Worker run
+### Confirm after the next Worker run
 
 The worker runs at `:15` past each hour. After the first run that follows the deploy:
 
 - [ ] The run's log has a "wrote 14 day(s)" line for both accounts and no error. If
       not, see [What a failed run looks like](#what-a-failed-run-looks-like).
-- [ ] Run the query from step 1 again. For **both** accounts `last_synced_at` is after
+- [ ] Run the first query above again. For **both** accounts `last_synced_at` is after
       the deploy and `token_expires_at` is the new date.
-- [ ] `unsplit` is no higher than before for either account. If A's rose, its new
-      token is missing a repository: compare it with the old one. If B's token lost
-      `read:user`, B's run fails instead of storing the count.
+- [ ] Run the second query again. It shows no row that was not there before. A new row
+      for account A means its new token is missing a repository: compare it with the
+      old one. Account B never gets a row, because its run fails instead; it can only
+      notice once B has private activity, so the scope check on its token is the real
+      proof.
 
-If one account still shows the old date, its variable was not changed or not
-deployed. Do not go on to step 4 for that account.
+If an account still shows the old expiry date:
 
-### 4. Delete the old tokens
+- `last_synced_at` did not move either: the run failed. Read its log.
+- `last_synced_at` moved: the new value was not deployed, or the new token has no
+  expiry date.
 
-Only once step 3 passes, delete each old token on GitHub: A at
+Do not delete that account's old token until this is resolved.
+
+### Delete the old tokens
+
+Only once every check above passes, delete each old token on GitHub: A at
 github.com/settings/personal-access-tokens, B at github.com/settings/tokens. Check the
 name and expiry date first, so the new one is not deleted by mistake. The next run
 should still succeed for both accounts.
@@ -328,8 +344,8 @@ should still succeed for both accounts.
 
 An expired token is not data loss: the trailing 14 dates are refetched, so a gap of
 up to about two weeks heals on the first good run. Past that, run the backfill in
-[step 4](#4-backfill-the-history) again. A sealed token cannot be read back for that,
-so run it while the new token is still to hand.
+[Backfill the history](#4-backfill-the-history) again. A sealed token cannot be read
+back for that, so run it while the new token is still to hand.
 
 ## If a token leaks
 
@@ -344,7 +360,7 @@ It still gets revoked at once:
 2. Look for use you did not make: the account's security log at
    github.com/settings/security-log.
 3. Create a replacement and put it in Railway, as in
-   [Replacing the tokens](#2-create-both-tokens-and-put-them-in-railway).
+   [Replacing the tokens](#replacing-the-tokens), for that account only.
 4. Find where it was exposed (a log, a message, a file) and remove it there too. A
    token that reached this public repository, an issue or a PR is an incident for the
    repository's security process, not for a public issue: see
