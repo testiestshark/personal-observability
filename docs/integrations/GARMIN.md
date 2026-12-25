@@ -44,12 +44,12 @@ fetch or store either one makes the run a **Failed run** (see [CONTEXT.md](../..
   what failed.
 - `sync_runs` is not updated, so Garmin becomes **Stale** on schedule.
 
-Three daily summaries failing in a row is treated as an outage or a rate limit: the remaining
-days are not asked for, but the activities still are. A response with no usable daily data for
+Days are fetched newest first. Three daily summaries failing in a row is treated as an outage or
+a rate limit: the older days are not asked for, but the activities still are. A response with no usable daily data for
 the whole window is a failure too. A run that cannot sign in fails before storing anything.
 
-Splits and **Run weather** only decorate a run. If they fail, the log has a warning, a later run
-retries them, and the run still counts as a success. A failed sleep or VO2 max lookup is also
+Splits and **Run weather** only decorate an activity. If they fail, the log has a warning, a later
+**Worker run** retries them, and this one still counts as a success. A failed sleep or VO2 max lookup is also
 only a warning.
 
 The next run fetches the same seven days again, so a passing failure repairs itself.

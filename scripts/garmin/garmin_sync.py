@@ -1251,11 +1251,13 @@ def sync(days: int) -> None:
         print(f"Error: {what} failed: {error}", file=sys.stderr)
 
     raw_rows = []
+    fetched_days: set[str] = set()
     consecutive_failures = 0
     sleep_by_day: dict[str, Any] = {}
     max_metrics_by_day: dict[str, Any] = {}
+    # Newest first, so that trouble with old days cannot stop today being asked for.
     for offset in range(days):
-        requested_day = (start + timedelta(days=offset)).isoformat()
+        requested_day = (end - timedelta(days=offset)).isoformat()
         try:
             summary = garmin.get_stats(requested_day)
         except Exception as error:  # Garmin's exception hierarchy changes between releases.
@@ -1272,6 +1274,7 @@ def sync(days: int) -> None:
                 break
             continue
         consecutive_failures = 0
+        fetched_days.add(requested_day)
         if isinstance(summary, dict) and not summary.get("calendarDate"):
             summary = {**summary, "calendarDate": requested_day}
         raw_rows.append(summary)
@@ -1291,7 +1294,7 @@ def sync(days: int) -> None:
             )
 
     end_day = end.isoformat()
-    if _vo2_max(max_metrics_by_day.get(end_day)) is None:
+    if end_day in fetched_days and _vo2_max(max_metrics_by_day.get(end_day)) is None:
         try:
             max_metrics_by_day[end_day] = garmin.get_training_status(end_day)
         except Exception as error:

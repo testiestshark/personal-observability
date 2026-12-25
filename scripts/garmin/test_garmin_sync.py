@@ -1227,7 +1227,7 @@ class FailedRunTests(unittest.TestCase):
         code, _ = self._sync(garmin, supabase)
 
         self.assertEqual(code, 1)
-        self.assertEqual(garmin.days_requested, self.WEEK[:3])
+        self.assertEqual(garmin.days_requested, self.WEEK[:3:-1])
         self.assertEqual(supabase.days, [])
         self.assertEqual(supabase.activity_ids, ["1"])
         self.assertEqual(supabase.successes, [])
