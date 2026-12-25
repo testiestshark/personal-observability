@@ -68,7 +68,7 @@ Consequences that change the research above:
   have a repo name or headline stored even if the worker is wrong. Flipping an account
   to `counts_only` later does not delete commits already stored; the worker must. A
   check constraint also rejects a multi-line `message_headline`, so a commit body
-  cannot be stored. `scripts/verify-github-rls.sql` is the local privilege and
+  cannot be stored. `scripts/verify-github-rls.sql` is the privilege and
   isolation check (HEVY.md shows how to run these scripts). The privileges
   `authenticated` inherited from Supabase's defaults are revoked on every table by the #175 migration; `scripts/verify-table-privileges.sql` checks that.
 - **Tokens.** Both replaced on the same day; the worker records `token_expires_at` from the

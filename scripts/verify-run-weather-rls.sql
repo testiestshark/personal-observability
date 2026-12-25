@@ -56,6 +56,7 @@ declare
   owner_id uuid := current_setting('test.owner_id')::uuid;
   other_id uuid := current_setting('test.other_id')::uuid;
   owner_activity uuid;
+  owner_bare_activity uuid;
   affected integer;
 begin
   perform set_config(
@@ -72,6 +73,17 @@ begin
     '1900-01-01', '1900-01-01T10:00:00+00:00'
   )
   returning id into owner_activity;
+
+  -- A run with no weather, so attaching to it can only be stopped by the policy
+  -- and not by the one-row-per-run constraint.
+  insert into public.fitness_activities (
+    user_id, source, provider, external_id, activity_type, local_day, started_at
+  )
+  values (
+    owner_id, 'garmin', 'garmin_connect_unofficial', 'rls-weather-bare', 'running',
+    '1900-01-02', '1900-01-02T10:00:00+00:00'
+  )
+  returning id into owner_bare_activity;
 
   -- The owner stores weather; the owner column is filled from the caller.
   insert into weather.run_weather (
@@ -142,10 +154,10 @@ begin
       user_id, fitness_activity_id, hour_start, temperature_c, apparent_temperature_c,
       relative_humidity_percent, wind_speed_mph, precipitation_mm, source
     )
-    values (other_id, owner_activity, '1900-01-01T11:00:00+00:00', 1, 1, 50, 1, 0, 'x');
+    values (other_id, owner_bare_activity, '1900-01-01T11:00:00+00:00', 1, 1, 50, 1, 0, 'x');
     raise exception 'second user can attach weather to the first user activity';
   exception
-    when insufficient_privilege or unique_violation then null;
+    when insufficient_privilege then null;
   end;
 
   perform set_config(

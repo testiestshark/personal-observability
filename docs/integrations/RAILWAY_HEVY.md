@@ -37,7 +37,8 @@ bunx supabase db push
 Then verify, as required for any privilege or RLS change. The two SQL scripts
 (`scripts/verify-fitness-workout-rls.sql`, `scripts/verify-sync-runs-rls.sql`) create
 two throwaway users and roll everything back, so they run on the hosted project as
-it is; [ARCHITECTURE.md](../ARCHITECTURE.md#roles-and-ownership-policy) gives the command.
+it is. [ARCHITECTURE.md](../ARCHITECTURE.md#roles-and-ownership-policy) gives the command,
+and still asks for a check with a real second account.
 
 Also confirm that a request with the publishable key and no sign-in gets
 `42501 permission denied` for `fitness_exercises`, `fitness_sets` and `sync_runs`,
