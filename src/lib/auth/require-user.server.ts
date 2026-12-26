@@ -1,5 +1,5 @@
-// Server-only. The one check that a request comes from the signed-in owner. Every server
-// function that reads or writes private data calls it before anything else.
+// Server-only. The one check that a request is signed in; RLS decides whose rows it sees.
+// Every server function that reads or writes private data calls it before anything else.
 //
 // Server functions ship browser RPC stubs, so import this inside the handler, never at
 // the top of a `*.functions.ts` module.
