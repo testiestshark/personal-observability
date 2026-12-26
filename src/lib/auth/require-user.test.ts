@@ -8,7 +8,11 @@ import {
   getLatestGarminDay,
   getWorkerRun,
 } from "@/lib/health/health.functions";
-import { confirmAuthenticator, startAuthenticator } from "@/lib/auth/auth.functions";
+import {
+  confirmAuthenticator,
+  getCurrentUser,
+  startAuthenticator,
+} from "@/lib/auth/auth.functions";
 import { getDayPublished, setDayPublished } from "@/lib/public-site/unpublished-days.functions";
 import {
   addWeightEntry,
@@ -94,6 +98,26 @@ describe("requireUser", () => {
     getUser.mockResolvedValue({ data: { user: null }, error: new Error("invalid JWT") });
 
     await expect(requireUser()).rejects.toThrow("Not signed in.");
+  });
+});
+
+// What the page guard in __root.tsx goes by.
+describe("getCurrentUser", () => {
+  it("is nobody when signed out", async () => {
+    getUser.mockResolvedValue(signedOut);
+    expect(await getCurrentUser()).toBeNull();
+  });
+
+  it("is nobody while the authenticator code is still to come", async () => {
+    getUser.mockResolvedValue(withAuthenticator);
+    getAuthenticatorAssuranceLevel.mockResolvedValue(enteredCode("aal1"));
+    expect(await getCurrentUser()).toBeNull();
+  });
+
+  it("is the owner once fully signed in", async () => {
+    getUser.mockResolvedValue(withAuthenticator);
+    getAuthenticatorAssuranceLevel.mockResolvedValue(enteredCode("aal2"));
+    expect(await getCurrentUser()).toMatchObject({ id: "owner-id", hasAuthenticator: true });
   });
 });
 

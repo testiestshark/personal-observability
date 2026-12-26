@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { AuthenticatorCodeForm } from "@/components/authenticator-code-form";
 import { Button } from "@/components/ui/button";
-import type { AuthenticatorSetup as Setup, CodeResult } from "@/lib/auth/authenticator";
+import type { CodeResult, SetupResult } from "@/lib/auth/authenticator";
 
 /** The Settings section. Once set up there is deliberately no way to remove it here. */
 export function AuthenticatorSetup({
@@ -11,10 +11,10 @@ export function AuthenticatorSetup({
   onConfirm,
 }: {
   isSetUp: boolean;
-  onStart: () => Promise<Setup>;
+  onStart: () => Promise<SetupResult>;
   onConfirm: (code: string) => Promise<CodeResult>;
 }) {
-  const [setup, setSetup] = useState<Extract<Setup, { error: null }> | null>(null);
+  const [setup, setSetup] = useState<Extract<SetupResult, { error: null }> | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

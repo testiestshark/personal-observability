@@ -13,6 +13,7 @@ import {
   signUp,
   submitSignInCode,
 } from "@/lib/auth/auth.functions";
+import type { PasswordResult } from "@/lib/auth/sign-in-state";
 import { SIGNUP_ENABLED } from "@/lib/auth/signup-policy";
 
 export const Route = createFileRoute("/login")({
@@ -27,6 +28,13 @@ export const Route = createFileRoute("/login")({
   component: LoginPage,
 });
 
+// The session cookie is written by the sign-in server function. Use a full document
+// navigation so the next request is rendered with that cookie; an in-place router
+// invalidation can race the browser committing it.
+function openApp() {
+  window.location.replace("/me");
+}
+
 type Mode = "signin" | "signup" | "code";
 
 function LoginPage() {
@@ -39,14 +47,18 @@ function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  function askForCode() {
-    setPassword("");
-    setMode("code");
+  function continueAfterPassword({ needsCode }: PasswordResult) {
+    if (needsCode) {
+      setPassword("");
+      setMode("code");
+      return;
+    }
+    openApp();
   }
 
   async function handleCode(code: string) {
     const result = await submitSignInCode({ data: { code } });
-    if (!result.error) window.location.replace("/me");
+    if (!result.error) openApp();
     return result;
   }
 
@@ -77,10 +89,8 @@ function LoginPage() {
           setError(result.error);
           return;
         }
-        if (result.needsCode) {
-          askForCode();
-          return;
-        }
+        continueAfterPassword(result);
+        return;
       } else {
         const result = await signUp({ data: { email, password } });
         if (result.error) {
@@ -94,10 +104,7 @@ function LoginPage() {
         }
       }
 
-      // The session cookie is written by the sign-in server function. Use a full
-      // document navigation so the next request is rendered with that cookie;
-      // an in-place router invalidation can race the browser committing it.
-      window.location.replace("/me");
+      openApp();
     } catch {
       setError("Something went wrong. Please try again.");
     } finally {
@@ -116,11 +123,7 @@ function LoginPage() {
         setError(result.error);
         return;
       }
-      if (result.needsCode) {
-        askForCode();
-        return;
-      }
-      window.location.replace("/me");
+      continueAfterPassword(result);
     } catch {
       setError("Something went wrong. Please try again.");
     } finally {

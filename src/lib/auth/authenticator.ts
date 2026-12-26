@@ -5,7 +5,7 @@ import { readSignInState } from "./sign-in-state";
 
 type AuthClient = Pick<SupabaseClient, "auth">;
 
-export type AuthenticatorSetup =
+export type SetupResult =
   | { error: string }
   | {
       error: null;
@@ -19,7 +19,7 @@ export type CodeResult = { error: string | null };
 const START_FAILED = "Could not start the setup. Try again.";
 
 /** Begin a setup, discarding any earlier one that was never confirmed. */
-export async function startAuthenticatorSetup(supabase: AuthClient): Promise<AuthenticatorSetup> {
+export async function startAuthenticatorSetup(supabase: AuthClient): Promise<SetupResult> {
   const { data: factors, error: listError } = await supabase.auth.mfa.listFactors();
   if (listError) return { error: START_FAILED };
   if (factors.all.some(({ status }) => status === "verified")) {

@@ -147,3 +147,8 @@ raised again as oversights. Outstanding work lives in GitHub issues.
   (#163). The only switch is a whole **Unpublished day**, which the owner does not
   expect to use often. Finer switches add a table and a filter per domain for little
   use.
+
+- **Removing or recovering an authenticator in the app.** Decided on 2026-12-26 (#212).
+  A screen that removes the second factor, or gets round it, is one more way past it, and
+  one owner rarely needs either. Getting back in after losing the password or the
+  authenticator will be steps in [AUTHENTICATION.md](AUTHENTICATION.md) (#213).

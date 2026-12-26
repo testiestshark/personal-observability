@@ -39,7 +39,8 @@ function Settings() {
 
   async function handleConfirm(code: string) {
     const result = await confirmAuthenticator({ data: { code } });
-    if (!result.error) await router.invalidate();
+    // Not router.invalidate(): if that failed, a setup that worked would look refused.
+    if (!result.error) window.location.reload();
     return result;
   }
 

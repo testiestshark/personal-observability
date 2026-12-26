@@ -4,7 +4,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import type { AuthenticatorSetup, CodeResult } from "./authenticator";
+import type { CodeResult, SetupResult } from "./authenticator";
 import { endSession, SIGN_OUT_SCOPES, type SignOutResult, type SignOutScope } from "./end-session";
 import type { PasswordResult, SignInState } from "./sign-in-state";
 import { SIGNUP_CLOSED_MESSAGE, SIGNUP_ENABLED } from "./signup-policy";
@@ -67,7 +67,7 @@ export const submitSignInCode = createServerFn({ method: "POST" })
   });
 
 export const startAuthenticator = createServerFn({ method: "POST" }).handler(
-  async (): Promise<AuthenticatorSetup> => {
+  async (): Promise<SetupResult> => {
     const { requireUser } = await import("./require-user.server");
     const { supabase } = await requireUser();
     const { startAuthenticatorSetup } = await import("./authenticator");
