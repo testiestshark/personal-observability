@@ -77,6 +77,9 @@ only from views in the `published` schema:
 - `published.daily_health` (#179): weight, sleep duration, resting heart rate and VO2 max,
   one row per Local day that has any of them. Weight goes on the Local day of its weigh-in
   time, and the earliest weigh-in of a day wins. When the owner slept and woke is private.
+- `published.runs` and `published.run_laps` (#181): each run's stats, run weather, start
+  time and laps. The activity's name is private, because Garmin puts the town in it, and so
+  is its Garmin Connect id. The public pages title a run by its type instead.
 
 How it works:
 
@@ -101,10 +104,6 @@ How it works:
 
   `scripts/verify-published-views.sql` fails for a published view that does not use it.
   Add a check there that a hidden day's rows really go, as it does for steps.
-
-- **Runs** (#181) are `published.runs` and `published.run_laps`. They leave out the
-  activity's name, because Garmin puts the town in it, and its Garmin Connect id. The
-  public pages title a run by its type instead.
 
 - **The server** reads the views with `src/lib/public-site/published-client.server.ts`,
   which is always `anon` and reads no cookies.
