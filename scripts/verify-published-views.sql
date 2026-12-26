@@ -1,6 +1,6 @@
 \set ON_ERROR_STOP on
 
--- Verifies the public site's read path (#177, #178, #182, ADR 0002): `anon` can read the views
+-- Verifies the public site's read path (#177, #178, #179, #180, #182, ADR 0002): `anon` can read the views
 -- in `published` and nothing else, and they show only the published owner's rows, minus
 -- the owner's unpublished days.
 -- Run against a Supabase database, local or hosted:
@@ -131,6 +131,11 @@ begin
   where table_schema = 'published';
 
   if columns is distinct from
+     'daily_calories.day, daily_calories.calories_eaten_kcal, '
+     'daily_calories.calories_expended_kcal, daily_calories.calorie_goal_kcal, '
+     'daily_calories.untracked_food_day, '
+     'daily_health.day, daily_health.weight_kg, daily_health.total_sleep_seconds, '
+     'daily_health.resting_heart_rate_bpm, daily_health.vo2_max, '
      'daily_steps.day, daily_steps.steps, '
      'workout_exercises.id, workout_exercises.workout_id, workout_exercises.position, '
      'workout_exercises.title, workout_exercises.notes, workout_exercises.superset_id, '
@@ -161,42 +166,8 @@ values
   (current_setting('test.other_id')::uuid, '1900-01-01', 9999, 'garmin', 'garmin_connect_unofficial'),
   (current_setting('test.other_id')::uuid, '1900-01-04', 9999, 'garmin', 'garmin_connect_unofficial');
 
--- Workouts (#182), named for whose they are and their day. The owner's Garmin activity is
--- not a workout. Each has one exercise with one set, both named after it.
-insert into public.fitness_activities
-  (user_id, source, provider, external_id, activity_name, activity_type, local_day, started_at)
-values
-  (current_setting('test.owner_id')::uuid, 'hevy', 'hevy_public_api', 'w1', 'owner-1', 'strength_training', '1900-03-01', '1900-03-01 12:00+00'),
-  -- Starts late on 1 March in UTC, but counts towards 2 March: the stored Local day decides.
-  (current_setting('test.owner_id')::uuid, 'hevy', 'hevy_public_api', 'w2', 'owner-2', 'strength_training', '1900-03-02', '1900-03-01 23:30+00'),
-  (current_setting('test.owner_id')::uuid, 'hevy', 'hevy_public_api', 'w3', 'owner-3', 'strength_training', '1900-03-03', '1900-03-03 12:00+00'),
-  (current_setting('test.owner_id')::uuid, 'garmin', 'garmin_connect_unofficial', 'g1', 'owner-garmin', 'running', '1900-03-01', '1900-03-01 12:00+00'),
-  (current_setting('test.other_id')::uuid, 'hevy', 'hevy_public_api', 'w1', 'other-1', 'strength_training', '1900-03-01', '1900-03-01 12:00+00');
-
-insert into public.fitness_exercises (user_id, fitness_activity_id, position, title)
-select user_id, id, 0, activity_name
-from public.fitness_activities
-where user_id in (current_setting('test.owner_id')::uuid, current_setting('test.other_id')::uuid);
-
-insert into public.fitness_sets (user_id, fitness_exercise_id, position, type, reps)
-select user_id, id, 0, 'normal', right(title, 1)::integer
-from public.fitness_exercises
-where user_id in (current_setting('test.owner_id')::uuid, current_setting('test.other_id')::uuid)
-  and title <> 'owner-garmin';
-
-insert into public.fitness_sets (user_id, fitness_exercise_id, position, type, reps)
-select user_id, id, 0, 'normal', 99
-from public.fitness_exercises
-where user_id = current_setting('test.owner_id')::uuid and title = 'owner-garmin';
-
--- What each of the three views shows, read on its own so that one leaking a row the
--- others hide is not masked by a join.
-create function pg_temp.published_workouts() returns text language sql as $$
-  select format('%s | %s | %s',
-    (select string_agg(name, ' ' order by name) from published.workouts),
-    (select string_agg(title, ' ' order by title) from published.workout_exercises),
-    (select string_agg(reps::text, ' ' order by reps) from published.workout_sets))
-$$;
+insert into public.weight_entries (user_id, recorded_at, weight_kg, entered_unit)
+values (current_setting('test.owner_id')::uuid, '1900-01-01 12:00+00', 80, 'kg');
 
 -- With no published owner, nothing is published.
 delete from publishing.published_owner;
@@ -206,9 +177,11 @@ begin
   if exists (select 1 from published.daily_steps) then
     raise exception 'steps are published with no published owner set';
   end if;
-  if pg_temp.published_workouts() is distinct from ' |  | ' then
-    raise exception 'workouts are published with no published owner set: %',
-      pg_temp.published_workouts();
+  if exists (select 1 from published.daily_calories) then
+    raise exception 'calories are published with no published owner set';
+  end if;
+  if exists (select 1 from published.daily_health) then
+    raise exception 'health readings are published with no published owner set';
   end if;
 end
 $$;
@@ -252,17 +225,13 @@ begin
     raise exception 'anon does not see exactly the published owner''s steps: %', published_rows;
   end if;
 
-  if pg_temp.published_workouts() is distinct from
-     'owner-1 owner-2 owner-3 | owner-1 owner-2 owner-3 | 1 2 3' then
-    raise exception 'anon does not see exactly the published owner''s workouts: %',
-      pg_temp.published_workouts();
-  end if;
-
   foreach statement in array array[
     'select 1 from public.daily_health_metrics',
+    'select 1 from public.weight_entries',
     'select 1 from public.fitness_activities',
     'select 1 from public.fitness_exercises',
     'select 1 from public.fitness_sets',
+    'select 1 from public.sync_runs',
     'select 1 from publishing.published_owner',
     'select 1 from public.unpublished_days',
     'select 1 from publishing.owner_unpublished_days'
@@ -334,7 +303,315 @@ end
 $$;
 set local role postgres;
 
--- Unpublished days for workouts. As above, the other user hides a day of the owner's,
+-- Daily health (#179), on a clean slate: weight, sleep, resting heart rate and VO2 max.
+delete from public.weight_entries where user_id = current_setting('test.owner_id')::uuid;
+delete from public.daily_health_metrics where user_id = current_setting('test.owner_id')::uuid;
+
+-- Weight goes on the Local day of its weigh-in time. In 2026 the clocks go forward on
+-- 29 March and back on 25 October, both at 01:00 UTC. Each weight is there once, so the
+-- result shows where every weigh-in landed.
+insert into public.weight_entries (user_id, recorded_at, weight_kg, entered_unit)
+values
+  -- Winter: London is on UTC, so the day changes at 00:00 UTC.
+  (current_setting('test.owner_id')::uuid, '2026-01-10 23:59:59+00', 70.1, 'kg'),
+  (current_setting('test.owner_id')::uuid, '2026-01-11 00:00:00+00', 70.2, 'kg'),
+  -- Forward: 29 March starts at 00:00 UTC, and 30 March already at 23:00 UTC.
+  (current_setting('test.owner_id')::uuid, '2026-03-28 23:30:00+00', 71.1, 'kg'),
+  (current_setting('test.owner_id')::uuid, '2026-03-29 22:59:59+00', 71.2, 'kg'),
+  (current_setting('test.owner_id')::uuid, '2026-03-29 23:00:00+00', 71.3, 'kg'),
+  -- Summer: 00:30 in London is still the day before in UTC.
+  (current_setting('test.owner_id')::uuid, '2026-07-14 23:30:00+00', 72.1, 'kg'),
+  -- Back: 25 October starts at 23:00 UTC the day before, and 26 October at 00:00 UTC.
+  (current_setting('test.owner_id')::uuid, '2026-10-24 22:59:59+00', 73.1, 'kg'),
+  (current_setting('test.owner_id')::uuid, '2026-10-24 23:00:00+00', 73.2, 'kg'),
+  (current_setting('test.owner_id')::uuid, '2026-10-26 00:00:00+00', 73.4, 'kg'),
+  -- A second weigh-in on 25 October, 25 hours long: the earliest is the day's weight.
+  (current_setting('test.owner_id')::uuid, '2026-10-25 23:59:59+00', 73.3, 'kg'),
+  (current_setting('test.other_id')::uuid, '2026-10-20 12:00:00+00', 99, 'kg');
+
+set local role anon;
+do $$
+declare
+  published_rows text;
+begin
+  select string_agg(format('%s=%s', day, weight_kg::float8), ', ' order by day)
+  into published_rows
+  from published.daily_health;
+
+  if published_rows is distinct from
+     '2026-01-10=70.1, 2026-01-11=70.2, '
+     '2026-03-28=71.1, 2026-03-29=71.2, 2026-03-30=71.3, '
+     '2026-07-15=72.1, '
+     '2026-10-24=73.1, 2026-10-25=73.2, 2026-10-26=73.4' then
+    raise exception 'weights are not on their Local days: %', published_rows;
+  end if;
+end
+$$;
+set local role postgres;
+
+-- One row per day, whichever of the two tables has readings for it. A day with none of
+-- these readings, such as one with only steps, has no row.
+delete from public.weight_entries where user_id = current_setting('test.owner_id')::uuid;
+
+insert into public.weight_entries (user_id, recorded_at, weight_kg, entered_unit)
+values
+  (current_setting('test.owner_id')::uuid, '1900-02-01 12:00+00', 80, 'kg'),
+  (current_setting('test.owner_id')::uuid, '1900-02-03 12:00+00', 81, 'lb'),
+  (current_setting('test.owner_id')::uuid, '1900-02-05 12:00+00', 82, 'kg');
+
+insert into public.daily_health_metrics
+  (user_id, day, steps, total_sleep_seconds, resting_heart_rate_bpm, vo2_max, source, provider)
+values
+  (current_setting('test.owner_id')::uuid, '1900-02-01', 1, 27000, 52, 51.5, 'garmin', 'garmin_connect_unofficial'),
+  (current_setting('test.owner_id')::uuid, '1900-02-02', 1, null, 53, null, 'garmin', 'garmin_connect_unofficial'),
+  (current_setting('test.owner_id')::uuid, '1900-02-04', 1, null, null, null, 'garmin', 'garmin_connect_unofficial'),
+  (current_setting('test.owner_id')::uuid, '1900-02-05', 1, 28000, 54, 52, 'garmin', 'garmin_connect_unofficial'),
+  (current_setting('test.owner_id')::uuid, '1900-02-06', 1, 29000, null, null, 'garmin', 'garmin_connect_unofficial'),
+  (current_setting('test.other_id')::uuid, '1900-02-03', 1, 99, 99, 99, 'garmin', 'garmin_connect_unofficial');
+
+-- 3 February has only a weight, 5 February everything and 6 February only a Garmin
+-- reading. The other user hides 1 February, which must change nothing.
+insert into public.unpublished_days (user_id, day)
+values
+  (current_setting('test.owner_id')::uuid, '1900-02-03'),
+  (current_setting('test.owner_id')::uuid, '1900-02-05'),
+  (current_setting('test.owner_id')::uuid, '1900-02-06'),
+  (current_setting('test.other_id')::uuid, '1900-02-01');
+
+create function pg_temp.published_health() returns text language sql as $$
+  select string_agg(
+    format('%s=%s/%s/%s/%s', day, coalesce(weight_kg::float8::text, '-'),
+           coalesce(total_sleep_seconds::text, '-'), coalesce(resting_heart_rate_bpm::text, '-'),
+           coalesce(vo2_max::text, '-')),
+    ', ' order by day)
+  from published.daily_health
+$$;
+
+set local role anon;
+do $$
+begin
+  if pg_temp.published_health() is distinct from
+     '1900-02-01=80/27000/52/51.5, 1900-02-02=-/-/53/-' then
+    raise exception 'health readings are not as expected with days hidden: %',
+      pg_temp.published_health();
+  end if;
+end
+$$;
+set local role postgres;
+
+delete from public.unpublished_days where user_id = current_setting('test.owner_id')::uuid;
+
+set local role anon;
+do $$
+begin
+  if pg_temp.published_health() is distinct from
+     '1900-02-01=80/27000/52/51.5, 1900-02-02=-/-/53/-, 1900-02-03=81/-/-/-, '
+     '1900-02-05=82/28000/54/52, 1900-02-06=-/29000/-/-' then
+    raise exception 'republished health readings did not come back: %',
+      pg_temp.published_health();
+  end if;
+end
+$$;
+set local role postgres;
+
+-- Daily calories (#180), on a clean slate: the three values and the untracked food day
+-- flag. London's today, not UTC's: they differ for an hour every summer night.
+delete from public.daily_health_metrics where user_id = current_setting('test.owner_id')::uuid;
+delete from public.unpublished_days where user_id = current_setting('test.owner_id')::uuid;
+select set_config('test.today', (now() at time zone 'Europe/London')::date::text, true);
+
+-- Every untracked day below has a goal, as Garmin sends one whether or not food was logged.
+insert into public.daily_health_metrics
+  (user_id, day, steps, consumed_calories_kcal, total_calories_kcal, calorie_goal_kcal, source, provider)
+values
+  -- Either side of the MFP link date.
+  (current_setting('test.owner_id')::uuid, '2026-09-27', 1, null, 2500, 2000, 'garmin', 'garmin_connect_unofficial'),
+  (current_setting('test.owner_id')::uuid, '2026-09-28', 1, null, 2501, 2000, 'garmin', 'garmin_connect_unofficial'),
+  -- Food was logged, and a logged 0 is a value.
+  (current_setting('test.owner_id')::uuid, '2026-10-01', 1, 1800, 2502, 2000, 'garmin', 'garmin_connect_unofficial'),
+  (current_setting('test.owner_id')::uuid, '2026-10-02', 1, 0, 2503, 2000, 'garmin', 'garmin_connect_unofficial'),
+  -- Nothing from Garmin but the goal, which is a setting: a gap in the source.
+  (current_setting('test.owner_id')::uuid, '2026-10-03', null, null, null, 2000, 'garmin', 'garmin_connect_unofficial'),
+  -- The clocks go back on 25 October: the 24th ends at 23:00 UTC, the 25th at 00:00 UTC.
+  (current_setting('test.owner_id')::uuid, '2026-10-24', 1, null, null, 2000, 'garmin', 'garmin_connect_unofficial'),
+  (current_setting('test.owner_id')::uuid, '2026-10-25', null, null, 2504, null, 'garmin', 'garmin_connect_unofficial'),
+  (current_setting('test.owner_id')::uuid, current_setting('test.today')::date, 1, null, 900, 2000, 'garmin', 'garmin_connect_unofficial'),
+  (current_setting('test.other_id')::uuid, '2026-10-04', 1, 9999, 9999, 9999, 'garmin', 'garmin_connect_unofficial');
+
+create function pg_temp.published_calories() returns text language sql as $$
+  select string_agg(
+    format('%s=%s/%s/%s', day, coalesce(calories_eaten_kcal::text, '-'),
+           coalesce(calories_expended_kcal::text, '-'), coalesce(calorie_goal_kcal::text, '-')),
+    ', ' order by day)
+  from published.daily_calories
+$$;
+
+-- A null flag would be neither, so it is reported as a day of its own.
+create function pg_temp.untracked_food_days() returns text language sql as $$
+  select coalesce(string_agg(day::text || case when untracked_food_day is null then '?' else '' end,
+                             ', ' order by day), 'none')
+  from published.daily_calories
+  where untracked_food_day is not false
+$$;
+
+-- No Garmin Worker run: another source's, or another user's, says nothing about Garmin.
+insert into public.sync_runs (user_id, source, last_succeeded_at)
+values
+  (current_setting('test.owner_id')::uuid, 'hevy', now()),
+  (current_setting('test.other_id')::uuid, 'garmin', now());
+
+set local role anon;
+do $$
+begin
+  if pg_temp.published_calories() is distinct from
+     '2026-09-27=-/2500/2000, 2026-09-28=-/2501/2000, 2026-10-01=1800/2502/2000, '
+     '2026-10-02=0/2503/2000, 2026-10-03=-/-/2000, 2026-10-24=-/-/2000, 2026-10-25=-/2504/-, '
+     || current_setting('test.today') || '=-/900/2000' then
+    raise exception 'calories are not as expected: %', pg_temp.published_calories();
+  end if;
+  if pg_temp.untracked_food_days() <> 'none' then
+    raise exception 'untracked food days without a Garmin run: %', pg_temp.untracked_food_days();
+  end if;
+end
+$$;
+set local role postgres;
+
+-- The flag for each time of the latest Garmin Worker run. Until a run completes after a
+-- day has ended, nothing shows Garmin was working for it. Today is never flagged, even by a run stamped
+-- in the future by a fast clock.
+insert into public.sync_runs (user_id, source, last_succeeded_at)
+values (current_setting('test.owner_id')::uuid, 'garmin', '2026-09-28 12:00+00');
+
+do $$
+declare
+  runs constant text[][] := array[
+    ['2026-09-28 22:59:59+00', 'none'],
+    ['2026-09-28 23:00:00+00', '2026-09-28'],
+    ['2026-10-24 22:59:59+00', '2026-09-28'],
+    ['2026-10-24 23:00:00+00', '2026-09-28, 2026-10-24'],
+    ['2026-10-25 23:59:59+00', '2026-09-28, 2026-10-24'],
+    ['2026-10-26 00:00:00+00', '2026-09-28, 2026-10-24, 2026-10-25'],
+    [now()::text, '2026-09-28, 2026-10-24, 2026-10-25'],
+    [(now() + interval '3 days')::text, '2026-09-28, 2026-10-24, 2026-10-25']
+  ];
+  flagged text;
+begin
+  for i in 1 .. array_length(runs, 1) loop
+    update public.sync_runs set last_succeeded_at = runs[i][1]::timestamptz
+    where user_id = current_setting('test.owner_id')::uuid and source = 'garmin';
+
+    set local role anon;
+    flagged := pg_temp.untracked_food_days();
+    set local role postgres;
+
+    if flagged <> runs[i][2] then
+      raise exception 'untracked food days after a run at % are %, not %',
+        runs[i][1], flagged, runs[i][2];
+    end if;
+  end loop;
+end
+$$;
+
+-- Garmin works again, but only after an outage longer than the days a run re-reads: the
+-- 28th was last fetched before it ended, so food logged later that day would be missing.
+update public.daily_health_metrics set synced_at = '2026-09-28 22:59:59+00'
+where user_id = current_setting('test.owner_id')::uuid and day = '2026-09-28';
+
+set local role anon;
+do $$
+begin
+  if pg_temp.untracked_food_days() <> '2026-10-24, 2026-10-25' then
+    raise exception 'a day not fetched since it ended is flagged: %', pg_temp.untracked_food_days();
+  end if;
+end
+$$;
+set local role postgres;
+
+-- An unpublished day goes, whether food was logged or not. The other user hides the 25th,
+-- which must change nothing.
+insert into public.unpublished_days (user_id, day)
+values
+  (current_setting('test.owner_id')::uuid, '2026-10-01'),
+  (current_setting('test.owner_id')::uuid, '2026-10-24'),
+  (current_setting('test.other_id')::uuid, '2026-10-25');
+
+set local role anon;
+do $$
+begin
+  if exists (select 1 from published.daily_calories where day in ('2026-10-01', '2026-10-24'))
+     or (select count(*) from published.daily_calories) <> 6 then
+    raise exception 'unpublished days do not hide exactly themselves from calories: %',
+      pg_temp.published_calories();
+  end if;
+end
+$$;
+set local role postgres;
+
+-- Workouts (#182), named for whose they are and their day. The owner's Garmin activity is
+-- not a workout. Each has one exercise with one set, both named after it.
+insert into public.fitness_activities
+  (user_id, source, provider, external_id, activity_name, activity_type, local_day, started_at)
+values
+  (current_setting('test.owner_id')::uuid, 'hevy', 'hevy_public_api', 'w1', 'owner-1', 'strength_training', '1900-03-01', '1900-03-01 12:00+00'),
+  -- Starts late on 1 March in UTC, but counts towards 2 March: the stored Local day decides.
+  (current_setting('test.owner_id')::uuid, 'hevy', 'hevy_public_api', 'w2', 'owner-2', 'strength_training', '1900-03-02', '1900-03-01 23:30+00'),
+  (current_setting('test.owner_id')::uuid, 'hevy', 'hevy_public_api', 'w3', 'owner-3', 'strength_training', '1900-03-03', '1900-03-03 12:00+00'),
+  (current_setting('test.owner_id')::uuid, 'garmin', 'garmin_connect_unofficial', 'g1', 'owner-garmin', 'running', '1900-03-01', '1900-03-01 12:00+00'),
+  (current_setting('test.other_id')::uuid, 'hevy', 'hevy_public_api', 'w1', 'other-1', 'strength_training', '1900-03-01', '1900-03-01 12:00+00');
+
+insert into public.fitness_exercises (user_id, fitness_activity_id, position, title)
+select user_id, id, 0, activity_name
+from public.fitness_activities
+where user_id in (current_setting('test.owner_id')::uuid, current_setting('test.other_id')::uuid);
+
+insert into public.fitness_sets (user_id, fitness_exercise_id, position, type, reps)
+select user_id, id, 0, 'normal', right(title, 1)::integer
+from public.fitness_exercises
+where user_id in (current_setting('test.owner_id')::uuid, current_setting('test.other_id')::uuid)
+  and title <> 'owner-garmin';
+
+insert into public.fitness_sets (user_id, fitness_exercise_id, position, type, reps)
+select user_id, id, 0, 'normal', 99
+from public.fitness_exercises
+where user_id = current_setting('test.owner_id')::uuid and title = 'owner-garmin';
+
+-- What each of the three views shows, read on its own so that one leaking a row the
+-- others hide is not masked by a join.
+create function pg_temp.published_workouts() returns text language sql as $$
+  select format('%s | %s | %s',
+    (select string_agg(name, ' ' order by name) from published.workouts),
+    (select string_agg(title, ' ' order by title) from published.workout_exercises),
+    (select string_agg(reps::text, ' ' order by reps) from published.workout_sets))
+$$;
+
+-- All of them with the owner set, and none without.
+set local role anon;
+do $$
+begin
+  if pg_temp.published_workouts() is distinct from
+     'owner-1 owner-2 owner-3 | owner-1 owner-2 owner-3 | 1 2 3' then
+    raise exception 'anon does not see exactly the published owner''s workouts: %',
+      pg_temp.published_workouts();
+  end if;
+end
+$$;
+set local role postgres;
+
+delete from publishing.published_owner;
+set local role anon;
+do $$
+begin
+  if pg_temp.published_workouts() is distinct from ' |  | ' then
+    raise exception 'workouts are published with no published owner set: %',
+      pg_temp.published_workouts();
+  end if;
+end
+$$;
+set local role postgres;
+insert into publishing.published_owner (user_id)
+values (current_setting('test.owner_id')::uuid);
+
+-- Unpublished days for workouts. The other user hides a day of the owner's,
 -- which must change nothing. Hiding 2 March takes that workout, its exercises and its sets.
 insert into public.unpublished_days (user_id, day)
 values

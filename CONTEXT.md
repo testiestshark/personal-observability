@@ -52,7 +52,7 @@ The daily food-energy target the owner sets in MyFitnessPal, as it stood on that
 _Avoid_: Target, budget, net calorie goal
 
 **Untracked food day**:
-An ended **Local day**, on or after the **MFP link date**, with no **Calories eaten**, while Garmin is known to be working for it: a Garmin **Worker run** completed after the day ended and Garmin has other daily data for that day. Today is never one, because food may still be logged. A day with no Calories eaten that fails these tests is a gap in the source, not an untracked day.
+An ended **Local day**, on or after the **MFP link date**, with no **Calories eaten**, while Garmin is known to be working for it: a Garmin **Worker run** completed after the day ended, the day was itself fetched after it ended, and Garmin has other daily data for it. Today is never one, because food may still be logged. A day with no Calories eaten that fails these tests is a gap in the source, not an untracked day. A broken MyFitnessPal link looks the same as not logging, so a day the owner did log can be called untracked until the link is fixed; that is accepted.
 _Avoid_: Zero calories, missing intake
 
 **MFP link date**:

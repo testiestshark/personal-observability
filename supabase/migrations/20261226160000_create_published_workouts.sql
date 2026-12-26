@@ -3,7 +3,8 @@
 -- their owner's rights.
 --
 -- Adding a column here publishes it. The titles and notes are free text the owner typed
--- in Hevy, and are published on purpose (#163). Hevy's own ids stay private.
+-- in Hevy, and are published on purpose (#163). Hevy's workout and
+-- exercise template ids stay private; superset_id only groups a workout's exercises.
 --
 -- All three views decide what is published from the workout, so an exercise or a set is
 -- public exactly when its workout is. Each repeats the filter rather than reading

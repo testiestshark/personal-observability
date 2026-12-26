@@ -1,19 +1,25 @@
 import { Link } from "@tanstack/react-router";
 
-import { type WorkoutHeader, workoutHeader } from "@/lib/health/workout";
-import type { PublishedWorkoutsPage } from "@/lib/public-site/published-workouts";
+import { formatKg, formatWorkoutDuration, workoutHeader } from "@/lib/health/workout";
+import type {
+  PublishedWorkoutsPage,
+  PublishedWorkoutSummary,
+} from "@/lib/public-site/published-workouts";
 
 const pageLinkClass = "text-foreground underline underline-offset-4";
 
 /** The totals a workout has, on one line. One it lacks is left out, not shown as a dash. */
-function summaryLine(header: WorkoutHeader): string {
+function summaryLine({
+  durationSeconds,
+  activeSets,
+  totalVolumeKg,
+}: PublishedWorkoutSummary): string {
   return [
-    { value: header.duration, unit: "" },
-    { value: header.activeSets, unit: header.activeSets === "1" ? " set" : " sets" },
-    { value: header.volume, unit: "" },
+    durationSeconds === null ? null : formatWorkoutDuration(durationSeconds),
+    activeSets === null ? null : `${activeSets} ${activeSets === 1 ? "set" : "sets"}`,
+    totalVolumeKg === null ? null : formatKg(totalVolumeKg),
   ]
-    .filter(({ value }) => value !== "—")
-    .map(({ value, unit }) => `${value}${unit}`)
+    .filter((part) => part !== null)
     .join(" · ");
 }
 
@@ -55,7 +61,7 @@ export function PublishedWorkouts({
                     </time>
                   </span>
                   <span className="mt-0.5 block text-xs text-muted-foreground">
-                    {summaryLine(header)}
+                    {summaryLine(workout)}
                   </span>
                 </Link>
               </li>
