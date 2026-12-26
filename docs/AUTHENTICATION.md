@@ -57,6 +57,9 @@ This wipes local `auth.users` along with everything else, so any account created
 6. **Click "Sign out" in Settings.**
    Expected: redirected to `/login`. Then navigating to `http://localhost:8080/me` should redirect straight back to `/login` — confirms sign-out actually cleared the server-side session, not just client state.
 
+7. **Sign in from two browsers (or one normal and one private window).** Click "Sign out" in the first.
+   Expected: the second is still signed in after a refresh. Sign in again in the first and click "Sign out everywhere": the second goes to `/login` on its next refresh.
+
 ## Production-build sanity check
 
 The dev server reads `.env.local`, while hosted builds read the committed public values
@@ -98,6 +101,7 @@ Open Supabase Studio at `http://127.0.0.1:54323` → Authentication → Users. T
 | 4    | Session survives a full page reload — cookie-based, not memory-based |
 | 5    | Protection is bidirectional (signed-in users can't see `/login`)     |
 | 6    | Sign-out clears the server-recognized session, not just UI state     |
+| 7    | One device can sign out alone, or end every session                  |
 
 Step 3+4 together are the property the GitHub integration milestone depends on (see
 [integrations/GITHUB.md § 3](integrations/GITHUB.md)).

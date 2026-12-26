@@ -11,6 +11,8 @@ import { getCookies, setCookie, setResponseHeader } from "@tanstack/react-start/
 import type { Database } from "@/integrations/supabase/types";
 import { createSupabaseFetch, supabasePublicConfig } from "@/lib/supabase-config.server";
 
+import { sessionCookieOptions } from "./session-cookies";
+
 /**
  * Build a Supabase client bound to the current request's cookies.
  *
@@ -28,7 +30,11 @@ export function createSupabaseRequestClient() {
       },
       setAll(cookiesToSet, headers) {
         for (const { name, value, options } of cookiesToSet) {
-          setCookie(name, value, options);
+          setCookie(
+            name,
+            value,
+            sessionCookieOptions({ supabaseUrl: url, requestedMaxAge: options.maxAge }),
+          );
         }
         // Supabase asks us to mark responses that set auth cookies as uncacheable,
         // so a CDN can never serve one user's session token to somebody else.
