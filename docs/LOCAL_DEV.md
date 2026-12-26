@@ -94,7 +94,7 @@ Then disable the Public `bun.exe` and `node.exe` rules in Windows Defender Firew
   again to rebuild from this branch's migrations and re-pull the data.
 - **"Port 8080 is held by …".** Something that is not a dev server has the port. The
   command will not kill it; close it yourself.
-- **The public page says steps or health readings can't be shown.** The local API reads its list of exposed
+- **A public page says something can't be shown.** The local API reads its list of exposed
   schemas only when it starts, so a stack that was already running does not serve
   `published`. Run `bunx supabase stop`, then `bun run local`. The data is kept.
   If only one section can't be shown, its migration was not applied: see the entry above

@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { PublishedCalories } from "@/components/published-calories";
 import { PublishedHealth } from "@/components/published-health";
@@ -44,6 +44,17 @@ function PublicHome() {
         <PublishedSteps days={steps} />
         <PublishedHealth days={health} />
         <PublishedCalories days={calories} />
+        <section aria-labelledby="published-workouts" className="mt-10">
+          <h2 id="published-workouts" className="font-display text-xl leading-tight">
+            Workouts
+          </h2>
+          <Link
+            to="/workouts"
+            className="mt-2 inline-block text-sm text-foreground underline underline-offset-4"
+          >
+            See every workout
+          </Link>
+        </section>
       </div>
     </main>
   );

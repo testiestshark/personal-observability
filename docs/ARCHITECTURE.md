@@ -81,6 +81,10 @@ only from views in the `published` schema:
   one row per Local day Garmin has a row for, and whether it is an **Untracked food day**
   (`CONTEXT.md`). The view works the flag out from the last successful Garmin **Worker run** and when
   the day was fetched; both times stay private.
+- `published.workouts`, `published.workout_exercises` and `published.workout_sets` (#182):
+  Hevy workouts with their exercises, sets and per-exercise notes. An exercise or a set is
+  published exactly when its workout is. Hevy's workout and exercise template ids are
+  private; `superset_id`, a small number that only groups exercises, is not.
 
 How it works:
 
@@ -152,6 +156,10 @@ straight away. Until it is applied, `/` says that health readings can't be shown
 For the daily calories migration (#180), repeat steps 1 and 2. If step 4 is already done,
 its values are public as soon as the migration is applied, so check the result of step 2
 straight away. Until it is applied, `/` says that calories can't be shown.
+
+For the workouts migration (#182), repeat steps 1 and 2. If step 4 is already done, every
+workout is public as soon as the migration is applied, so check the result of step 2
+straight away. Until it is applied, `/workouts` says that workouts can't be shown.
 
 Until step 3, `/` says that each section can't be shown; between steps 3 and 4 it says
 nothing is published yet.
