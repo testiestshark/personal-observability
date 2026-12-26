@@ -1,25 +1,31 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { PublishedCalories } from "@/components/published-calories";
 import { PublishedGithub } from "@/components/published-github";
 import { PublishedHealth } from "@/components/published-health";
 import { PublishedSteps } from "@/components/published-steps";
 import { publicPageHeaders } from "@/lib/public-site/cache";
+import { getPublishedCalories } from "@/lib/public-site/published-calories.functions";
 import { getPublishedGithub } from "@/lib/public-site/published-github.functions";
 import { getPublishedHealth } from "@/lib/public-site/published-health.functions";
 import { getPublishedSteps } from "@/lib/public-site/published-steps.functions";
 
 export const Route = createFileRoute("/")({
   loader: async () => {
-    const [steps, health, github] = await Promise.all([
+    const [steps, health, calories, github] = await Promise.all([
       getPublishedSteps(),
       getPublishedHealth(),
+      getPublishedCalories(),
       getPublishedGithub(),
     ]);
-    return { steps, health, github };
+    return { steps, health, calories, github };
   },
   headers: ({ loaderData }) =>
     publicPageHeaders(
-      loaderData?.steps != null && loaderData.health != null && loaderData.github != null,
+      loaderData?.steps != null &&
+        loaderData.health != null &&
+        loaderData.calories != null &&
+        loaderData.github != null,
     ),
   head: () => ({
     meta: [
@@ -32,7 +38,7 @@ export const Route = createFileRoute("/")({
 
 /** The public site. Anyone can open it, so it loads only from published views. */
 function PublicHome() {
-  const { steps, health, github } = Route.useLoaderData();
+  const { steps, health, calories, github } = Route.useLoaderData();
 
   return (
     <main className="min-h-screen bg-background px-5 py-12 text-foreground">
@@ -43,6 +49,7 @@ function PublicHome() {
         </p>
         <PublishedSteps days={steps} />
         <PublishedHealth days={health} />
+        <PublishedCalories days={calories} />
         <PublishedGithub days={github} />
       </div>
     </main>

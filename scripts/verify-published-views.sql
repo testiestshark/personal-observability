@@ -1,6 +1,6 @@
 \set ON_ERROR_STOP on
 
--- Verifies the public site's read path (#177, #178, #179, #183, ADR 0002): `anon` can read the views
+-- Verifies the public site's read path (#177, #178, #179, #180, #183, ADR 0002): `anon` can read the views
 -- in `published` and nothing else, and they show only the published owner's rows, minus
 -- the owner's unpublished days.
 -- Run against a Supabase database, local or hosted:
@@ -131,6 +131,9 @@ begin
   where table_schema = 'published';
 
   if columns is distinct from
+     'daily_calories.day, daily_calories.calories_eaten_kcal, '
+     'daily_calories.calories_expended_kcal, daily_calories.calorie_goal_kcal, '
+     'daily_calories.untracked_food_day, '
      'daily_github.day, daily_github.detail, daily_github.commits, daily_github.pull_requests, '
      'daily_github.reviews, daily_github.issues, daily_github.unsplit, daily_github.repositories, '
      'daily_health.day, daily_health.weight_kg, daily_health.total_sleep_seconds, '
@@ -180,6 +183,9 @@ do $$
 begin
   if exists (select 1 from published.daily_steps) then
     raise exception 'steps are published with no published owner set';
+  end if;
+  if exists (select 1 from published.daily_calories) then
+    raise exception 'calories are published with no published owner set';
   end if;
   if exists (select 1 from published.daily_health) then
     raise exception 'health readings are published with no published owner set';
@@ -235,6 +241,7 @@ begin
     'select 1 from public.github_accounts',
     'select 1 from public.github_daily_contributions',
     'select 1 from public.github_commits',
+    'select 1 from public.sync_runs',
     'select 1 from publishing.published_owner',
     'select 1 from public.unpublished_days',
     'select 1 from publishing.owner_unpublished_days'
@@ -412,6 +419,139 @@ begin
      '1900-02-05=82/28000/54/52, 1900-02-06=-/29000/-/-' then
     raise exception 'republished health readings did not come back: %',
       pg_temp.published_health();
+  end if;
+end
+$$;
+set local role postgres;
+
+-- Daily calories (#180), on a clean slate: the three values and the untracked food day
+-- flag. London's today, not UTC's: they differ for an hour every summer night.
+delete from public.daily_health_metrics where user_id = current_setting('test.owner_id')::uuid;
+delete from public.unpublished_days where user_id = current_setting('test.owner_id')::uuid;
+select set_config('test.today', (now() at time zone 'Europe/London')::date::text, true);
+
+-- Every untracked day below has a goal, as Garmin sends one whether or not food was logged.
+insert into public.daily_health_metrics
+  (user_id, day, steps, consumed_calories_kcal, total_calories_kcal, calorie_goal_kcal, source, provider)
+values
+  -- Either side of the MFP link date.
+  (current_setting('test.owner_id')::uuid, '2026-09-27', 1, null, 2500, 2000, 'garmin', 'garmin_connect_unofficial'),
+  (current_setting('test.owner_id')::uuid, '2026-09-28', 1, null, 2501, 2000, 'garmin', 'garmin_connect_unofficial'),
+  -- Food was logged, and a logged 0 is a value.
+  (current_setting('test.owner_id')::uuid, '2026-10-01', 1, 1800, 2502, 2000, 'garmin', 'garmin_connect_unofficial'),
+  (current_setting('test.owner_id')::uuid, '2026-10-02', 1, 0, 2503, 2000, 'garmin', 'garmin_connect_unofficial'),
+  -- Nothing from Garmin but the goal, which is a setting: a gap in the source.
+  (current_setting('test.owner_id')::uuid, '2026-10-03', null, null, null, 2000, 'garmin', 'garmin_connect_unofficial'),
+  -- The clocks go back on 25 October: the 24th ends at 23:00 UTC, the 25th at 00:00 UTC.
+  (current_setting('test.owner_id')::uuid, '2026-10-24', 1, null, null, 2000, 'garmin', 'garmin_connect_unofficial'),
+  (current_setting('test.owner_id')::uuid, '2026-10-25', null, null, 2504, null, 'garmin', 'garmin_connect_unofficial'),
+  (current_setting('test.owner_id')::uuid, current_setting('test.today')::date, 1, null, 900, 2000, 'garmin', 'garmin_connect_unofficial'),
+  (current_setting('test.other_id')::uuid, '2026-10-04', 1, 9999, 9999, 9999, 'garmin', 'garmin_connect_unofficial');
+
+create function pg_temp.published_calories() returns text language sql as $$
+  select string_agg(
+    format('%s=%s/%s/%s', day, coalesce(calories_eaten_kcal::text, '-'),
+           coalesce(calories_expended_kcal::text, '-'), coalesce(calorie_goal_kcal::text, '-')),
+    ', ' order by day)
+  from published.daily_calories
+$$;
+
+-- A null flag would be neither, so it is reported as a day of its own.
+create function pg_temp.untracked_food_days() returns text language sql as $$
+  select coalesce(string_agg(day::text || case when untracked_food_day is null then '?' else '' end,
+                             ', ' order by day), 'none')
+  from published.daily_calories
+  where untracked_food_day is not false
+$$;
+
+-- No Garmin Worker run: another source's, or another user's, says nothing about Garmin.
+insert into public.sync_runs (user_id, source, last_succeeded_at)
+values
+  (current_setting('test.owner_id')::uuid, 'hevy', now()),
+  (current_setting('test.other_id')::uuid, 'garmin', now());
+
+set local role anon;
+do $$
+begin
+  if pg_temp.published_calories() is distinct from
+     '2026-09-27=-/2500/2000, 2026-09-28=-/2501/2000, 2026-10-01=1800/2502/2000, '
+     '2026-10-02=0/2503/2000, 2026-10-03=-/-/2000, 2026-10-24=-/-/2000, 2026-10-25=-/2504/-, '
+     || current_setting('test.today') || '=-/900/2000' then
+    raise exception 'calories are not as expected: %', pg_temp.published_calories();
+  end if;
+  if pg_temp.untracked_food_days() <> 'none' then
+    raise exception 'untracked food days without a Garmin run: %', pg_temp.untracked_food_days();
+  end if;
+end
+$$;
+set local role postgres;
+
+-- The flag for each time of the latest Garmin Worker run. Until a run completes after a
+-- day has ended, nothing shows Garmin was working for it. Today is never flagged, even by a run stamped
+-- in the future by a fast clock.
+insert into public.sync_runs (user_id, source, last_succeeded_at)
+values (current_setting('test.owner_id')::uuid, 'garmin', '2026-09-28 12:00+00');
+
+do $$
+declare
+  runs constant text[][] := array[
+    ['2026-09-28 22:59:59+00', 'none'],
+    ['2026-09-28 23:00:00+00', '2026-09-28'],
+    ['2026-10-24 22:59:59+00', '2026-09-28'],
+    ['2026-10-24 23:00:00+00', '2026-09-28, 2026-10-24'],
+    ['2026-10-25 23:59:59+00', '2026-09-28, 2026-10-24'],
+    ['2026-10-26 00:00:00+00', '2026-09-28, 2026-10-24, 2026-10-25'],
+    [now()::text, '2026-09-28, 2026-10-24, 2026-10-25'],
+    [(now() + interval '3 days')::text, '2026-09-28, 2026-10-24, 2026-10-25']
+  ];
+  flagged text;
+begin
+  for i in 1 .. array_length(runs, 1) loop
+    update public.sync_runs set last_succeeded_at = runs[i][1]::timestamptz
+    where user_id = current_setting('test.owner_id')::uuid and source = 'garmin';
+
+    set local role anon;
+    flagged := pg_temp.untracked_food_days();
+    set local role postgres;
+
+    if flagged <> runs[i][2] then
+      raise exception 'untracked food days after a run at % are %, not %',
+        runs[i][1], flagged, runs[i][2];
+    end if;
+  end loop;
+end
+$$;
+
+-- Garmin works again, but only after an outage longer than the days a run re-reads: the
+-- 28th was last fetched before it ended, so food logged later that day would be missing.
+update public.daily_health_metrics set synced_at = '2026-09-28 22:59:59+00'
+where user_id = current_setting('test.owner_id')::uuid and day = '2026-09-28';
+
+set local role anon;
+do $$
+begin
+  if pg_temp.untracked_food_days() <> '2026-10-24, 2026-10-25' then
+    raise exception 'a day not fetched since it ended is flagged: %', pg_temp.untracked_food_days();
+  end if;
+end
+$$;
+set local role postgres;
+
+-- An unpublished day goes, whether food was logged or not. The other user hides the 25th,
+-- which must change nothing.
+insert into public.unpublished_days (user_id, day)
+values
+  (current_setting('test.owner_id')::uuid, '2026-10-01'),
+  (current_setting('test.owner_id')::uuid, '2026-10-24'),
+  (current_setting('test.other_id')::uuid, '2026-10-25');
+
+set local role anon;
+do $$
+begin
+  if exists (select 1 from published.daily_calories where day in ('2026-10-01', '2026-10-24'))
+     or (select count(*) from published.daily_calories) <> 6 then
+    raise exception 'unpublished days do not hide exactly themselves from calories: %',
+      pg_temp.published_calories();
   end if;
 end
 $$;
