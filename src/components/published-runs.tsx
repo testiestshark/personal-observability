@@ -1,0 +1,46 @@
+import { Link } from "@tanstack/react-router";
+
+import { formatActivityTime, formatActivityType, formatKilometres } from "@/lib/health/format";
+import { formatAveragePace } from "@/lib/health/garmin-activity";
+import type { PublishedRunSummary } from "@/lib/public-site/published-runs";
+import { formatDayLabel } from "@/lib/weight/units";
+
+/** Distance, time and pace, leaving out what the run does not have. */
+function summaryOf(run: PublishedRunSummary): string {
+  const parts: string[] = [];
+  if (run.distanceMeters !== null) parts.push(formatKilometres(run.distanceMeters));
+  if (run.durationSeconds !== null) parts.push(`${Math.round(run.durationSeconds / 60)} min`);
+  if (run.distanceMeters !== null && run.durationSeconds !== null)
+    parts.push(formatAveragePace(run.durationSeconds, run.distanceMeters));
+  return parts.join(" · ");
+}
+
+/** The public run list. `runs` is null when the runs could not be read. */
+export function PublishedRuns({ runs }: { runs: PublishedRunSummary[] | null }) {
+  if (runs === null)
+    return <p className="text-sm text-muted-foreground">Runs can't be shown right now.</p>;
+  if (runs.length === 0)
+    return <p className="text-sm text-muted-foreground">No runs are published yet.</p>;
+
+  return (
+    <ul className="divide-y divide-border">
+      {runs.map((run) => (
+        <li key={run.id}>
+          <Link
+            to="/runs/$id"
+            params={{ id: run.id }}
+            className="block py-3 text-sm transition-colors hover:text-primary"
+          >
+            <span className="flex items-baseline justify-between gap-4">
+              <span className="font-medium">{formatActivityType(run.type)}</span>
+              <time dateTime={run.startedAt} className="text-muted-foreground">
+                {formatDayLabel(run.localDay)} · {formatActivityTime(run.startedAt)}
+              </time>
+            </span>
+            <span className="mt-1 block tabular-nums text-muted-foreground">{summaryOf(run)}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}

@@ -1,6 +1,6 @@
 \set ON_ERROR_STOP on
 
--- Verifies the public site's read path (#177, #178, ADR 0002): `anon` can read the views
+-- Verifies the public site's read path (#177, #178, #181, ADR 0002): `anon` can read the views
 -- in `published` and nothing else, and they show only the published owner's rows, minus
 -- the owner's unpublished days.
 -- Run against a Supabase database, local or hosted:
@@ -130,7 +130,20 @@ begin
   from information_schema.columns
   where table_schema = 'published';
 
-  if columns is distinct from 'daily_steps.day, daily_steps.steps' then
+  if columns is distinct from
+     'daily_steps.day, daily_steps.steps, '
+     'run_laps.run_id, run_laps.position, run_laps.distance_meters, run_laps.duration_seconds, '
+     'run_laps.average_heart_rate_bpm, run_laps.elevation_gain_meters, '
+     'run_laps.elevation_loss_meters, '
+     'runs.id, runs.activity_type, runs.local_day, runs.started_at, runs.duration_seconds, '
+     'runs.moving_duration_seconds, runs.elapsed_duration_seconds, runs.distance_meters, '
+     'runs.calories_kcal, runs.average_heart_rate_bpm, runs.maximum_heart_rate_bpm, '
+     'runs.elevation_gain_meters, runs.elevation_loss_meters, runs.average_speed_mps, '
+     'runs.maximum_speed_mps, runs.average_cadence_spm, runs.maximum_cadence_spm, '
+     'runs.average_power_watts, runs.maximum_power_watts, runs.normalized_power_watts, '
+     'runs.aerobic_training_effect, runs.anaerobic_training_effect, runs.temperature_c, '
+     'runs.apparent_temperature_c, runs.relative_humidity_percent, runs.wind_speed_mph, '
+     'runs.precipitation_mm' then
     raise exception 'published columns are not as expected: %', columns;
   end if;
 end
@@ -204,6 +217,9 @@ begin
 
   foreach statement in array array[
     'select 1 from public.daily_health_metrics',
+    'select 1 from public.fitness_activities',
+    'select 1 from public.fitness_activity_laps',
+    'select 1 from weather.run_weather',
     'select 1 from publishing.published_owner',
     'select 1 from public.unpublished_days',
     'select 1 from publishing.owner_unpublished_days'
@@ -270,6 +286,103 @@ do $$
 begin
   if not exists (select 1 from published.daily_steps where day = '1900-01-06' and steps = 66) then
     raise exception 'a republished day did not come back';
+  end if;
+end
+$$;
+set local role postgres;
+
+-- Runs (#181). Each activity's distance is unique, so the results below name activities by
+-- it. The owner has a run with weather, a treadmill run without, a run on a hidden day, a
+-- trail run, a walk and a workout; the other user has a run.
+insert into public.fitness_activities
+  (user_id, source, provider, external_id, activity_name, activity_type, local_day, started_at, distance_meters)
+values
+  (current_setting('test.owner_id')::uuid, 'garmin', 'garmin_connect_unofficial', 'r1', 'Exampletown Running', 'running', '1900-03-01', '1900-03-01 08:00+00', 1001),
+  (current_setting('test.owner_id')::uuid, 'garmin', 'garmin_connect_unofficial', 'r2', 'Treadmill Running', 'treadmill_running', '1900-03-02', '1900-03-02 08:00+00', 1002),
+  (current_setting('test.owner_id')::uuid, 'garmin', 'garmin_connect_unofficial', 'r3', 'Exampletown Running', 'running', '1900-03-03', '1900-03-03 08:00+00', 1003),
+  (current_setting('test.owner_id')::uuid, 'garmin', 'garmin_connect_unofficial', 'r4', 'Exampletown Running', 'trail_running', '1900-03-04', '1900-03-04 08:00+00', 1004),
+  (current_setting('test.owner_id')::uuid, 'garmin', 'garmin_connect_unofficial', 'w1', 'Exampletown Walking', 'walking', '1900-03-01', '1900-03-01 12:00+00', 2001),
+  (current_setting('test.owner_id')::uuid, 'hevy', 'hevy_public_api', 'h1', 'Legs', 'strength_training', '1900-03-01', '1900-03-01 18:00+00', 2002),
+  (current_setting('test.other_id')::uuid, 'garmin', 'garmin_connect_unofficial', 'o1', 'Exampletown Running', 'running', '1900-03-01', '1900-03-01 08:00+00', 9001);
+
+-- One lap each, as long as the whole activity, and weather everywhere but the treadmill.
+insert into public.fitness_activity_laps
+  (user_id, fitness_activity_id, position, distance_meters, duration_seconds)
+select user_id, id, 0, distance_meters, 300
+from public.fitness_activities
+where user_id in (current_setting('test.owner_id')::uuid, current_setting('test.other_id')::uuid);
+
+insert into weather.run_weather
+  (user_id, fitness_activity_id, hour_start, temperature_c, apparent_temperature_c,
+   relative_humidity_percent, wind_speed_mph, precipitation_mm, source)
+select user_id, id, started_at, 11, 9, 80, 7, 0, 'test'
+from public.fitness_activities
+where user_id in (current_setting('test.owner_id')::uuid, current_setting('test.other_id')::uuid)
+  and source = 'garmin' and activity_type <> 'treadmill_running';
+
+-- The other user hides the owner's first day, which must change nothing.
+insert into public.unpublished_days (user_id, day)
+values
+  (current_setting('test.other_id')::uuid, '1900-03-01'),
+  (current_setting('test.owner_id')::uuid, '1900-03-03');
+
+-- Each run as distance@temperature, then each lap by its distance.
+create function pg_temp.published_runs() returns text language sql as $$
+  select concat(
+    (select string_agg(format('%s@%s', distance_meters, coalesce(temperature_c::text, '-')), ', '
+                       order by distance_meters)
+     from published.runs),
+    ' / ',
+    (select string_agg(distance_meters::text, ', ' order by distance_meters)
+     from published.run_laps)
+  )
+$$;
+
+set local role anon;
+do $$
+begin
+  if pg_temp.published_runs() is distinct from
+     '1001@11, 1002@-, 1004@11 / 1001, 1002, 1004' then
+    raise exception 'runs are not as expected with a day hidden: %', pg_temp.published_runs();
+  end if;
+
+  if exists (
+    select 1 from published.run_laps as laps
+    left join published.runs as runs on runs.id = laps.run_id
+    where runs.distance_meters is distinct from laps.distance_meters
+  ) then
+    raise exception 'a published lap does not belong to its run';
+  end if;
+
+  -- Garmin puts the town in an activity's name, and no location is published.
+  if exists (select 1 from published.runs where to_jsonb(runs)::text ilike '%exampletown%') then
+    raise exception 'a published run carries its place name';
+  end if;
+end
+$$;
+set local role postgres;
+
+delete from public.unpublished_days
+where user_id = current_setting('test.owner_id')::uuid and day = '1900-03-03';
+
+set local role anon;
+do $$
+begin
+  if pg_temp.published_runs() is distinct from
+     '1001@11, 1002@-, 1003@11, 1004@11 / 1001, 1002, 1003, 1004' then
+    raise exception 'a republished run did not come back: %', pg_temp.published_runs();
+  end if;
+end
+$$;
+set local role postgres;
+
+-- With no published owner, no run is published.
+delete from publishing.published_owner;
+set local role anon;
+do $$
+begin
+  if exists (select 1 from published.runs) or exists (select 1 from published.run_laps) then
+    raise exception 'runs are published with no published owner set';
   end if;
 end
 $$;

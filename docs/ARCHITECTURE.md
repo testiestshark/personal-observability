@@ -95,6 +95,10 @@ only from views in the `published` schema. The first is `published.daily_steps` 
   `scripts/verify-published-views.sql` fails for a published view that does not use it.
   Add a check there that a hidden day's rows really go, as it does for steps.
 
+- **Runs** (#181) are `published.runs` and `published.run_laps`. They leave out the
+  activity's name, because Garmin puts the town in it, and its Garmin Connect id. The
+  public pages title a run by its type instead.
+
 - **The server** reads the views with `src/lib/public-site/published-client.server.ts`,
   which is always `anon` and reads no cookies.
 - **Public pages** send `Cache-Control: public, max-age=300`, or `no-store` when their data
@@ -133,6 +137,9 @@ only from views in the `published` schema. The first is `published.daily_steps` 
 For the unpublished days migration (#178), repeat steps 1 and 2, and also run
 `scripts/verify-unpublished-days-rls.sql`. Until it is applied, the day view says it can't
 tell whether a day is published, and no day is hidden.
+
+For the published runs migration (#181), repeat steps 1 and 2. Until it is applied, `/runs`
+says that runs can't be shown.
 
 Until step 3, `/` says that steps can't be shown; between steps 3 and 4 it says none are
 published yet.
@@ -183,7 +190,7 @@ Supabase Auth with email + password. The session lives in **cookies**, not `loca
 
 - `src/lib/auth/supabase-request.server.ts` — builds a request-scoped Supabase client whose cookie access is wired to TanStack Start's `getCookies`/`setCookie`. Must be constructed per request, never cached in a module-level variable, or one visitor's session would leak into another's render.
 - `src/lib/auth/auth.functions.ts` — `getCurrentUser`, `signIn`, `signUp`, `signOut` as server functions. Follows the repo convention that `*.functions.ts` ships RPC stubs to the client, so it imports the `.server.ts` module dynamically inside each handler.
-- `src/routes/__root.tsx` — `beforeLoad` resolves the user and puts it in router context (except on the public site, whose pages are cached for everyone), then applies `src/lib/auth/route-guard.ts`: signed out, every page redirects to `/login` unless it is in the `PUBLIC_PATHS` allowlist (`/` and `/login`); signed in, `/login` redirects to `/me`. The private app lives under `src/routes/me/`. The guard only protects pages: every server function behind them checks the user itself.
+- `src/routes/__root.tsx` — `beforeLoad` resolves the user and puts it in router context (except on the public site, whose pages are cached for everyone), then applies `src/lib/auth/route-guard.ts`: signed out, every page redirects to `/login` unless it is in the `isPublicPath` allowlist (`/`, `/runs`, one run's page, and `/login`); signed in, `/login` redirects to `/me`. The private app lives under `src/routes/me/`. The guard only protects pages: every server function behind them checks the user itself.
 - `src/routes/login.tsx` — sign in / sign up form, rendered without the app shell.
 
 **Why cookies rather than `localStorage`:** the server can read cookies. This is what lets SSR loaders know who the user is on first paint, and it is a hard requirement for provider callbacks (see [integrations/GITHUB.md](integrations/GITHUB.md)) — a top-level browser navigation back from GitHub carries cookies but no `Authorization` header.

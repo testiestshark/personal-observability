@@ -17,6 +17,9 @@ const PRIVATE_PATHS = [
   "/me/weight",
 ];
 
+const RUN_ID = "00000000-0000-4000-8000-000000000000";
+const PUBLIC_SITE_PAGES = ["/", "/runs", `/runs/${RUN_ID}`];
+
 describe("guardRedirect", () => {
   it.each(PRIVATE_PATHS)("sends a signed-out visitor from %s to the login page", (path) => {
     expect(guardRedirect(path, false)).toBe("/login");
@@ -26,9 +29,9 @@ describe("guardRedirect", () => {
     expect(guardRedirect(path, true)).toBeNull();
   });
 
-  it("opens the public page to everyone, signed in or not", () => {
-    expect(guardRedirect("/", false)).toBeNull();
-    expect(guardRedirect("/", true)).toBeNull();
+  it.each(PUBLIC_SITE_PAGES)("opens %s to everyone, signed in or not", (path) => {
+    expect(guardRedirect(path, false)).toBeNull();
+    expect(guardRedirect(path, true)).toBeNull();
   });
 
   it("shows the login page only to someone signed out", () => {
@@ -38,12 +41,20 @@ describe("guardRedirect", () => {
 
   // The router matches paths case-insensitively, so a rule that looked for a
   // "/me" prefix would leave "/ME/weight" open.
-  it.each(["/ME/weight", "/Me", "/weight", "/mean", "/login/other", "//me", "/anything"])(
-    "treats %s as private because it is not listed as public",
-    (path) => {
-      expect(guardRedirect(path, false)).toBe("/login");
-    },
-  );
+  it.each([
+    "/ME/weight",
+    "/Me",
+    "/weight",
+    "/mean",
+    "/login/other",
+    "//me",
+    "/anything",
+    "/runs/new",
+    `/runs/${RUN_ID}/edit`,
+    `/me/runs/${RUN_ID}`,
+  ])("treats %s as private because it is not listed as public", (path) => {
+    expect(guardRedirect(path, false)).toBe("/login");
+  });
 });
 
 describe("isPublicPath", () => {
@@ -56,12 +67,13 @@ describe("homePath", () => {
   it("keeps the owner in the private app and a visitor on the public site", () => {
     expect(homePath("/me/weight")).toBe("/me");
     expect(homePath("/")).toBe("/");
+    expect(homePath(`/runs/${RUN_ID}`)).toBe("/");
   });
 });
 
 describe("readsSession", () => {
-  it("never looks the user up on the public site, whose pages are cached for everyone", () => {
-    expect(readsSession("/")).toBe(false);
+  it.each(PUBLIC_SITE_PAGES)("never looks the user up on %s, cached for everyone", (path) => {
+    expect(readsSession(path)).toBe(false);
   });
 
   it.each(["/login", "/me", "/me/weight", "/ME", "/anything"])(

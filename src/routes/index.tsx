@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { PublishedSteps } from "@/components/published-steps";
 import { publicPageHeaders } from "@/lib/public-site/cache";
@@ -26,6 +26,11 @@ function PublicHome() {
         <h1 className="font-display text-2xl leading-tight">Personal Observability</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           A personal record of training, health and making.
+        </p>
+        <p className="mt-4 text-sm">
+          <Link to="/runs" className="font-medium underline underline-offset-4">
+            Runs
+          </Link>
         </p>
         <PublishedSteps days={steps} />
       </div>

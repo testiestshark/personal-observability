@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 
 import { createSupabaseFetch, supabasePublicConfig } from "@/lib/supabase-config.server";
 
+import type { PublishedLapRow, PublishedRunRow } from "./published-runs";
 import type { PublishedStepsDay } from "./published-steps";
 
 /**
@@ -11,9 +12,12 @@ import type { PublishedStepsDay } from "./published-steps";
  */
 type PublishedDatabase = {
   published: {
-    Tables: Record<string, never>;
+    // Not Record<string, never>: that has every name, and turns each view's rows into never.
+    Tables: Record<never, never>;
     Views: {
       daily_steps: { Row: PublishedStepsDay; Relationships: [] };
+      runs: { Row: PublishedRunRow; Relationships: [] };
+      run_laps: { Row: PublishedLapRow; Relationships: [] };
     };
     Functions: Record<string, never>;
   };
