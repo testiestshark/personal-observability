@@ -6,16 +6,6 @@ import { z } from "zod";
 const daySchema = z.string().date();
 const changeSchema = z.object({ day: daySchema, published: z.boolean() });
 
-async function requireUser() {
-  // Server functions ship browser RPC stubs, so the server-only client must be
-  // imported inside the handler path rather than at module scope.
-  const { createSupabaseRequestClient } = await import("@/lib/auth/supabase-request.server");
-  const supabase = createSupabaseRequestClient();
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) throw new Error("Not signed in.");
-  return { supabase, userId: data.user.id };
-}
-
 /**
  * Whether a Local day is on the public site, or null when that cannot be read: the day
  * view then says so rather than failing, and never guesses.
@@ -23,6 +13,7 @@ async function requireUser() {
 export const getDayPublished = createServerFn({ method: "GET" })
   .validator((data: { day: string }) => ({ day: daySchema.parse(data.day) }))
   .handler(async ({ data }): Promise<boolean | null> => {
+    const { requireUser } = await import("@/lib/auth/require-user.server");
     const { supabase, userId } = await requireUser();
     const { data: row, error } = await supabase
       .from("unpublished_days")
@@ -42,6 +33,7 @@ export const getDayPublished = createServerFn({ method: "GET" })
 export const setDayPublished = createServerFn({ method: "POST" })
   .validator((data: { day: string; published: boolean }) => changeSchema.parse(data))
   .handler(async ({ data: { day, published } }): Promise<{ error: string | null }> => {
+    const { requireUser } = await import("@/lib/auth/require-user.server");
     const { supabase, userId } = await requireUser();
     const days = supabase.from("unpublished_days");
 

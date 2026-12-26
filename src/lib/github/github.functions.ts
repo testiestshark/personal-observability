@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+import type { RequestClient } from "@/lib/auth/require-user.server";
+
 import {
   CONTRIBUTION_KINDS,
   weekWindow,
@@ -30,23 +32,10 @@ export type GithubMaking = {
   commits: GithubCommit[];
 };
 
-async function requireUser() {
-  // Server functions ship browser RPC stubs, so the server-only client must be
-  // imported inside the handler path rather than at module scope.
-  const { createSupabaseRequestClient } = await import("@/lib/auth/supabase-request.server");
-  const supabase = createSupabaseRequestClient();
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) throw new Error("Not signed in.");
-  return { supabase, userId: data.user.id };
-}
-
 const isKind = (value: string): value is ContributionKind =>
   (CONTRIBUTION_KINDS as readonly string[]).includes(value);
 
-async function loadAccounts(
-  supabase: Awaited<ReturnType<typeof requireUser>>["supabase"],
-  userId: string,
-): Promise<GithubAccount[]> {
+async function loadAccounts(supabase: RequestClient, userId: string): Promise<GithubAccount[]> {
   const { data: rows, error } = await supabase
     .from("github_accounts")
     .select("id, label, detail, token_expires_at, last_synced_at")
@@ -66,7 +55,7 @@ async function loadAccounts(
 }
 
 async function loadContributions(
-  supabase: Awaited<ReturnType<typeof requireUser>>["supabase"],
+  supabase: RequestClient,
   userId: string,
   from: string,
   to: string,
@@ -97,6 +86,7 @@ async function loadContributions(
 export const getGithubMaking = createServerFn({ method: "GET" })
   .validator((data: { day: string }) => ({ day: daySchema.parse(data.day) }))
   .handler(async ({ data }): Promise<GithubMaking> => {
+    const { requireUser } = await import("@/lib/auth/require-user.server");
     const { supabase, userId } = await requireUser();
     const window = weekWindow(data.day);
     const [from] = window;
@@ -133,6 +123,7 @@ export const getGithubMaking = createServerFn({ method: "GET" })
 /** Per-account status for the Sources page: the accounts and the last 7 days of counts. */
 export const getGithubStatus = createServerFn({ method: "GET" }).handler(
   async (): Promise<{ accounts: GithubAccount[]; contributions: ContributionRow[] }> => {
+    const { requireUser } = await import("@/lib/auth/require-user.server");
     const { supabase, userId } = await requireUser();
     const accounts = await loadAccounts(supabase, userId);
     const today = new Date().toISOString().slice(0, 10);
