@@ -8,7 +8,6 @@
 --     location of any kind is published.
 --   * external_id: it identifies the activity on Garmin Connect.
 --   * average_speed_mps and apparent_temperature_c: no run page shows them.
---   * training_load and training_effect_label: Garmin does not send them (#174).
 --
 -- A run is a Garmin activity of any running type (running, treadmill_running,
 -- trail_running). Walks and other activities are not published.

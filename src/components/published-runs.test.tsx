@@ -46,8 +46,6 @@ const RUN: PublishedRun = {
   normalizedPowerWatts: null,
   aerobicTrainingEffect: null,
   anaerobicTrainingEffect: null,
-  // Spread, so this still compiles once #174 drops both fields from the type.
-  ...{ trainingLoad: null, trainingEffectLabel: null },
   laps: [0, 1].map((position) => ({
     position,
     distanceMeters: 1_000,

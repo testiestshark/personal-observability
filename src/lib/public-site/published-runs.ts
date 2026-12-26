@@ -53,8 +53,6 @@ const NOT_PUBLISHED = {
   averageSpeedMps: null,
   totalSets: null,
   totalReps: null,
-  trainingLoad: null,
-  trainingEffectLabel: null,
 };
 
 function weatherOf(row: PublishedRunRow): ShownRunWeather | null {

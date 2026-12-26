@@ -87,7 +87,7 @@ export function runWeatherTiles(
  * wind, and rain only when there was some. Null when the run has no weather, so
  * the card adds no line.
  */
-export function runWeatherPreview(weather: RunWeather | null): string | null {
+export function runWeatherPreview(weather: ShownRunWeather | null): string | null {
   if (!weather) return null;
   const parts = [degrees(weather.temperatureC), `${Math.round(weather.windSpeedMph)} mph wind`];
   if (weather.precipitationMm > 0) {
