@@ -106,14 +106,16 @@ is ever done, record the result on [#65](https://github.com/testiestshark/person
 
 ## What a failed run looks like
 
-A failed run exits non-zero, leaves stored data untouched and does not update
-`sync_runs`, so "Last synced" simply goes stale. There is no alerting. Read the
+A failed run exits non-zero and does not update `sync_runs`, so "Last synced" simply goes stale. There is no alerting. Read the
 Railway log:
 
 - `InvalidApiKey` / 401: the Hevy key was revoked or Pro lapsed. Generate a new key
   in Hevy's web settings and update `HEVY_API_KEY`.
 - App sign-in errors: check the two `PERSONAL_OBSERVABILITY_APP_*` variables.
 - "Railway requires a persistent volume": the volume is missing or not at `/data`.
+- "stored with unknown totals; no set has ...": Hevy no longer sends the named set
+  field, probably because it was renamed. The workout is stored with null totals and
+  without that field (without `type`, every set is stored as `normal`). Update the worker, then run `backfill` to repair it.
 - Any other error names its type only; rerun manually and compare with the local
   `sync` output.
 
