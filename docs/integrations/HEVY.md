@@ -28,7 +28,10 @@ Agreed on 2026-09-29 in [#21][issue], after probing the real API (results in the
 - **Totals on the fitness activity.** `total_sets` counts every set, `active_sets`
   the non-warmup sets; `total_reps` and `total_volume_kg` (weight × reps) count
   non-warmup sets only; `duration_seconds` is `end_time − start_time`. Calories and
-  heart rate stay null.
+  heart rate stay null. If no set in a workout carries `type`, `weight_kg` or `reps`,
+  the totals built from that field are null, not 0. Hevy sends these keys on every set
+  and uses `null` for "does not apply" (the weight of an unloaded dip), so a null still
+  counts as carried and adds nothing to a total.
 - **Local day.** `start_time` converted to `Europe/London`. Never `created_at`: 477
   of 493 workouts share a `created_at` from a bulk import.
 - **Runtime.** A Python Railway cron service under `scripts/hevy/`, hourly at a
@@ -44,7 +47,9 @@ Agreed on 2026-09-29 in [#21][issue], after probing the real API (results in the
   once locally against hosted Supabase. Rerunning it is harmless.
 - **Failures.** A `401 InvalidApiKey` (revoked key or lapsed Pro) or any other error
   fails the run and leaves stored data untouched. The Integrations page's "Last
-  synced" line going stale is the signal; there is no alerting.
+  synced" line going stale is the signal; there is no alerting. A workout whose sets
+  all lack `type`, `weight_kg` or `reps` (Hevy renamed a field) also fails the run; it
+  is stored with null totals, and the log names the field.
 - **Last synced.** Each successful run records its time in `sync_runs` (one row per
   owner and source, `last_succeeded_at`), written only after every operation
   succeeds. The Integrations page reads it through `getHevySyncStatus`. It does not use the newest workout row, as

@@ -37,6 +37,10 @@ PROGRESS_EVERY = 50
 CONNECTION_ATTEMPTS = 4
 CONNECTION_BACKOFF_SECONDS = 1
 LONDON = ZoneInfo("Europe/London")
+# The set fields a workout's totals are built from. Hevy sends every one of them on
+# every set, null when it does not apply (the weight of an unloaded dip), so a key
+# absent from a whole workout means Hevy changed its format, not that it was zero.
+TOTALS_FIELDS = ("type", "weight_kg", "reps")
 
 
 class SyncError(RuntimeError):
@@ -107,6 +111,14 @@ def _sets(workout: dict[str, Any]) -> list[dict[str, Any]]:
             continue
         sets.extend(item for item in exercise["sets"] if isinstance(item, dict))
     return sets
+
+
+def _missing_set_fields(workout: dict[str, Any]) -> list[str]:
+    """The totals fields that no set of the workout carries; none if it has no sets."""
+    sets = _sets(workout)
+    if not sets:
+        return []
+    return [name for name in TOTALS_FIELDS if not any(name in item for item in sets)]
 
 
 def _in_hevy_order(items: Any) -> list[dict[str, Any]]:
@@ -191,6 +203,12 @@ def _fitness_activity(
             if weight is not None:
                 total_volume += weight * reps
 
+    # A total built from a field no set carries is unknown, and a stored 0 would hide that.
+    missing = set(_missing_set_fields(workout))
+    active_sets_known = "type" not in missing
+    reps_known = active_sets_known and "reps" not in missing
+    volume_known = reps_known and "weight_kg" not in missing
+
     return {
         "user_id": user_id,
         "source": SOURCE,
@@ -205,9 +223,9 @@ def _fitness_activity(
         "average_heart_rate_bpm": None,
         "maximum_heart_rate_bpm": None,
         "total_sets": len(sets),
-        "active_sets": len(working_sets),
-        "total_reps": round(total_reps),
-        "total_volume_kg": total_volume,
+        "active_sets": len(working_sets) if active_sets_known else None,
+        "total_reps": round(total_reps) if reps_known else None,
+        "total_volume_kg": total_volume if volume_known else None,
         "synced_at": synced_at,
         "exercises": _planned_exercises(workout),
     }
@@ -224,7 +242,8 @@ def plan_operations(
     Hevy lists events newest first, so they are applied oldest first: a delete
     after an update wins, and so does an update after a delete. A workout that
     repeats keeps only its latest operation. An `updated` event becomes
-    `{"op": "replace", "activity": row}` and a `deleted` event becomes
+    `{"op": "replace", "activity": row, "missing_fields": names}`, where the names are
+    set fields no set of the workout carries, and a `deleted` event becomes
     `{"op": "delete", "external_id": id}`. The local day is the London calendar
     day of `start_time`, never `created_at`: most of the history shares one
     bulk-import creation time.
@@ -237,9 +256,14 @@ def plan_operations(
         if not isinstance(event, dict):
             continue
         if event.get("type") == "updated":
-            row = _fitness_activity(event.get("workout"), user_id, synced_at)
+            workout = event.get("workout")
+            row = _fitness_activity(workout, user_id, synced_at)
             if row:
-                operation = {"op": "replace", "activity": row}
+                operation = {
+                    "op": "replace",
+                    "activity": row,
+                    "missing_fields": _missing_set_fields(workout),
+                }
                 external_id = row["external_id"]
             else:
                 continue
@@ -560,7 +584,7 @@ class ApplyResult:
 
     def raise_for_failures(self) -> None:
         if self.failures:
-            raise SyncError("Some workouts were not stored.\n" + "\n".join(self.failures))
+            raise SyncError("Some workouts were not stored in full.\n" + "\n".join(self.failures))
 
 
 def apply_operations(
@@ -570,13 +594,22 @@ def apply_operations(
     progress: Callable[[str], None] | None = None,
     every: int = PROGRESS_EVERY,
 ) -> ApplyResult:
-    """Write planned operations in order. One bad workout must not hold back the rest."""
+    """Write planned operations in order. One bad workout must not hold back the rest.
+
+    A workout with missing set fields is still written, with unknown totals, but
+    counts as a failure so the run reports it.
+    """
     result = ApplyResult()
     for done, operation in enumerate(operations, start=1):
         try:
             if operation["op"] == "replace":
                 supabase.replace_workout(operation["activity"], session)
                 result.replaced += 1
+                if missing := operation.get("missing_fields"):
+                    result.failures.append(
+                        f"workout {operation['activity']['external_id']}: "
+                        f"stored with unknown totals; no set has {', '.join(missing)}"
+                    )
             else:
                 supabase.delete_activity(operation["external_id"], session)
                 result.deleted += 1
@@ -594,7 +627,8 @@ def run_sync(
     """Apply the last window of Hevy events, then stamp the heartbeat.
 
     The heartbeat is written only after every operation succeeded, so a failed
-    run (revoked key, lapsed Pro, a rejected write) leaves the time stale.
+    run (revoked key, lapsed Pro, a rejected write, a set field Hevy no longer
+    sends) leaves the time stale.
     """
     user_id = SupabaseSession._user_id(session)
     events = hevy.workout_events(sync_since(now))

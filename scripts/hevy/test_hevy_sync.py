@@ -84,6 +84,17 @@ def deleted(workout_id="gone", deleted_at="2026-09-29T10:00:00.000Z"):
     return {"type": "deleted", "id": workout_id, "deleted_at": deleted_at}
 
 
+def without(*fields):
+    """The usual workout's exercises, as if Hevy had renamed these set fields."""
+    return [
+        {**exercise, "sets": [
+            {key: value for key, value in item.items() if key not in fields}
+            for item in exercise["sets"]
+        ]}
+        for exercise in workout()["exercises"]
+    ]
+
+
 def operations(events):
     return plan_operations(events, "user-1", SYNCED_AT)
 
@@ -145,8 +156,46 @@ class PlanOperationsTests(unittest.TestCase):
         [row] = plan([updated(exercises=[{"sets": [{}, {"type": "warmup"}, "junk"]}, {}])])
 
         self.assertEqual(row["total_sets"], 2)
-        self.assertEqual(row["active_sets"], 1)
-        self.assertEqual(row["total_reps"], 0)
+        self.assertIsNone(row["total_reps"])
+
+    def test_a_total_is_null_when_no_set_carries_a_field_it_is_built_from(self) -> None:
+        # The known totals are the usual workout's: 4 active sets, 26 reps, 1120 kg.
+        for field, expected in {
+            "reps": (5, 4, None, None),
+            "weight_kg": (5, 4, 26, None),
+            # Without types, warmups cannot be told from working sets.
+            "type": (5, None, None, None),
+        }.items():
+            with self.subTest(field=field):
+                [row] = plan([updated(exercises=without(field))])
+                self.assertEqual(
+                    (row["total_sets"], row["active_sets"],
+                     row["total_reps"], row["total_volume_kg"]),
+                    expected,
+                )
+
+    def test_a_field_missing_from_only_some_sets_keeps_the_totals(self) -> None:
+        [row] = plan([updated(exercises=[{"sets": [
+            {"type": "normal", "weight_kg": 50, "reps": 5},
+            {"type": "normal"},
+        ]}])])
+        self.assertEqual((row["total_reps"], row["total_volume_kg"]), (5, 250.0))
+
+    def test_bodyweight_sets_with_no_load_have_zero_volume(self) -> None:
+        # Hevy sends the weight as null, or as 0; either way it is known to be no load.
+        for weight in (None, 0):
+            with self.subTest(weight=weight):
+                [row] = plan([updated(exercises=[{"sets": [
+                    {"type": "normal", "weight_kg": weight, "reps": 12},
+                ]}])])
+                self.assertEqual(row["total_reps"], 12)
+                self.assertEqual(row["total_volume_kg"], 0.0)
+
+    def test_real_zero_reps_total_zero(self) -> None:
+        [row] = plan([updated(exercises=[{"sets": [
+            {"type": "failure", "weight_kg": 100, "reps": 0},
+        ]}])])
+        self.assertEqual((row["total_reps"], row["total_volume_kg"]), (0, 0.0))
 
     def test_skips_a_workout_without_an_id_or_start_time(self) -> None:
         events = [
@@ -697,6 +746,32 @@ class RunSyncTests(unittest.TestCase):
                 names = [call[0] for call in supabase.calls]
                 self.assertNotIn("record", names)
                 self.assertEqual(sorted(names), ["delete", "replace"])
+
+    def test_a_field_missing_from_every_set_stores_the_workouts_but_fails_the_run(self) -> None:
+        for field in ("reps", "weight_kg", "type"):
+            with self.subTest(field=field):
+                supabase = self.FakeSupabase()
+                events = [
+                    updated(id="fine"),
+                    updated(id="renamed", exercises=without(field)),
+                ]
+                with self.assertRaises(SyncError) as caught:
+                    run_sync(supabase, self.FakeHevy(events), self.SESSION, self.NOW)
+
+                self.assertIn("workout renamed", str(caught.exception))
+                self.assertIn(field, str(caught.exception))
+                self.assertNotIn("workout fine", str(caught.exception))
+                self.assertEqual(
+                    supabase.calls, [("replace", "renamed"), ("replace", "fine")]
+                )
+
+    def test_bodyweight_and_empty_workouts_do_not_fail_the_run(self) -> None:
+        bodyweight = [{"sets": [{"type": "normal", "weight_kg": None, "reps": 12}]}]
+        supabase = self.FakeSupabase()
+        events = [updated(id="dips", exercises=bodyweight), updated(id="empty", exercises=[])]
+        run_sync(supabase, self.FakeHevy(events), self.SESSION, self.NOW)
+
+        self.assertEqual(supabase.calls[-1], ("record", self.NOW.isoformat()))
 
 
 class HevyApiKeyTests(unittest.TestCase):
