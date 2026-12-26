@@ -1,6 +1,6 @@
 \set ON_ERROR_STOP on
 
--- Verifies the public site's read path (#177, #178, #179, #180, #182, ADR 0002): `anon` can read the views
+-- Verifies the public site's read path (#177, #178, #179, #180, #182, #183, ADR 0002): `anon` can read the views
 -- in `published` and nothing else, and they show only the published owner's rows, minus
 -- the owner's unpublished days.
 -- Run against a Supabase database, local or hosted:
@@ -134,6 +134,8 @@ begin
      'daily_calories.day, daily_calories.calories_eaten_kcal, '
      'daily_calories.calories_expended_kcal, daily_calories.calorie_goal_kcal, '
      'daily_calories.untracked_food_day, '
+     'daily_github.day, daily_github.detail, daily_github.commits, daily_github.pull_requests, '
+     'daily_github.reviews, daily_github.issues, daily_github.unsplit, daily_github.repositories, '
      'daily_health.day, daily_health.weight_kg, daily_health.total_sleep_seconds, '
      'daily_health.resting_heart_rate_bpm, daily_health.vo2_max, '
      'daily_steps.day, daily_steps.steps, '
@@ -169,6 +171,19 @@ values
 insert into public.weight_entries (user_id, recorded_at, weight_kg, entered_unit)
 values (current_setting('test.owner_id')::uuid, '1900-01-01 12:00+00', 80, 'kg');
 
+insert into public.github_accounts
+  (id, user_id, github_user_id, github_node_id, login, label, detail, last_synced_at)
+select gen_random_uuid(), current_setting(who)::uuid, github_id, 'test-node', 'test-login',
+       'test-label', detail, now()
+from (values
+  ('test.owner_id', 1, 'full'), ('test.owner_id', 2, 'counts_only'), ('test.other_id', 1, 'full')
+) as accounts (who, github_id, detail);
+
+insert into public.github_daily_contributions (user_id, account_id, local_day, kind, count)
+select user_id, id, '1900-01-01', 'commit', 1
+from public.github_accounts
+where user_id = current_setting('test.owner_id')::uuid;
+
 -- With no published owner, nothing is published.
 delete from publishing.published_owner;
 set local role anon;
@@ -182,6 +197,9 @@ begin
   end if;
   if exists (select 1 from published.daily_health) then
     raise exception 'health readings are published with no published owner set';
+  end if;
+  if exists (select 1 from published.daily_github) then
+    raise exception 'GitHub contributions are published with no published owner set';
   end if;
 end
 $$;
@@ -228,6 +246,9 @@ begin
   foreach statement in array array[
     'select 1 from public.daily_health_metrics',
     'select 1 from public.weight_entries',
+    'select 1 from public.github_accounts',
+    'select 1 from public.github_daily_contributions',
+    'select 1 from public.github_commits',
     'select 1 from public.fitness_activities',
     'select 1 from public.fitness_exercises',
     'select 1 from public.fitness_sets',
@@ -643,6 +664,133 @@ begin
 end
 $$;
 set local role postgres;
+
+-- GitHub contributions (#183), on a clean slate.
+delete from public.github_daily_contributions
+where user_id = current_setting('test.owner_id')::uuid;
+
+delete from public.unpublished_days
+where user_id in (current_setting('test.owner_id')::uuid, current_setting('test.other_id')::uuid);
+
+-- The columns are commits, pull requests, reviews, issues and unsplit, in that order.
+create function pg_temp.published_github() returns text language sql as $$
+  select string_agg(
+    format('%s %s=%s/%s/%s/%s/%s[%s]', day, detail, commits, pull_requests, reviews, issues,
+           unsplit, array_to_string(repositories, ',')),
+    ', ' order by day, detail)
+  from published.daily_github
+$$;
+
+-- Each count is different, so a mix-up between kinds or accounts shows. The other user
+-- has a day the owner does not.
+insert into public.github_daily_contributions (user_id, account_id, local_day, kind, count)
+select accounts.user_id, accounts.id, counts.day::date, counts.kind, counts.count
+from public.github_accounts as accounts
+join (values
+  ('test.owner_id', 'full', '1900-03-01', 'commit', 1),
+  ('test.owner_id', 'full', '1900-03-01', 'pull_request', 2),
+  ('test.owner_id', 'full', '1900-03-01', 'review', 3),
+  ('test.owner_id', 'full', '1900-03-01', 'issue', 4),
+  ('test.owner_id', 'full', '1900-03-01', 'unsplit', 5),
+  ('test.owner_id', 'counts_only', '1900-03-01', 'commit', 6),
+  ('test.owner_id', 'counts_only', '1900-03-01', 'review', 7),
+  ('test.owner_id', 'full', '1900-03-02', 'commit', 8),
+  ('test.owner_id', 'counts_only', '1900-03-02', 'commit', 9),
+  ('test.owner_id', 'full', '1900-03-03', 'commit', 0),
+  ('test.other_id', 'full', '1900-03-01', 'commit', 99),
+  ('test.other_id', 'full', '1900-03-04', 'commit', 99)
+) as counts (who, detail, day, kind, count)
+  on accounts.user_id = current_setting(counts.who)::uuid and accounts.detail = counts.detail;
+
+-- Commits in public and private repositories. The counts-only account's should never be
+-- stored; one is here to show that the view would not name it. The other user's is public.
+insert into public.github_commits
+  (user_id, account_id, repo_node_id, repo_name_with_owner, repo_is_private, oid,
+   message_headline, authored_at, local_day)
+select accounts.user_id, accounts.id, commits.repo, commits.repo, commits.private, commits.oid,
+       'test headline', commits.day::timestamptz, commits.day::date
+from public.github_accounts as accounts
+join (values
+  ('test.owner_id', 'full', '1900-03-01', 'o/public-b', false, 'a'),
+  ('test.owner_id', 'full', '1900-03-01', 'o/public-a', false, 'b'),
+  ('test.owner_id', 'full', '1900-03-01', 'o/public-a', false, 'c'),
+  ('test.owner_id', 'full', '1900-03-01', 'o/private', true, 'd'),
+  ('test.owner_id', 'full', '1900-03-02', 'o/public-a', false, 'e'),
+  ('test.owner_id', 'counts_only', '1900-03-01', 'o/counts-only', false, 'f'),
+  ('test.other_id', 'full', '1900-03-01', 'x/other-user', false, 'g')
+) as commits (who, detail, day, repo, private, oid)
+  on accounts.user_id = current_setting(commits.who)::uuid and accounts.detail = commits.detail;
+
+set local role anon;
+do $$
+begin
+  if pg_temp.published_github() is distinct from
+     '1900-03-01 counts_only=6/0/7/0/0[], 1900-03-01 full=1/2/3/4/5[o/public-a,o/public-b], '
+     '1900-03-02 counts_only=9/0/0/0/0[], 1900-03-02 full=8/0/0/0/0[o/public-a], '
+     '1900-03-03 full=0/0/0/0/0[]' then
+    raise exception 'GitHub contributions are not as expected: %', pg_temp.published_github();
+  end if;
+end
+$$;
+set local role postgres;
+
+-- A repository made private stops being named on the next read. The owner hides 2 March,
+-- which goes for both accounts; the other user hides 1 March, which must change nothing.
+update public.github_commits set repo_is_private = true
+where user_id = current_setting('test.owner_id')::uuid and repo_name_with_owner = 'o/public-a';
+
+insert into public.unpublished_days (user_id, day)
+values
+  (current_setting('test.owner_id')::uuid, '1900-03-02'),
+  (current_setting('test.other_id')::uuid, '1900-03-01');
+
+set local role anon;
+do $$
+begin
+  if pg_temp.published_github() is distinct from
+     '1900-03-01 counts_only=6/0/7/0/0[], 1900-03-01 full=1/2/3/4/5[o/public-b], '
+     '1900-03-03 full=0/0/0/0/0[]' then
+    raise exception 'a private repository or a hidden GitHub day is still published: %',
+      pg_temp.published_github();
+  end if;
+end
+$$;
+set local role postgres;
+
+delete from public.unpublished_days where user_id = current_setting('test.owner_id')::uuid;
+
+set local role anon;
+do $$
+begin
+  if not exists (
+    select 1 from published.daily_github
+    where day = '1900-03-02' and detail = 'full' and commits = 8
+  ) then
+    raise exception 'a republished GitHub day did not come back';
+  end if;
+end
+$$;
+set local role postgres;
+
+-- Names need a recent check of what is public: an old one, or none, leaves only counts.
+do $$
+declare
+  checked timestamptz;
+begin
+  foreach checked in array array[now() - interval '3 hours', null]
+  loop
+    update public.github_accounts set last_synced_at = checked
+    where user_id = current_setting('test.owner_id')::uuid and detail = 'full';
+
+    if exists (select 1 from published.daily_github where cardinality(repositories) > 0) then
+      raise exception 'repositories are named though last checked at %', checked;
+    end if;
+    if not exists (select 1 from published.daily_github where detail = 'full' and commits = 1) then
+      raise exception 'counts are missing when repositories were last checked at %', checked;
+    end if;
+  end loop;
+end
+$$;
 
 rollback;
 

@@ -72,7 +72,7 @@ _Avoid_: Commit (for a total), event, push
 A contribution the account's token cannot see into, so it is counted but not typed. For a full-detail account a non-zero count means the token is missing repositories. For the counts-only account it means the token has lost its `read:user` scope, because only that scope lets GitHub split private work by type.
 
 **GitHub day**:
-The UTC calendar date GitHub buckets contributions by. GitHub does not honour sub-day windows, so counts cannot be re-bucketed into a **Local day**; a late-evening BST contribution can sit on the next GitHub day.
+The UTC calendar date GitHub buckets contributions by. GitHub does not honour sub-day windows, so counts cannot be re-bucketed into a **Local day**; a contribution made between midnight and 01:00 BST sits on the GitHub day before.
 _Avoid_: Local day (for GitHub counts), London day
 
 **Detail level**:

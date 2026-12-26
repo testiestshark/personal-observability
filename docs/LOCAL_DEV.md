@@ -99,5 +99,8 @@ Then disable the Public `bun.exe` and `node.exe` rules in Windows Defender Firew
   `published`. Run `bunx supabase stop`, then `bun run local`. The data is kept.
   If only one section can't be shown, its migration was not applied: see the entry above
   about migrations from another branch.
+- **The public page names no GitHub repositories.** It names them only within 3 hours of a
+  GitHub worker run, and a local copy keeps the time it was pulled with. Run
+  `bun run local:pull` for fresh data, which replaces all local data.
 - **Phone shows nothing.** Check both devices are on the same Wi-Fi, then see the
   firewall section above. Guest networks often block devices from seeing each other.

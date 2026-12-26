@@ -81,6 +81,13 @@ only from views in the `published` schema:
   one row per Local day Garmin has a row for, and whether it is an **Untracked food day**
   (`CONTEXT.md`). The view works the flag out from the last successful Garmin **Worker run** and when
   the day was fetched; both times stay private.
+- `published.daily_github` (#183): contributions per type, one row per **GitHub day** (UTC)
+  and detail level, plus the names of public repositories for the full-detail account.
+  Account labels, logins and commit headlines are private. A repository is named only
+  while it is stored as public and the GitHub worker has re-checked it in the last 3 hours
+  (`github_accounts.last_synced_at`); otherwise the counts stay and the names go.
+  So a repository made private can still be named until the next hourly run, or for up to
+  3 hours if runs are failing, plus the page cache.
 - `published.workouts`, `published.workout_exercises` and `published.workout_sets` (#182):
   Hevy workouts with their exercises, sets and per-exercise notes. An exercise or a set is
   published exactly when its workout is. Hevy's workout and exercise template ids are
@@ -138,7 +145,7 @@ How it works:
    ```
 
 5. Check through the API, with the hosted URL and publishable key from `.env.production`.
-   The first call returns steps (`daily_health` and `daily_calories` work the same way); the second returns `42501 permission denied for table`.
+   The first call returns steps (the other views work the same way); the second returns `42501 permission denied for table`.
 
    ```powershell
    curl.exe -H "apikey: <publishable key>" -H "Accept-Profile: published" "<url>/rest/v1/daily_steps?limit=1"
@@ -156,6 +163,16 @@ straight away. Until it is applied, `/` says that health readings can't be shown
 For the daily calories migration (#180), repeat steps 1 and 2. If step 4 is already done,
 its values are public as soon as the migration is applied, so check the result of step 2
 straight away. Until it is applied, `/` says that calories can't be shown.
+
+For the GitHub migration (#183), deploy the worker first. It is what re-checks which
+repositories are public, and an older worker stamps `last_synced_at` without doing so.
+Confirm that Railway's `github-sync` runs a build with #183 and has had one good run for
+the full-detail account, then repeat steps 1 and 2. As with #179, the data is public at
+once if step 4 is done. Check that the only names listed are ones you expect:
+
+```sql
+select distinct unnest(repositories) from published.daily_github;
+```
 
 For the workouts migration (#182), repeat steps 1 and 2. If step 4 is already done, every
 workout is public as soon as the migration is applied, so check the result of step 2
