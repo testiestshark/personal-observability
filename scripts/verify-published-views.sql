@@ -1,6 +1,6 @@
 \set ON_ERROR_STOP on
 
--- Verifies the public site's read path (#177, #178, #180, ADR 0002): `anon` can read the views
+-- Verifies the public site's read path (#177, #178, #179, #180, ADR 0002): `anon` can read the views
 -- in `published` and nothing else, and they show only the published owner's rows, minus
 -- the owner's unpublished days.
 -- Run against a Supabase database, local or hosted:
@@ -134,6 +134,8 @@ begin
      'daily_calories.day, daily_calories.calories_eaten_kcal, '
      'daily_calories.calories_expended_kcal, daily_calories.calorie_goal_kcal, '
      'daily_calories.untracked_food_day, '
+     'daily_health.day, daily_health.weight_kg, daily_health.total_sleep_seconds, '
+     'daily_health.resting_heart_rate_bpm, daily_health.vo2_max, '
      'daily_steps.day, daily_steps.steps' then
     raise exception 'published columns are not as expected: %', columns;
   end if;
@@ -156,6 +158,9 @@ values
   (current_setting('test.other_id')::uuid, '1900-01-01', 9999, 'garmin', 'garmin_connect_unofficial'),
   (current_setting('test.other_id')::uuid, '1900-01-04', 9999, 'garmin', 'garmin_connect_unofficial');
 
+insert into public.weight_entries (user_id, recorded_at, weight_kg, entered_unit)
+values (current_setting('test.owner_id')::uuid, '1900-01-01 12:00+00', 80, 'kg');
+
 -- With no published owner, nothing is published.
 delete from publishing.published_owner;
 set local role anon;
@@ -166,6 +171,9 @@ begin
   end if;
   if exists (select 1 from published.daily_calories) then
     raise exception 'calories are published with no published owner set';
+  end if;
+  if exists (select 1 from published.daily_health) then
+    raise exception 'health readings are published with no published owner set';
   end if;
 end
 $$;
@@ -211,6 +219,7 @@ begin
 
   foreach statement in array array[
     'select 1 from public.daily_health_metrics',
+    'select 1 from public.weight_entries',
     'select 1 from public.sync_runs',
     'select 1 from publishing.published_owner',
     'select 1 from public.unpublished_days',
@@ -278,6 +287,117 @@ do $$
 begin
   if not exists (select 1 from published.daily_steps where day = '1900-01-06' and steps = 66) then
     raise exception 'a republished day did not come back';
+  end if;
+end
+$$;
+set local role postgres;
+
+-- Daily health (#179), on a clean slate: weight, sleep, resting heart rate and VO2 max.
+delete from public.weight_entries where user_id = current_setting('test.owner_id')::uuid;
+delete from public.daily_health_metrics where user_id = current_setting('test.owner_id')::uuid;
+
+-- Weight goes on the Local day of its weigh-in time. In 2026 the clocks go forward on
+-- 29 March and back on 25 October, both at 01:00 UTC. Each weight is there once, so the
+-- result shows where every weigh-in landed.
+insert into public.weight_entries (user_id, recorded_at, weight_kg, entered_unit)
+values
+  -- Winter: London is on UTC, so the day changes at 00:00 UTC.
+  (current_setting('test.owner_id')::uuid, '2026-01-10 23:59:59+00', 70.1, 'kg'),
+  (current_setting('test.owner_id')::uuid, '2026-01-11 00:00:00+00', 70.2, 'kg'),
+  -- Forward: 29 March starts at 00:00 UTC, and 30 March already at 23:00 UTC.
+  (current_setting('test.owner_id')::uuid, '2026-03-28 23:30:00+00', 71.1, 'kg'),
+  (current_setting('test.owner_id')::uuid, '2026-03-29 22:59:59+00', 71.2, 'kg'),
+  (current_setting('test.owner_id')::uuid, '2026-03-29 23:00:00+00', 71.3, 'kg'),
+  -- Summer: 00:30 in London is still the day before in UTC.
+  (current_setting('test.owner_id')::uuid, '2026-07-14 23:30:00+00', 72.1, 'kg'),
+  -- Back: 25 October starts at 23:00 UTC the day before, and 26 October at 00:00 UTC.
+  (current_setting('test.owner_id')::uuid, '2026-10-24 22:59:59+00', 73.1, 'kg'),
+  (current_setting('test.owner_id')::uuid, '2026-10-24 23:00:00+00', 73.2, 'kg'),
+  (current_setting('test.owner_id')::uuid, '2026-10-26 00:00:00+00', 73.4, 'kg'),
+  -- A second weigh-in on 25 October, 25 hours long: the earliest is the day's weight.
+  (current_setting('test.owner_id')::uuid, '2026-10-25 23:59:59+00', 73.3, 'kg'),
+  (current_setting('test.other_id')::uuid, '2026-10-20 12:00:00+00', 99, 'kg');
+
+set local role anon;
+do $$
+declare
+  published_rows text;
+begin
+  select string_agg(format('%s=%s', day, weight_kg::float8), ', ' order by day)
+  into published_rows
+  from published.daily_health;
+
+  if published_rows is distinct from
+     '2026-01-10=70.1, 2026-01-11=70.2, '
+     '2026-03-28=71.1, 2026-03-29=71.2, 2026-03-30=71.3, '
+     '2026-07-15=72.1, '
+     '2026-10-24=73.1, 2026-10-25=73.2, 2026-10-26=73.4' then
+    raise exception 'weights are not on their Local days: %', published_rows;
+  end if;
+end
+$$;
+set local role postgres;
+
+-- One row per day, whichever of the two tables has readings for it. A day with none of
+-- these readings, such as one with only steps, has no row.
+delete from public.weight_entries where user_id = current_setting('test.owner_id')::uuid;
+
+insert into public.weight_entries (user_id, recorded_at, weight_kg, entered_unit)
+values
+  (current_setting('test.owner_id')::uuid, '1900-02-01 12:00+00', 80, 'kg'),
+  (current_setting('test.owner_id')::uuid, '1900-02-03 12:00+00', 81, 'lb'),
+  (current_setting('test.owner_id')::uuid, '1900-02-05 12:00+00', 82, 'kg');
+
+insert into public.daily_health_metrics
+  (user_id, day, steps, total_sleep_seconds, resting_heart_rate_bpm, vo2_max, source, provider)
+values
+  (current_setting('test.owner_id')::uuid, '1900-02-01', 1, 27000, 52, 51.5, 'garmin', 'garmin_connect_unofficial'),
+  (current_setting('test.owner_id')::uuid, '1900-02-02', 1, null, 53, null, 'garmin', 'garmin_connect_unofficial'),
+  (current_setting('test.owner_id')::uuid, '1900-02-04', 1, null, null, null, 'garmin', 'garmin_connect_unofficial'),
+  (current_setting('test.owner_id')::uuid, '1900-02-05', 1, 28000, 54, 52, 'garmin', 'garmin_connect_unofficial'),
+  (current_setting('test.owner_id')::uuid, '1900-02-06', 1, 29000, null, null, 'garmin', 'garmin_connect_unofficial'),
+  (current_setting('test.other_id')::uuid, '1900-02-03', 1, 99, 99, 99, 'garmin', 'garmin_connect_unofficial');
+
+-- 3 February has only a weight, 5 February everything and 6 February only a Garmin
+-- reading. The other user hides 1 February, which must change nothing.
+insert into public.unpublished_days (user_id, day)
+values
+  (current_setting('test.owner_id')::uuid, '1900-02-03'),
+  (current_setting('test.owner_id')::uuid, '1900-02-05'),
+  (current_setting('test.owner_id')::uuid, '1900-02-06'),
+  (current_setting('test.other_id')::uuid, '1900-02-01');
+
+create function pg_temp.published_health() returns text language sql as $$
+  select string_agg(
+    format('%s=%s/%s/%s/%s', day, coalesce(weight_kg::float8::text, '-'),
+           coalesce(total_sleep_seconds::text, '-'), coalesce(resting_heart_rate_bpm::text, '-'),
+           coalesce(vo2_max::text, '-')),
+    ', ' order by day)
+  from published.daily_health
+$$;
+
+set local role anon;
+do $$
+begin
+  if pg_temp.published_health() is distinct from
+     '1900-02-01=80/27000/52/51.5, 1900-02-02=-/-/53/-' then
+    raise exception 'health readings are not as expected with days hidden: %',
+      pg_temp.published_health();
+  end if;
+end
+$$;
+set local role postgres;
+
+delete from public.unpublished_days where user_id = current_setting('test.owner_id')::uuid;
+
+set local role anon;
+do $$
+begin
+  if pg_temp.published_health() is distinct from
+     '1900-02-01=80/27000/52/51.5, 1900-02-02=-/-/53/-, 1900-02-03=81/-/-/-, '
+     '1900-02-05=82/28000/54/52, 1900-02-06=-/29000/-/-' then
+    raise exception 'republished health readings did not come back: %',
+      pg_temp.published_health();
   end if;
 end
 $$;

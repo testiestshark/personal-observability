@@ -8,6 +8,7 @@ import type { PublishedStepsDay } from "./published-steps";
 /**
  * The generated `Database` type covers `public` only, so the `published` schema is
  * described here. `daily_steps` leaves out days with no reading, so `steps` is never null;
+ * a `daily_health` day has at least one of its readings, and the rest may be null;
  * a `daily_calories` day may lack any of its values, but always has its flag.
  */
 type PublishedDatabase = {
@@ -23,6 +24,16 @@ type PublishedDatabase = {
           calories_expended_kcal: number | null;
           calorie_goal_kcal: number | null;
           untracked_food_day: boolean;
+        };
+        Relationships: [];
+      };
+      daily_health: {
+        Row: {
+          day: string;
+          weight_kg: number | null;
+          total_sleep_seconds: number | null;
+          resting_heart_rate_bpm: number | null;
+          vo2_max: number | null;
         };
         Relationships: [];
       };

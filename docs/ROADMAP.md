@@ -12,6 +12,7 @@ GitHub issues** — that is where to look when deciding what to do next.
 - First published data (#177): the public page shows daily steps, read from a `published`
   schema. See [ARCHITECTURE.md](ARCHITECTURE.md#the-public-sites-read-path).
 - Unpublished days (#178): a switch on the day view hides a whole day from the public site.
+- Published daily health (#179): weight, sleep, resting heart rate and VO2 max on the public page.
 - Published calories (#180): calories eaten, expended and goal on the public page, with a
   line on days food went untracked.
 - Roles and ownership policy: user-owned-table RLS pattern documented and enforced ([supabase/README.md](../supabase/README.md), [ARCHITECTURE.md](ARCHITECTURE.md#roles-and-ownership-policy)).
