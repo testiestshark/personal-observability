@@ -48,9 +48,11 @@ extension, the RescueTime API) or not automatic (backups, screenshot OCR).
   owned or rented.
 - Ingestion is local-first. The Garmin worker writes to local Supabase through normal RLS
   ([GARMIN.md](GARMIN.md)). An iPhone cannot reach local Supabase on the PC by default.
-  **Hosted login is also parked** ([CLAUDE.md](../../CLAUDE.md#authentication)), so "POST
-  to the hosted app" is not currently an option either. Any design has to land data on the
-  PC some other way (see [the transport section](#transport-from-the-phone-to-the-pc)).
+  When this was written, hosted login was also parked, so "POST to the hosted app" was
+  ruled out. Hosted login has worked since at least 2026-12-26
+  ([CLAUDE.md](../../CLAUDE.md#authentication)), so reconsider that option before
+  building this. The design below assumes data lands on the PC some other way
+  (see [the transport section](#transport-from-the-phone-to-the-pc)).
 - "Automatic" means what it means for Garmin: after setup, no recurring manual step
   ([GARMIN.md](GARMIN.md)).
 
@@ -218,8 +220,8 @@ This would be the repo's first Swift code.
 
 ### Transport from the phone to the PC
 
-Hosted auth is parked and local Supabase is not reachable from the phone, so the least
-fragile option is **file drop through iCloud Drive**. The iOS side writes
+Hosted auth was parked when this was written, and local Supabase is not reachable from the
+phone, so the least fragile option was **file drop through iCloud Drive**. The iOS side writes
 `ScreenTime/YYYY-MM-DD.json` to iCloud Drive. iCloud for Windows syncs iCloud Drive to
 `C:\Users\<name>\iCloud Drive` ([Apple Support 118443][icloud-win]). A scheduled Windows
 worker then reads new files and upserts them, with the same idempotent 7-day overlap as

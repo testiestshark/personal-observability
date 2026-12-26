@@ -224,8 +224,7 @@ token, login and label.
 1. **Read activity with a per-account token from a scheduled Railway worker**, the same
    shape as the Garmin sync ([RAILWAY.md](RAILWAY.md), [GARMIN.md](GARMIN.md)): one
    `github-sync` service, hourly, signs in to Supabase as the app user and writes
-   through RLS. No `service_role`, no browser tokens, no dependency on hosted login
-   (which is parked).
+   through RLS. No `service_role`, no browser tokens, no dependency on hosted login.
 2. **Use the GraphQL API**, two calls per account per run:
    - find recently pushed repositories (`viewer.repositories(orderBy: PUSHED_AT)`), then
    - for each, read default-branch history filtered to that user
