@@ -124,13 +124,22 @@ query($repo: ID!, $id: ID!, $since: GitTimestamp!, $until: GitTimestamp!, $after
 }
 """
 
+# Whether repositories already stored are public now, and their current names.
+REPOSITORIES_QUERY = """
+query($ids: [ID!]!) {
+  nodes(ids: $ids) {
+    ... on Repository { nameWithOwner isPrivate }
+  }
+}
+"""
+
 
 def queries_for(detail: str) -> tuple[str, ...]:
     """The GraphQL documents an account at this detail level is allowed to send."""
     if detail == DETAIL_COUNTS_ONLY:
         return (IDENTITY_QUERY, COUNTS_QUERY)
     if detail == DETAIL_FULL:
-        return (IDENTITY_QUERY, COUNTS_QUERY, COMMITS_QUERY, COMMIT_HISTORY_QUERY)
+        return (IDENTITY_QUERY, COUNTS_QUERY, COMMITS_QUERY, COMMIT_HISTORY_QUERY, REPOSITORIES_QUERY)
     raise SyncError(f"Unknown detail level {detail!r}; expected 'full' or 'counts_only'.")
 
 
@@ -254,7 +263,8 @@ def plan_commit_rows(
         repo_name = repository.get("nameWithOwner")
         if not isinstance(repo_id, str) or not isinstance(repo_name, str):
             continue
-        is_private = repository.get("isPrivate") is True
+        # Public only when GitHub says so: the public site names public repositories.
+        is_private = repository.get("isPrivate") is not False
         for node in _history_nodes(repository):
             if not isinstance(node, dict):
                 continue
@@ -364,6 +374,10 @@ CONNECTION_BACKOFF_SECONDS = 1
 COMMIT_BATCH = 200
 # PostgREST default row cap. stored_days reads one row per date, so a year fits.
 STORED_DAYS_LIMIT = 1000
+# Commit rows per request when listing stored repositories, and repositories per check
+# (the most GitHub's `nodes` accepts).
+STORED_REPOSITORIES_PAGE = 1000
+REPOSITORY_BATCH = 100
 LOGIN_PATTERN = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")
 
 
@@ -500,6 +514,37 @@ def resolve_account(
     return row
 
 
+def _refresh_repositories(
+    supabase: Any, github: GitHubApi, session: dict[str, Any], account_id: str
+) -> None:
+    """Bring the visibility and name of every stored repository up to date.
+
+    The commit window only reaches repositories with recent commits, and the public site
+    names the ones stored as public, so one made private later has to be found here. A
+    repository GitHub does not clearly report as public counts as private.
+    """
+    stored = supabase.stored_repositories(account_id, session)
+    for start in range(0, len(stored), REPOSITORY_BATCH):
+        batch = stored[start : start + REPOSITORY_BATCH]
+        data, _ = github.query(REPOSITORIES_QUERY, {"ids": batch})
+        nodes = data.get("nodes") if isinstance(data, dict) else None
+        if not isinstance(nodes, list) or len(nodes) != len(batch):
+            raise SyncError("GitHub returned an unexpected repository check response.")
+        # Matched by position: GitHub may answer with a newer form of the same id.
+        public = {
+            repo_id: node["nameWithOwner"]
+            for repo_id, node in zip(batch, nodes)
+            if isinstance(node, dict)
+            and node.get("isPrivate") is False
+            and isinstance(node.get("nameWithOwner"), str)
+        }
+        private = [repo_id for repo_id in batch if repo_id not in public]
+        if private:
+            supabase.mark_repositories_private(account_id, private, session)
+        for repo_id, name in public.items():
+            supabase.mark_repository_public(account_id, repo_id, name, session)
+
+
 def _sync_commits(
     supabase: Any,
     github: GitHubApi,
@@ -521,6 +566,10 @@ def _sync_commits(
     rows = plan_commit_rows(user_id, account_id, repositories, synced_at, first_day, last_day)
     if rows:
         supabase.upsert_commit_rows(rows, session)
+    # One made private since _refresh_repositories ran still has older rows stored as public.
+    private = sorted({row["repo_node_id"] for row in rows if row["repo_is_private"]})
+    if private:
+        supabase.mark_repositories_private(account_id, private, session)
     return len(rows)
 
 
@@ -552,7 +601,11 @@ def sync_account(
 
     result = AccountResult()
     reads_commits = COMMITS_QUERY in allowed
-    if not reads_commits:
+    if reads_commits:
+        # First, so that nothing below can fail before it. published.daily_github takes
+        # last_synced_at, stamped at the end, as proof that this ran.
+        _refresh_repositories(supabase, github, session, account["id"])
+    else:
         # The insert policy stops new commit rows for this account; only the worker can
         # remove any stored while it was `full`.
         supabase.delete_commits(account["id"], session)
@@ -661,6 +714,17 @@ def _lowercase_headers(headers: Any) -> dict[str, str]:
     return {str(k).lower(): str(v) for k, v in headers.items()} if headers else {}
 
 
+def _only_node_errors(errors: Any) -> bool:
+    """Whether every error is about one item of `nodes`, which GitHub then returns as null."""
+    return isinstance(errors, list) and all(
+        isinstance(error, dict)
+        and isinstance(error.get("path"), list)
+        and len(error["path"]) > 1
+        and error["path"][0] == "nodes"
+        for error in errors
+    )
+
+
 class GitHubClient:
     """A GraphQL-only client for one account's token.
 
@@ -719,7 +783,9 @@ class GitHubClient:
             raise SyncError("GitHub returned a response that is not JSON.") from None
         if not isinstance(payload, dict):
             raise SyncError("GitHub returned an unexpected response.")
-        if payload.get("errors"):
+        if payload.get("errors") and not (
+            document == REPOSITORIES_QUERY and _only_node_errors(payload["errors"])
+        ):
             errors = payload["errors"] if isinstance(payload["errors"], list) else []
             kinds = sorted({str(e.get("type", "UNKNOWN")) for e in errors if isinstance(e, dict)})
             raise SyncError("GitHub returned GraphQL error type(s): " + (", ".join(kinds) or "UNKNOWN"))
@@ -1031,6 +1097,65 @@ class SupabaseSession:
                 rows[start : start + COMMIT_BATCH],
                 prefer="resolution=merge-duplicates,return=minimal",
             )
+
+    def stored_repositories(self, account_id: str, session: dict[str, Any]) -> list[str]:
+        """The id of every repository this account has commits stored for, in order.
+
+        Each page starts after the last id of the one before, so it skips the rest of
+        that repository's commits.
+        """
+        found: list[str] = []
+        while True:
+            query = [
+                ("select", "repo_node_id"),
+                ("account_id", f"eq.{account_id}"),
+                ("order", "repo_node_id.asc"),
+                ("limit", str(STORED_REPOSITORIES_PAGE)),
+            ]
+            if found:
+                query.append(("repo_node_id", f"gt.{found[-1]}"))
+            rows = self._rest("GET", "github_commits", session, query)
+            if not isinstance(rows, list):
+                raise SyncError("Supabase returned an unexpected list of repositories.")
+            if not rows:
+                return found
+            found.extend(dict.fromkeys(row["repo_node_id"] for row in rows))
+
+    def mark_repositories_private(
+        self, account_id: str, repo_ids: list[str], session: dict[str, Any]
+    ) -> None:
+        self._rest(
+            "PATCH",
+            "github_commits",
+            session,
+            [
+                ("account_id", f"eq.{account_id}"),
+                ("repo_node_id", f"in.({','.join(repo_ids)})"),
+                ("repo_is_private", "is.false"),
+            ],
+            {"repo_is_private": True},
+            prefer="return=minimal",
+        )
+
+    def mark_repository_public(
+        self, account_id: str, repo_id: str, name: str, session: dict[str, Any]
+    ) -> None:
+        """Mark a repository public under its current name, touching only rows that differ.
+
+        One request sets both, so an old name is never stored as public.
+        """
+        self._rest(
+            "PATCH",
+            "github_commits",
+            session,
+            [
+                ("account_id", f"eq.{account_id}"),
+                ("repo_node_id", f"eq.{repo_id}"),
+                ("or", f'(repo_is_private.is.true,repo_name_with_owner.neq."{name}")'),
+            ],
+            {"repo_is_private": False, "repo_name_with_owner": name},
+            prefer="return=minimal",
+        )
 
     def record_sync_run(self, succeeded_at: str, session: dict[str, Any]) -> None:
         """Stamp this owner's GitHub heartbeat (the Worker run behind the card's Stale state)."""

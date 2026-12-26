@@ -1,25 +1,31 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { PublishedCalories } from "@/components/published-calories";
+import { PublishedGithub } from "@/components/published-github";
 import { PublishedHealth } from "@/components/published-health";
 import { PublishedSteps } from "@/components/published-steps";
 import { publicPageHeaders } from "@/lib/public-site/cache";
 import { getPublishedCalories } from "@/lib/public-site/published-calories.functions";
+import { getPublishedGithub } from "@/lib/public-site/published-github.functions";
 import { getPublishedHealth } from "@/lib/public-site/published-health.functions";
 import { getPublishedSteps } from "@/lib/public-site/published-steps.functions";
 
 export const Route = createFileRoute("/")({
   loader: async () => {
-    const [steps, health, calories] = await Promise.all([
+    const [steps, health, calories, github] = await Promise.all([
       getPublishedSteps(),
       getPublishedHealth(),
       getPublishedCalories(),
+      getPublishedGithub(),
     ]);
-    return { steps, health, calories };
+    return { steps, health, calories, github };
   },
   headers: ({ loaderData }) =>
     publicPageHeaders(
-      loaderData?.steps != null && loaderData.health != null && loaderData.calories != null,
+      loaderData?.steps != null &&
+        loaderData.health != null &&
+        loaderData.calories != null &&
+        loaderData.github != null,
     ),
   head: () => ({
     meta: [
@@ -32,7 +38,7 @@ export const Route = createFileRoute("/")({
 
 /** The public site. Anyone can open it, so it loads only from published views. */
 function PublicHome() {
-  const { steps, health, calories } = Route.useLoaderData();
+  const { steps, health, calories, github } = Route.useLoaderData();
 
   return (
     <main className="min-h-screen bg-background px-5 py-12 text-foreground">
@@ -44,6 +50,7 @@ function PublicHome() {
         <PublishedSteps days={steps} />
         <PublishedHealth days={health} />
         <PublishedCalories days={calories} />
+        <PublishedGithub days={github} />
         <section aria-labelledby="published-runs" className="mt-10">
           <h2 id="published-runs" className="font-display text-xl leading-tight">
             Runs

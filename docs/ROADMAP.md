@@ -15,6 +15,7 @@ GitHub issues** — that is where to look when deciding what to do next.
 - Published daily health (#179): weight, sleep, resting heart rate and VO2 max on the public page.
 - Published calories (#180): calories eaten, expended and goal on the public page, with a
   line on days food went untracked.
+- Published GitHub contributions (#183): daily counts for both accounts on the public page, with the names of public repositories only.
 - Published runs (#181): a public run list and run pages, with laps and run weather.
 - Published workouts (#182): `/workouts` lists every Hevy workout, each with a page of its exercises, sets and notes.
 - Roles and ownership policy: user-owned-table RLS pattern documented and enforced ([supabase/README.md](../supabase/README.md), [ARCHITECTURE.md](ARCHITECTURE.md#roles-and-ownership-policy)).

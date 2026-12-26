@@ -107,12 +107,10 @@ code, not in the UI. Conventions, and what jsdom cannot do, are in
 
 ## Authentication
 
-**Current status (2026-09-06): hosted login is not working and is deliberately parked.**
-The cookie-based flow works against local Supabase, but signing in through the Lovable
-preview/deployment still fails. Previous changes removed individual errors and passed
-local/build checks without restoring the real hosted login flow. Do not claim hosted
-auth is fixed, verified, production-ready, or an available dependency. Do not resume
-debugging it unless the owner explicitly reopens the work.
+**Current status (2026-12-26): hosted login works.** The owner confirmed that email and
+password sign-in works on the deployed site at its public domain. It had been parked as
+broken since 2026-09-06; that no longer applies. There is no second factor yet: that and
+the rest of the owner sign-in work are #164.
 
 Cookie-based Supabase Auth (email + password) lives in `src/lib/auth/`. All auth runs through server functions; there is no Supabase client in the browser. Route protection is the `beforeLoad` in `src/routes/__root.tsx`.
 

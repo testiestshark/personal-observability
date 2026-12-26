@@ -160,16 +160,20 @@ is doing.
    `databaseId`. Otherwise it stops before any read or write. If no row has that login
    but one has the token's `databaseId`, the account was renamed on GitHub and the row
    takes the new login.
-2. For each **GitHub day** (a UTC date), one `contributionsCollection(from, to)` call,
+2. `full` accounts only: asks GitHub for the visibility and name of every repository with
+   stored commits, however old, and updates the stored rows (#183). Any repository GitHub
+   does not clearly report as public is marked private, including one it returns nothing
+   for. The public site relies on this to name public repositories only.
+3. For each **GitHub day** (a UTC date), one `contributionsCollection(from, to)` call,
    `00:00:00Z` to `23:59:59Z`, writing all five kinds (zeros included, so a quiet day is
    not mistaken for an unsynced one). Each date is written as it is read.
-3. `full` accounts only: reads default-branch `history` for the author, most recently
+4. `full` accounts only: reads default-branch `history` for the author, most recently
    pushed repositories first, stopping at the first repository last pushed before the
    window, and stores headlines against the GitHub day of `authoredDate`, which is the
    date the daily count uses. It only adds and updates: see the gaps below.
-4. `counts_only` accounts: deletes any commits stored while the account was `full`. The
+5. `counts_only` accounts: deletes any commits stored while the account was `full`. The
    insert policy stops new rows but cannot remove old ones.
-5. Stamps `github_accounts.last_synced_at`, and `token_expires_at` from the expiry
+6. Stamps `github_accounts.last_synced_at`, and `token_expires_at` from the expiry
    header when GitHub sends one.
 
 **Choices made while building it**
@@ -224,8 +228,7 @@ token, login and label.
 1. **Read activity with a per-account token from a scheduled Railway worker**, the same
    shape as the Garmin sync ([RAILWAY.md](RAILWAY.md), [GARMIN.md](GARMIN.md)): one
    `github-sync` service, hourly, signs in to Supabase as the app user and writes
-   through RLS. No `service_role`, no browser tokens, no dependency on hosted login
-   (which is parked).
+   through RLS. No `service_role`, no browser tokens, no dependency on hosted login.
 2. **Use the GraphQL API**, two calls per account per run:
    - find recently pushed repositories (`viewer.repositories(orderBy: PUSHED_AT)`), then
    - for each, read default-branch history filtered to that user

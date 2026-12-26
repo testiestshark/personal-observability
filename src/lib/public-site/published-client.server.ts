@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 
 import { createSupabaseFetch, supabasePublicConfig } from "@/lib/supabase-config.server";
 
+import type { PublishedGithubRow } from "./published-github";
 import type { PublishedLapRow, PublishedRunRow } from "./published-runs";
 import type { PublishedStepsDay } from "./published-steps";
 import type { ExerciseRow, SetRow, WorkoutRow } from "./published-workouts";
@@ -55,6 +56,7 @@ type PublishedDatabase = {
         };
         Relationships: [];
       };
+      daily_github: { Row: PublishedGithubRow; Relationships: [] };
       daily_health: {
         Row: {
           day: string;
