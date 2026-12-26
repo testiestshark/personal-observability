@@ -59,9 +59,9 @@ Agreed on 2026-09-29 in [#21][issue], after probing the real API (results in the
   both. The other set fields feed no total, so they are not checked.
 - **Last synced.** Each successful run records its time in `sync_runs` (one row per
   owner and source, `last_succeeded_at`), written only after every operation
-  succeeds. The Integrations page reads it through `getHevySyncStatus`. It does not use the newest workout row, as
-  Garmin does with daily health rows: a week without training would then look the
-  same as a broken sync.
+  succeeds. The Sources page reads it through `getWorkerRun`. It does not use the
+  newest workout row: a week without training would then look the same as a broken
+  sync.
 - **UI in scope.** Only that "Last synced" line. Workouts already appear on the day
   view through `fitness_activities`. A workout detail view and per-exercise progress
   charts are follow-up issues.
