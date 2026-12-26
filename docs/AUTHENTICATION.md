@@ -60,6 +60,43 @@ This wipes local `auth.users` along with everything else, so any account created
 7. **Sign in from two browsers (or one normal and one private window).** Click "Sign out" in the first.
    Expected: the second is still signed in after a refresh. Sign in again in the first and click "Sign out everywhere": the second goes to `/login` on its next refresh.
 
+## Authenticator walkthrough
+
+Use the throwaway account from the walkthrough above, not the dev account. You need an
+authenticator app, or a password manager that shows six-digit codes. Local Supabase must
+have been started since `[auth.mfa.totp]` was added to `supabase/config.toml`: if setting
+up says it could not start, run `bunx supabase stop`, then `bunx supabase start`. The data
+is kept.
+
+1. **Sign in from two browsers.** In the first, open Settings and click "Set up authenticator".
+   Expected: a QR code, a setup key and a box for a code. Reload and click it again: there
+   is a new key, and only the newest one works.
+
+2. **Scan the code (or enter the key), type a wrong code, then the right one.**
+   Expected: the wrong one is refused with "That code is not right". After the right one,
+   the section says "Set up" and has no button. This browser is still signed in.
+
+3. **Refresh the second browser.**
+   Expected: it goes to `/login` and asks for the password. Supabase ends the account's
+   password-only sessions whenever a code is accepted.
+
+4. **Sign in there with the password.**
+   Expected: "Enter your code". Now open `/me`, then `/me/weight`, by typing the address:
+   both come back to the code step.
+
+5. **Close the tab and open `/login` again.** Expected: still the code step. Click "Start
+   again": the password form is back, and signing in leads to the code step once more.
+
+6. **Enter a wrong code, then the right one.**
+   Expected: the wrong one is refused; the right one opens `/me`. Neither browser is asked
+   again while it stays signed in.
+
+7. **Sign out and tap "Sign in as dev"** (under `bun run local`).
+   Expected: straight to `/me`, because the dev account has no authenticator. If you gave it
+   one, the next `bun run local` removes it.
+
+Last confirmed working: 2026-12-26, against local Supabase. Not yet tried on hosted.
+
 ## Production-build sanity check
 
 The dev server reads `.env.local`, while hosted builds read the committed public values
@@ -102,6 +139,9 @@ Open Supabase Studio at `http://127.0.0.1:54323` → Authentication → Users. T
 | 5    | Protection is bidirectional (signed-in users can't see `/login`)     |
 | 6    | Sign-out clears the server-recognized session, not just UI state     |
 | 7    | One device can sign out alone, or end every session                  |
+
+The authenticator walkthrough proves that the right password alone opens nothing once an
+authenticator is set up, and that an account without one is unaffected.
 
 Step 3+4 together are the property the GitHub integration milestone depends on (see
 [integrations/GITHUB.md § 3](integrations/GITHUB.md)).

@@ -183,7 +183,8 @@ function localUserId(email: string): string | null {
 
 /**
  * Make sure the dev account exists with the known password. `id` pins the account
- * to the hosted user's id, so rows pulled from hosted already belong to it.
+ * to the hosted user's id, so rows pulled from hosted already belong to it. Any
+ * authenticator set up while testing goes, so that "Sign in as dev" stays one tap.
  */
 export async function ensureDevAccount(email: string, id?: string) {
   const stack = localStack();
@@ -191,6 +192,10 @@ export async function ensureDevAccount(email: string, id?: string) {
 
   if (existing && (!id || existing === id)) {
     await authAdmin(stack, "PUT", `users/${existing}`, { password: DEV_PASSWORD });
+    const removal = psql(`delete from auth.mfa_factors where user_id = '${existing}';`);
+    if (!removal.ok) {
+      warn(`Could not remove the dev account's authenticator.\n${lastLines(removal.stderr)}`);
+    }
     return;
   }
   if (existing) await authAdmin(stack, "DELETE", `users/${existing}`);

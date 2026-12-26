@@ -7,7 +7,7 @@ GitHub issues** — that is where to look when deciding what to do next.
 
 - Application shell: navigation (Today, Timeline, Insights, Integrations, Journal, Settings), mobile-first layout, mock placeholders.
 - Local development environment: local Supabase stack, `.env.example`/`.env.local` split, repository-control docs (this set of files).
-- Authentication: cookie-based Supabase Auth (email + password), `/login` route, route protection, 30-day sessions, sign out here or everywhere. Design in [ARCHITECTURE.md](ARCHITECTURE.md#authentication), local verification runbook in [AUTHENTICATION.md](AUTHENTICATION.md).
+- Authentication: cookie-based Supabase Auth (email + password), `/login` route, route protection, 30-day sessions, an optional authenticator code at sign-in, sign out here or everywhere. Design in [ARCHITECTURE.md](ARCHITECTURE.md#authentication), local verification runbook in [AUTHENTICATION.md](AUTHENTICATION.md).
 - Route layout for the public site (#176): the private app lives under `/me`, and `/` is public.
 - First published data (#177): the public page shows daily steps, read from a `published`
   schema. See [ARCHITECTURE.md](ARCHITECTURE.md#the-public-sites-read-path).

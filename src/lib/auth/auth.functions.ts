@@ -4,12 +4,15 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+import type { CodeResult, SetupResult } from "./authenticator";
 import { endSession, SIGN_OUT_SCOPES, type SignOutResult, type SignOutScope } from "./end-session";
+import type { PasswordResult, SignInState } from "./sign-in-state";
 import { SIGNUP_CLOSED_MESSAGE, SIGNUP_ENABLED } from "./signup-policy";
 
 export type AuthUser = {
   id: string;
   email: string | null;
+  hasAuthenticator: boolean;
 };
 
 const credentialsSchema = z.object({
@@ -19,33 +22,66 @@ const credentialsSchema = z.object({
 
 export type Credentials = z.infer<typeof credentialsSchema>;
 
-/** Resolve the signed-in user, or null. Safe to call on every render. */
+/**
+ * Resolve the signed-in user, or null. Null also while the authenticator code is still
+ * to come. Safe to call on every render.
+ */
 export const getCurrentUser = createServerFn({ method: "GET" }).handler(
   async (): Promise<AuthUser | null> => {
     const { createSupabaseRequestClient } = await import("./supabase-request.server");
-    const supabase = createSupabaseRequestClient();
+    const { hasAuthenticator, readSignInState } = await import("./sign-in-state");
+    const state = await readSignInState(createSupabaseRequestClient());
+    if (state.step !== "signed-in") return null;
 
-    // getUser() revalidates the token with the auth server, unlike getSession()
-    // which trusts whatever the cookie says.
-    const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) return null;
+    const { user } = state;
+    return { id: user.id, email: user.email ?? null, hasAuthenticator: hasAuthenticator(user) };
+  },
+);
 
-    return { id: data.user.id, email: data.user.email ?? null };
+/** Which form the login page opens on: a sign-in left at the code step resumes there. */
+export const getSignInStep = createServerFn({ method: "GET" }).handler(
+  async (): Promise<SignInState["step"]> => {
+    const { createSupabaseRequestClient } = await import("./supabase-request.server");
+    const { readSignInState } = await import("./sign-in-state");
+    return (await readSignInState(createSupabaseRequestClient())).step;
   },
 );
 
 export const signIn = createServerFn({ method: "POST" })
   .validator((data: Credentials) => credentialsSchema.parse(data))
-  .handler(async ({ data }): Promise<{ error: string | null }> => {
+  .handler(async ({ data }): Promise<PasswordResult> => {
     const { createSupabaseRequestClient } = await import("./supabase-request.server");
-    const supabase = createSupabaseRequestClient();
+    const { signInWithPassword } = await import("./sign-in-state");
+    return signInWithPassword(createSupabaseRequestClient(), data);
+  });
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email: data.email,
-      password: data.password,
-    });
+const codeSchema = z.object({ code: z.string().max(20) });
 
-    return { error: error ? error.message : null };
+/** The second half of signing in, for an account with an authenticator. */
+export const submitSignInCode = createServerFn({ method: "POST" })
+  .validator((data: { code: string }) => codeSchema.parse(data))
+  .handler(async ({ data }): Promise<CodeResult> => {
+    const { createSupabaseRequestClient } = await import("./supabase-request.server");
+    const { finishSignIn } = await import("./authenticator");
+    return finishSignIn(createSupabaseRequestClient(), data.code);
+  });
+
+export const startAuthenticator = createServerFn({ method: "POST" }).handler(
+  async (): Promise<SetupResult> => {
+    const { requireUser } = await import("./require-user.server");
+    const { supabase } = await requireUser();
+    const { startAuthenticatorSetup } = await import("./authenticator");
+    return startAuthenticatorSetup(supabase);
+  },
+);
+
+export const confirmAuthenticator = createServerFn({ method: "POST" })
+  .validator((data: { code: string }) => codeSchema.parse(data))
+  .handler(async ({ data }): Promise<CodeResult> => {
+    const { requireUser } = await import("./require-user.server");
+    const { supabase } = await requireUser();
+    const { confirmAuthenticatorSetup } = await import("./authenticator");
+    return confirmAuthenticatorSetup(supabase, data.code);
   });
 
 export type LocalDevInfo = {
@@ -81,18 +117,16 @@ export const getLocalDevInfo = createServerFn({ method: "GET" }).handler(
 
 /** Sign in as the local dev account, through the same call as the real form. */
 export const signInAsDev = createServerFn({ method: "POST" }).handler(
-  async (): Promise<{ error: string | null }> => {
+  async (): Promise<PasswordResult> => {
     const devLogin = await readDevLogin();
     if (!devLogin) {
       const { DEV_LOGIN_UNAVAILABLE_MESSAGE } = await import("./dev-login");
-      return { error: DEV_LOGIN_UNAVAILABLE_MESSAGE };
+      return { error: DEV_LOGIN_UNAVAILABLE_MESSAGE, needsCode: false };
     }
 
     const { createSupabaseRequestClient } = await import("./supabase-request.server");
-    const supabase = createSupabaseRequestClient();
-    const { error } = await supabase.auth.signInWithPassword(devLogin);
-
-    return { error: error ? error.message : null };
+    const { signInWithPassword } = await import("./sign-in-state");
+    return signInWithPassword(createSupabaseRequestClient(), devLogin);
   },
 );
 
