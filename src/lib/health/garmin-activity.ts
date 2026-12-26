@@ -162,8 +162,8 @@ function paceAndSpeedRows(activity: GarminActivityDetail): GarminRow[] {
 /**
  * The secondary sections below the headline grid, in a fixed order. A section
  * with no reported metric is left out entirely rather than rendered empty, and
- * a null never becomes a 0. Power is null for the owner's runs today, because
- * Garmin sends it only when something measures it.
+ * a null never becomes a 0. Power is null for the owner's runs today and
+ * appears on its own if Garmin starts sending it.
  */
 export function garminActivitySections(activity: GarminActivityDetail): GarminSection[] {
   const isFoot = isFootActivity(activity.type);

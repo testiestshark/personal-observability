@@ -38,13 +38,13 @@ malformed measurements are not converted to zero.
 Checked on 2026-12-26 (#174) against a live session: the daily summary for three days, the activity
 list for the latest 60 activities (all runs) and one single-activity response.
 
-| Field                                                     | What Garmin sends                                                                         | Result                                                                                                                   |
-| --------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| **Device sync** (`daily_health_metrics.source_synced_at`) | `lastSyncTimestampGMT`, filled on the current day's summary and null on every earlier day | Kept. The Health card reads it. Once a day is over, the next run stores null for it, so only the current day has a value |
-| Training load                                             | Nothing, under any name                                                                   | Column dropped                                                                                                           |
-| Training effect label (Garmin's single "primary benefit") | Nothing, under any name                                                                   | Column dropped                                                                                                           |
+| Field                                                     | What Garmin sends                                                                                | Result                                                                                                                              |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| **Device sync** (`daily_health_metrics.source_synced_at`) | `lastSyncTimestampGMT`, filled on the current day's summary and null on the earlier days checked | Kept. The Health card reads it. Once a day is over, the next **Worker run** stores null for it, so only the current day has a value |
+| Training load                                             | Nothing, under any name                                                                          | Column dropped                                                                                                                      |
+| Training effect label (Garmin's single "primary benefit") | Nothing, under any name                                                                          | Column dropped                                                                                                                      |
 
-The two dropped values were null on every stored activity. The nearest thing Garmin sends is
+The two dropped values were also null on every stored activity, walks and treadmill runs included. The nearest thing Garmin sends is
 `aerobicTrainingEffectMessage` and `anaerobicTrainingEffectMessage`, one per score, such as
 `IMPROVING_AEROBIC_FITNESS_2`. They describe each score separately and are not the primary benefit, so
 they are not stored in its place. The aerobic and anaerobic scores themselves are sent and kept.

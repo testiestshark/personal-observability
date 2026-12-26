@@ -51,7 +51,8 @@ Since 2026-10-11 the service is connected to the repository's `main` branch (Ser
 Other merges leave it alone (see [Settings kept in the repo](#settings-kept-in-the-repo)).
 `github-sync` and `hevy-sync` have no watch patterns, so every merge rebuilds both; that is
 harmless for cron jobs. Because a worker deploys on merge, push any migration it depends on
-to hosted **before** merging.
+to hosted **before** merging. A migration that drops something the live worker or app still uses goes
+the other way: push it **after** the versions that stopped using it are live.
 
 Check what a service actually built, rather than trusting a green deployment:
 

@@ -236,7 +236,7 @@ class NormalizeDailyHealthTests(unittest.TestCase):
         self.assertTrue(rows[0]["sleep_end_at"].endswith("+00:00"))
 
     def test_reads_the_device_sync_which_garmin_sends_for_today_only(self) -> None:
-        # The key and both shapes are from a live response (#174): Garmin fills
+        # The key and both shapes match a live response (#174): Garmin fills
         # it on the current day's summary and sends null on every earlier day.
         rows = normalize_daily_health(
             [
@@ -248,7 +248,7 @@ class NormalizeDailyHealthTests(unittest.TestCase):
                 {
                     "calendarDate": "2026-12-26",
                     "totalSteps": 4000,
-                    "lastSyncTimestampGMT": "2026-12-26T10:01:44.403",
+                    "lastSyncTimestampGMT": "2026-12-26T08:15:30.250",
                 },
             ],
             "user-1",
@@ -258,7 +258,7 @@ class NormalizeDailyHealthTests(unittest.TestCase):
         self.assertIsNone(rows[0]["source_synced_at"])
         self.assertEqual(
             datetime.fromisoformat(rows[1]["source_synced_at"]),
-            datetime(2026, 12, 26, 10, 1, 44, 403000, tzinfo=timezone.utc),
+            datetime(2026, 12, 26, 8, 15, 30, 250000, tzinfo=timezone.utc),
         )
 
     def test_extracts_most_recent_vo2_between_calculation_days(self) -> None:
