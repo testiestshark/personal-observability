@@ -26,8 +26,8 @@ python -m unittest discover -v -p "test_*.py"
 
 Garmin needs `pip install -r requirements.txt` first. On Windows, also
 `pip install tzdata`: the workers use `ZoneInfo("Europe/London")`, and Windows has no
-system timezone database (Linux CI does). A new worker should be added to the job's
-`matrix.worker` list in `ci.yml`.
+system timezone database (Linux CI does). A new worker should be added to the
+`for worker in ...` loop in `ci.yml`.
 
 ## Layout
 
