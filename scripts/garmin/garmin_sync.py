@@ -921,9 +921,9 @@ class SupabaseSession:
     def upsert(self, rows: list[dict[str, Any]], session: dict[str, Any]) -> None:
         """Store daily rows, one request per set of columns.
 
-        A day whose sleep or VO2 max was unavailable has no keys for it, so that the
-        stored value is left alone, and PostgREST rejects a batch whose rows differ
-        in keys.
+        A day whose sleep was unavailable, or whose VO2 max lookup failed, has no
+        keys for it, so that the stored value is left alone, and PostgREST rejects
+        a batch whose rows differ in keys.
         """
         if not rows:
             return
@@ -1306,6 +1306,7 @@ def sync(days: int) -> None:
             if end_day in max_metrics_by_day or _vo2_max(latest) is not None:
                 max_metrics_by_day[end_day] = latest
         except Exception as error:
+            # An empty first answer says nothing about today without the fallback.
             max_metrics_by_day.pop(end_day, None)
             print(
                 f"Warning: Garmin's latest VO2 max was unavailable: {error}",

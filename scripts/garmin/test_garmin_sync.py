@@ -1119,7 +1119,10 @@ class UpsertDailyHealthTests(unittest.TestCase):
 
 
 class _SyncGarmin:
-    """A Garmin account for a whole `sync`; the parts named in the arguments fail."""
+    """A Garmin account for a whole `sync`; the parts named in the arguments fail.
+
+    `max_metrics` and `training_status` are the answer to give, or the error to raise.
+    """
 
     def __init__(
         self,
