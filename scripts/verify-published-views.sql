@@ -466,7 +466,7 @@ $$;
 set local role postgres;
 
 -- The flag for each time of the latest Garmin Worker run. Until a run completes after a
--- day has ended, Garmin was stale for it. Today is never flagged, even by a run stamped
+-- day has ended, nothing shows Garmin was working for it. Today is never flagged, even by a run stamped
 -- in the future by a fast clock.
 insert into public.sync_runs (user_id, source, last_succeeded_at)
 values (current_setting('test.owner_id')::uuid, 'garmin', '2026-09-28 12:00+00');
@@ -500,6 +500,21 @@ begin
   end loop;
 end
 $$;
+
+-- Garmin works again, but only after an outage longer than the days a run re-reads: the
+-- 28th was last fetched before it ended, so food logged later that day would be missing.
+update public.daily_health_metrics set synced_at = '2026-09-28 22:59:59+00'
+where user_id = current_setting('test.owner_id')::uuid and day = '2026-09-28';
+
+set local role anon;
+do $$
+begin
+  if pg_temp.untracked_food_days() <> '2026-10-24, 2026-10-25' then
+    raise exception 'a day not fetched since it ended is flagged: %', pg_temp.untracked_food_days();
+  end if;
+end
+$$;
+set local role postgres;
 
 -- An unpublished day goes, whether food was logged or not. The other user hides the 25th,
 -- which must change nothing.

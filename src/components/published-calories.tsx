@@ -32,13 +32,13 @@ export function PublishedCalories({ days }: { days: PublishedCaloriesDay[] | nul
   );
 }
 
-/** One day's three values. A missing one is a neutral "—", never 0. */
+/** One day's values. A missing one is a neutral "—", except food that went untracked. */
 function CaloriesDay({ day }: { day: PublishedCaloriesDay }) {
   const values = [
-    { name: "Calories eaten", kcal: day.caloriesEatenKcal },
+    ...(day.untrackedFoodDay ? [] : [{ name: "Calories eaten", kcal: day.caloriesEatenKcal }]),
     { name: "Calories expended", kcal: day.caloriesExpendedKcal },
     { name: "Calorie goal", kcal: day.calorieGoalKcal },
-  ].filter(({ name }) => !(day.untrackedFoodDay && name === "Calories eaten"));
+  ];
 
   return (
     <li className="py-2.5 text-sm">

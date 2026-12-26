@@ -2,8 +2,8 @@
 -- Local day, and whether it is an Untracked food day (CONTEXT.md). See 20261225150000 for
 -- how the published schema works, and why the view runs with its owner's rights.
 --
--- Adding a column here publishes it. The flag depends on when the Garmin worker last ran;
--- that time stays private, so only the answer is a column.
+-- Adding a column here publishes it. The flag depends on when the Garmin worker last succeeded
+-- and when it fetched the day; those times stay private, so only the answer is a column.
 create view published.daily_calories
 with (security_barrier = true, security_invoker = false)
 as
@@ -30,6 +30,9 @@ select
         and runs.source = 'garmin'
         and runs.last_succeeded_at >= (metrics.day + 1)::timestamp at time zone 'Europe/London'
     )
+    -- And this day was fetched after it ended. A run re-reads only the last few days, so
+    -- after a long outage a later run says nothing about it.
+    and metrics.synced_at >= (metrics.day + 1)::timestamp at time zone 'Europe/London'
   ) as untracked_food_day
 from public.daily_health_metrics as metrics
 join publishing.published_owner as owner on owner.user_id = metrics.user_id

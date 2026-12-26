@@ -79,8 +79,8 @@ only from views in the `published` schema:
   time, and the earliest weigh-in of a day wins. When the owner slept and woke is private.
 - `published.daily_calories` (#180): Calories eaten, Calories expended and the Calorie goal,
   one row per Local day Garmin has a row for, and whether it is an **Untracked food day**
-  (`CONTEXT.md`). The view works the flag out from the last Garmin **Worker run**, whose time
-  stays private.
+  (`CONTEXT.md`). The view works the flag out from the last successful Garmin **Worker run** and when
+  the day was fetched; both times stay private.
 
 How it works:
 
