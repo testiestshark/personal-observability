@@ -58,7 +58,7 @@ So, in rough order of value:
 2. **Component behaviour** — that a control reports the right value, that a destructive
    action asks first and reports failure. Not styling, and not layout.
 3. **Everything else** — currently not covered. What the private server
-   functions read and write is untested because it needs a Supabase client; see the
+   functions read and write is mostly untested because it needs a Supabase client; see the
    end-to-end note in [NON_GOALS.md](NON_GOALS.md). That each refuses a signed-out request
    is tested, in `src/lib/auth/require-user.test.ts`: add a row there for a new one.
 

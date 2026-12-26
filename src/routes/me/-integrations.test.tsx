@@ -86,7 +86,7 @@ describe("Sources page", () => {
     await renderPage();
 
     expect(rowFor("Garmin health & activities")).toHaveTextContent("Stale · last ran 6h ago");
-    expect(screen.queryByText(/sync is active/)).not.toBeInTheDocument();
+    expect(screen.getByText(/no recent successful sync; latest Garmin day/)).toBeInTheDocument();
   });
 
   it("names the newest Garmin day when one run stored several with the same time", async () => {
@@ -112,10 +112,18 @@ describe("Sources page", () => {
     expect(rowFor("Hevy workouts")).toHaveTextContent("Stale · last ran 2d ago");
   });
 
-  it("asks for setup when Garmin has never had a successful run", async () => {
+  it("does not ask for setup when Garmin has stored days but every run Failed", async () => {
+    tables["daily_health_metrics"] = [garminDay("2026-12-26", "2026-12-26T14:08:00Z")];
+
     await renderPage();
 
-    expect(rowFor("Garmin health & activities")).toHaveTextContent("Setup required");
+    expect(rowFor("Garmin health & activities")).toHaveTextContent("Stale · never ran");
+    expect(screen.getByText(/latest Garmin day is 2026-12-26/)).toBeInTheDocument();
+  });
+
+  it("asks for setup when Garmin has no run and no data", async () => {
+    await renderPage();
+
     expect(screen.getByText(/one-time Garmin setup/)).toBeInTheDocument();
   });
 });

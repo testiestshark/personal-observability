@@ -77,7 +77,7 @@ check instead.
 ## 4. Confirm the first scheduled run
 
 Watch Railway's logs after the next `:17`. A successful run exits 0 and, on the
-Integrations page, "Hevy workouts" shows a fresh "Last synced" time.
+Sources page, "Hevy workouts" shows a fresh "Last synced" time.
 
 ## 5. Backfill the full history
 
@@ -106,7 +106,7 @@ is ever done, record the result on [#65](https://github.com/testiestshark/person
 
 ## What a failed run looks like
 
-A failed run exits non-zero and does not update `sync_runs`, so "Last synced" simply goes stale. There is no alerting. Read the
+A failed run exits non-zero and does not update `sync_runs`, so the Sources page and Today show Hevy as Stale after 3 hours. There is no alerting. Read the
 Railway log:
 
 - `InvalidApiKey` / 401: the Hevy key was revoked or Pro lapsed. Generate a new key

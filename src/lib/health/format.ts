@@ -117,22 +117,24 @@ export function formatSyncStatus(lastSyncedAt: string | null | undefined): strin
   return lastSyncedAt ? `Last synced ${syncTime.format(new Date(lastSyncedAt))}` : "Setup required";
 }
 
-/** The Sources page's line for a source with a Worker run: as above, or that it is Stale. */
+/** The Sources page's line for a source with a Worker run: when it last synced, or that it is Stale. */
 export function formatWorkerStatus(lastRunAt: string | null, now: Date): string {
-  return lastRunAt && isWorkerStale(lastRunAt, now)
-    ? formatStale(lastRunAt, now)
-    : formatSyncStatus(lastRunAt);
+  return isWorkerStale(lastRunAt, now) ? formatStale(lastRunAt, now) : formatSyncStatus(lastRunAt);
 }
 
-/** The Sources page's Garmin note. The Worker run says whether sync works, never the data. */
+/**
+ * The Sources page's Garmin note. The Worker run says whether sync works, never the data:
+ * a Failed run can store days. Setup is only missing when there is neither.
+ */
 export function formatGarminNote(
   lastRunAt: string | null,
   latestDay: string | null,
   now: Date,
 ): string {
-  if (!lastRunAt) return "Run the one-time Garmin setup, then install the hourly scheduled task.";
+  if (!lastRunAt && !latestDay)
+    return "Run the one-time Garmin setup, then install the hourly scheduled task.";
   const state = isWorkerStale(lastRunAt, now)
-    ? "Automatic health and activity sync has stopped"
+    ? "Health and activities have had no recent successful sync"
     : "Automatic health and activity sync is active";
   return latestDay ? `${state}; latest Garmin day is ${latestDay}.` : `${state}.`;
 }
