@@ -128,16 +128,6 @@ export type GarminActivityDetail = FitnessActivity & {
 /** One activity for its detail page; `source` says which shape it is. */
 export type FitnessActivityDetail = HevyActivityDetail | GarminActivityDetail;
 
-async function requireUser() {
-  // Server functions ship browser RPC stubs, so the server-only client must be
-  // imported inside the handler path rather than at module scope.
-  const { createSupabaseRequestClient } = await import("@/lib/auth/supabase-request.server");
-  const supabase = createSupabaseRequestClient();
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) throw new Error("Not signed in.");
-  return { supabase, userId: data.user.id };
-}
-
 type FitnessActivityRow = {
   id: string;
   source: string;
@@ -173,6 +163,7 @@ function toFitnessActivity(row: FitnessActivityRow): FitnessActivity {
 export const getDailyHealth = createServerFn({ method: "GET" })
   .validator((data: { day: string }) => ({ day: daySchema.parse(data.day) }))
   .handler(async ({ data }): Promise<DailyHealth | null> => {
+    const { requireUser } = await import("@/lib/auth/require-user.server");
     const { supabase, userId } = await requireUser();
     const { data: row, error } = await supabase
       .from("daily_health_metrics")
@@ -207,6 +198,7 @@ export const getDailyHealth = createServerFn({ method: "GET" })
 export const getFitnessActivitiesForDay = createServerFn({ method: "GET" })
   .validator((data: { day: string }) => ({ day: daySchema.parse(data.day) }))
   .handler(async ({ data }): Promise<FitnessActivity[]> => {
+    const { requireUser } = await import("@/lib/auth/require-user.server");
     const { supabase, userId } = await requireUser();
     const { data: rows, error } = await supabase
       .from("fitness_activities")
@@ -247,6 +239,7 @@ export const getFitnessActivitiesForDay = createServerFn({ method: "GET" })
 export const getFitnessActivity = createServerFn({ method: "GET" })
   .validator((data: { id: string }) => ({ id: activityIdSchema.parse(data.id) }))
   .handler(async ({ data }): Promise<FitnessActivityDetail | null> => {
+    const { requireUser } = await import("@/lib/auth/require-user.server");
     const { supabase, userId } = await requireUser();
     const { data: row, error } = await supabase
       .from("fitness_activities")
@@ -363,6 +356,7 @@ export const getFitnessActivity = createServerFn({ method: "GET" })
 
 export const getGarminSyncStatus = createServerFn({ method: "GET" }).handler(
   async (): Promise<{ lastSyncedAt: string; latestDay: string } | null> => {
+    const { requireUser } = await import("@/lib/auth/require-user.server");
     const { supabase, userId } = await requireUser();
     const { data: row, error } = await supabase
       .from("daily_health_metrics")
@@ -382,6 +376,7 @@ export const getGarminSyncStatus = createServerFn({ method: "GET" }).handler(
 export const getWorkerRun = createServerFn({ method: "GET" })
   .inputValidator(z.object({ source: z.enum(["garmin", "hevy", "github"]) }).parse)
   .handler(async ({ data }): Promise<string | null> => {
+    const { requireUser } = await import("@/lib/auth/require-user.server");
     const { supabase, userId } = await requireUser();
     const { data: row, error } = await supabase
       .from("sync_runs")
@@ -396,6 +391,7 @@ export const getWorkerRun = createServerFn({ method: "GET" })
 
 export const getHevySyncStatus = createServerFn({ method: "GET" }).handler(
   async (): Promise<{ lastSyncedAt: string } | null> => {
+    const { requireUser } = await import("@/lib/auth/require-user.server");
     const { supabase, userId } = await requireUser();
     const { data: row, error } = await supabase
       .from("sync_runs")

@@ -3,6 +3,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+import type { RequestClient } from "@/lib/auth/require-user.server";
+
 import {
   londonDayKey,
   londonDayToInstant,
@@ -37,16 +39,6 @@ const newEntrySchema = z.object({
 
 export type NewWeightEntry = z.infer<typeof newEntrySchema>;
 
-async function requireUser() {
-  const { createSupabaseRequestClient } = await import("@/lib/auth/supabase-request.server");
-  const supabase = createSupabaseRequestClient();
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) throw new Error("Not signed in.");
-  return { supabase, userId: data.user.id };
-}
-
-type RequestClient = Awaited<ReturnType<typeof requireUser>>["supabase"];
-
 /**
  * The entry recorded on a given London day, if there is one.
  *
@@ -78,6 +70,7 @@ async function findEntryForDay(
 /** This user's weigh-ins, newest first. */
 export const listWeightEntries = createServerFn({ method: "GET" }).handler(
   async (): Promise<WeightEntry[]> => {
+    const { requireUser } = await import("@/lib/auth/require-user.server");
     const { supabase, userId } = await requireUser();
 
     const { data, error } = await supabase
@@ -120,6 +113,7 @@ const monthSchema = z.object({
 export const listMonthWeights = createServerFn({ method: "GET" })
   .validator((data: { month: string }) => monthSchema.parse(data))
   .handler(async ({ data }): Promise<DayWeight[]> => {
+    const { requireUser } = await import("@/lib/auth/require-user.server");
     const { supabase, userId } = await requireUser();
 
     const { year, monthNumber } = parseMonthKey(data.month);
@@ -158,6 +152,7 @@ export const listMonthWeights = createServerFn({ method: "GET" })
 export const addWeightEntry = createServerFn({ method: "POST" })
   .validator((data: NewWeightEntry) => newEntrySchema.parse(data))
   .handler(async ({ data }): Promise<{ error: string | null }> => {
+    const { requireUser } = await import("@/lib/auth/require-user.server");
     const { supabase, userId } = await requireUser();
 
     // Round to the 3 decimal places the column stores, so what is written back
@@ -195,6 +190,7 @@ export const addWeightEntry = createServerFn({ method: "POST" })
 export const deleteWeightEntry = createServerFn({ method: "POST" })
   .validator((data: { id: string }) => z.object({ id: z.string().uuid() }).parse(data))
   .handler(async ({ data }): Promise<{ error: string | null }> => {
+    const { requireUser } = await import("@/lib/auth/require-user.server");
     const { supabase, userId } = await requireUser();
 
     // user_id is redundant with RLS, but scoping the delete explicitly means a
