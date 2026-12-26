@@ -126,22 +126,6 @@ function formatClock(totalSeconds: number): string {
   return `${hours}:${String(minutes).padStart(2, "0")}:${seconds}`;
 }
 
-/**
- * Garmin's training-effect key as a sentence: "AEROBIC_BASE" is "Aerobic base".
- * A word with a digit stays in capitals ("VO2MAX"), which lower-casing would
- * turn into the unreadable "Vo2max". Null when there is nothing to show.
- */
-export function humaniseTrainingEffectLabel(label: string | null): string | null {
-  const words =
-    label
-      ?.trim()
-      .split(/[_\s]+/)
-      .filter(Boolean) ?? [];
-  if (words.length === 0) return null;
-  const text = words.map((word) => (/\d/.test(word) ? word : word.toLowerCase())).join(" ");
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
 /** Moving or elapsed time, when it adds to the headline Time rather than repeating it. */
 function secondaryTimeRow(
   label: string,
@@ -178,11 +162,10 @@ function paceAndSpeedRows(activity: GarminActivityDetail): GarminRow[] {
 /**
  * The secondary sections below the headline grid, in a fixed order. A section
  * with no reported metric is left out entirely rather than rendered empty, and
- * a null never becomes a 0. Power and training load are always null for the
- * owner's runs today; they appear on their own once the worker fills them.
+ * a null never becomes a 0. Power is null for the owner's runs today, because
+ * Garmin sends it only when something measures it.
  */
 export function garminActivitySections(activity: GarminActivityDetail): GarminSection[] {
-  const benefit = humaniseTrainingEffectLabel(activity.trainingEffectLabel);
   const isFoot = isFootActivity(activity.type);
   const cadenceUnit = isFoot ? "spm" : "rpm";
   const sections: GarminSection[] = [
@@ -214,7 +197,6 @@ export function garminActivitySections(activity: GarminActivityDetail): GarminSe
       rows: [
         ...metricRow("Aerobic", activity.aerobicTrainingEffect, oneDecimal),
         ...metricRow("Anaerobic", activity.anaerobicTrainingEffect, oneDecimal),
-        ...(benefit ? [{ label: "Primary benefit", value: benefit }] : []),
       ],
     },
     {
@@ -225,12 +207,11 @@ export function garminActivitySections(activity: GarminActivityDetail): GarminSe
       ],
     },
     {
-      title: "Power and training load",
+      title: "Power",
       rows: [
         ...metricRow("Avg power", activity.averagePowerWatts, inUnit("W")),
         ...metricRow("Max power", activity.maximumPowerWatts, inUnit("W")),
         ...metricRow("Normalized power", activity.normalizedPowerWatts, inUnit("W")),
-        ...metricRow("Training load", activity.trainingLoad, wholeNumber),
       ],
     },
   ];

@@ -108,8 +108,6 @@ export type Database = {
           total_reps: number | null;
           total_sets: number | null;
           total_volume_kg: number | null;
-          training_effect_label: string | null;
-          training_load: number | null;
           user_id: string;
         };
         Insert: {
@@ -145,8 +143,6 @@ export type Database = {
           total_reps?: number | null;
           total_sets?: number | null;
           total_volume_kg?: number | null;
-          training_effect_label?: string | null;
-          training_load?: number | null;
           user_id: string;
         };
         Update: {
@@ -182,8 +178,6 @@ export type Database = {
           total_reps?: number | null;
           total_sets?: number | null;
           total_volume_kg?: number | null;
-          training_effect_label?: string | null;
-          training_load?: number | null;
           user_id?: string;
         };
         Relationships: [];

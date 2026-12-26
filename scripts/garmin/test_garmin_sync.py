@@ -235,6 +235,32 @@ class NormalizeDailyHealthTests(unittest.TestCase):
         self.assertTrue(rows[0]["sleep_start_at"].endswith("+00:00"))
         self.assertTrue(rows[0]["sleep_end_at"].endswith("+00:00"))
 
+    def test_reads_the_device_sync_which_garmin_sends_for_today_only(self) -> None:
+        # The key and both shapes are from a live response (#174): Garmin fills
+        # it on the current day's summary and sends null on every earlier day.
+        rows = normalize_daily_health(
+            [
+                {
+                    "calendarDate": "2026-12-25",
+                    "totalSteps": 9000,
+                    "lastSyncTimestampGMT": None,
+                },
+                {
+                    "calendarDate": "2026-12-26",
+                    "totalSteps": 4000,
+                    "lastSyncTimestampGMT": "2026-12-26T10:01:44.403",
+                },
+            ],
+            "user-1",
+            "2026-12-26T12:00:00+00:00",
+        )
+
+        self.assertIsNone(rows[0]["source_synced_at"])
+        self.assertEqual(
+            datetime.fromisoformat(rows[1]["source_synced_at"]),
+            datetime(2026, 12, 26, 10, 1, 44, 403000, tzinfo=timezone.utc),
+        )
+
     def test_extracts_most_recent_vo2_between_calculation_days(self) -> None:
         self.assertEqual(
             _vo2_max(
@@ -277,6 +303,28 @@ class NormalizeActivitiesTests(unittest.TestCase):
         self.assertEqual(rows[0]["distance_meters"], 5020.2)
         self.assertNotIn("startLatitude", rows[0])
         self.assertNotIn("startLongitude", rows[0])
+
+    def test_does_not_write_the_dropped_columns(self) -> None:
+        # Garmin never sent these (#174). PostgREST rejects a whole batch that
+        # names a column the table does not have, so neither may come back.
+        rows = normalize_activities(
+            [
+                {
+                    "activityId": 12345,
+                    "activityType": {"typeKey": "running"},
+                    "startTimeGMT": "2026-09-06 06:30:00",
+                    "aerobicTrainingEffect": 3.2,
+                    "activityTrainingLoad": 87.6,
+                    "trainingEffectLabel": "AEROBIC_BASE",
+                }
+            ],
+            "user-1",
+            "2026-09-06T12:00:00+00:00",
+        )
+
+        self.assertEqual(rows[0]["aerobic_training_effect"], 3.2)
+        self.assertNotIn("training_load", rows[0])
+        self.assertNotIn("training_effect_label", rows[0])
 
     def test_skips_activity_without_stable_id_or_start_time(self) -> None:
         rows = normalize_activities(
