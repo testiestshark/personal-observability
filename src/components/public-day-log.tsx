@@ -428,7 +428,9 @@ function ReadingCard({
       ) : (
         <>
           <Figure value={value === null ? null : format(value)} unit={unit} />
-          {usual === null ? null : <Note>{[format(usual), unit, "on average"].filter(Boolean).join(" ")}</Note>}
+          {usual === null ? null : (
+            <Note>{[format(usual), unit, "on average"].filter(Boolean).join(" ")}</Note>
+          )}
           <TrendBars context={context} pick={pick} format={format} relative />
         </>
       )}
