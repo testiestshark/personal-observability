@@ -99,6 +99,11 @@ def operations(events):
     return plan_operations(events, "user-1", SYNCED_AT)
 
 
+def rejections(events):
+    """The workout id and reason of each planned rejection."""
+    return [(op["external_id"], op["reason"]) for op in operations(events) if op["op"] == "reject"]
+
+
 def plan(events):
     """The fitness activity rows of the planned replace operations."""
     return [op["activity"] for op in operations(events) if op["op"] == "replace"]
@@ -145,7 +150,7 @@ class PlanOperationsTests(unittest.TestCase):
         self.assertEqual(row["total_volume_kg"], 1120.0)
 
     def test_a_workout_without_exercises_has_zero_totals(self) -> None:
-        [row] = plan([updated(exercises=None)])
+        [row] = plan([updated(exercises=[])])
 
         self.assertEqual(
             (row["total_sets"], row["active_sets"], row["total_reps"], row["total_volume_kg"]),
@@ -153,7 +158,7 @@ class PlanOperationsTests(unittest.TestCase):
         )
 
     def test_tolerates_missing_set_and_exercise_fields(self) -> None:
-        [row] = plan([updated(exercises=[{"sets": [{}, {"type": "warmup"}, "junk"]}, {}])])
+        [row] = plan([updated(exercises=[{"sets": [{}, {"type": "warmup"}]}])])
 
         self.assertEqual(row["total_sets"], 2)
         self.assertEqual(row["active_sets"], 1)
@@ -182,6 +187,41 @@ class PlanOperationsTests(unittest.TestCase):
         ]}])])
         self.assertEqual((row["total_reps"], row["total_volume_kg"]), (5, 250.0))
 
+    def test_a_total_is_null_when_a_set_it_counts_has_an_unreadable_value(self) -> None:
+        # Next to a good set of 5 x 50 kg, so a partial total would look believable.
+        cases = [
+            ({"type": "normal", "weight_kg": 50, "reps": "5"}, (2, 2, None, None)),
+            ({"type": "normal", "weight_kg": "50", "reps": 5}, (2, 2, 10, None)),
+            ({"type": "normal", "weight_kg": -50, "reps": 5}, (2, 2, 10, None)),
+            ({"type": 1, "weight_kg": 50, "reps": 5}, (2, None, None, None)),
+            ({"type": None, "weight_kg": 50, "reps": 5}, (2, None, None, None)),
+        ]
+        for bad_set, expected in cases:
+            with self.subTest(bad_set=bad_set):
+                [row] = plan([updated(exercises=[{"sets": [
+                    {"type": "normal", "weight_kg": 50, "reps": 5}, bad_set,
+                ]}])])
+                self.assertEqual(
+                    (row["total_sets"], row["active_sets"],
+                     row["total_reps"], row["total_volume_kg"]),
+                    expected,
+                )
+
+    def test_a_total_is_null_when_only_warmups_carry_its_field(self) -> None:
+        [row] = plan([updated(exercises=[{"sets": [
+            {"type": "warmup", "weight_kg": 20, "reps": 10},
+            {"type": "normal", "weight_kg": 50},
+        ]}])])
+        self.assertEqual((row["active_sets"], row["total_reps"], row["total_volume_kg"]),
+                         (1, None, None))
+
+    def test_a_workout_of_only_warmups_totals_zero(self) -> None:
+        [row] = plan([updated(exercises=[{"sets": [
+            {"type": "warmup", "weight_kg": 20, "reps": 10},
+        ]}])])
+        self.assertEqual((row["active_sets"], row["total_reps"], row["total_volume_kg"]),
+                         (0, 0, 0.0))
+
     def test_bodyweight_sets_with_no_load_have_zero_volume(self) -> None:
         # Hevy sends the weight as null, or as 0; either way it is known to be no load.
         for weight in (None, 0):
@@ -198,16 +238,51 @@ class PlanOperationsTests(unittest.TestCase):
         ]}])])
         self.assertEqual((row["total_reps"], row["total_volume_kg"]), (0, 0.0))
 
-    def test_skips_a_workout_without_an_id_or_start_time(self) -> None:
-        events = [
-            updated(id=None),
-            updated(start_time=None),
-            updated(start_time="not a time"),
-            {"type": "updated"},
-            {"type": "updated", "workout": "junk"},
-            "junk",
+    def test_rejects_an_event_it_cannot_use(self) -> None:
+        cases = [
+            (updated(id=None), None, "the workout has no id"),
+            (updated(id="w1", start_time=None), "w1", "no readable start_time"),
+            (updated(id="w1", start_time="not a time"), "w1", "no readable start_time"),
+            ({"type": "updated"}, None, "the event has no workout"),
+            ({"type": "updated", "workout": "junk"}, None, "the event has no workout"),
+            ({"type": "deleted"}, None, "the deleted event has no id"),
+            ({"type": "deleted", "id": " "}, None, "the deleted event has no id"),
+            ({"type": "mystery", "id": "x"}, None, "unknown event type"),
+            ("junk", None, "unknown event type"),
         ]
-        self.assertEqual(plan(events), [])
+        for event, external_id, reason in cases:
+            with self.subTest(event=event):
+                self.assertEqual(plan([event]), [])
+                self.assertEqual(rejections([event]), [(external_id, reason)])
+
+    def test_rejects_a_workout_whose_exercises_or_sets_are_not_lists(self) -> None:
+        # Writing it would replace the exercises and sets stored earlier with nothing.
+        cases = [
+            (None, "no readable exercises list"),
+            ({"0": {}}, "no readable exercises list"),
+            ([{"title": "Bench"}], "an exercise has no readable sets list"),
+            ([{"sets": []}, {"sets": None}], "an exercise has no readable sets list"),
+            ([{"sets": ["junk"]}], "an exercise has no readable sets list"),
+            (["junk"], "an exercise has no readable sets list"),
+        ]
+        for exercises, reason in cases:
+            with self.subTest(exercises=exercises):
+                events = [updated(id="w1", exercises=exercises)]
+                self.assertEqual(plan(events), [])
+                self.assertEqual(rejections(events), [("w1", reason)])
+
+    def test_rejects_every_unusable_event_without_an_id(self) -> None:
+        self.assertEqual(len(rejections([updated(id=None), updated(id=None), "junk"])), 3)
+
+    def test_a_rejection_keeps_the_older_usable_event_of_the_same_workout(self) -> None:
+        events = [updated(id="w1", exercises=None), updated(id="w1", title="Older")]
+        self.assertEqual([row["activity_name"] for row in plan(events)], ["Older"])
+        self.assertEqual(rejections(events), [("w1", "no readable exercises list")])
+
+    def test_a_newer_event_replaces_a_rejection_of_the_same_workout(self) -> None:
+        unusable = updated(id="w1", exercises=None)
+        self.assertEqual([op["op"] for op in operations([deleted("w1"), unusable])], ["delete"])
+        self.assertEqual([op["op"] for op in operations([updated(id="w1"), unusable])], ["replace"])
 
     def test_a_missing_title_leaves_the_name_null(self) -> None:
         [row] = plan([updated(title=None)])
@@ -256,12 +331,6 @@ class DeletionTests(unittest.TestCase):
             operations([deleted("never-synced")]),
             [{"op": "delete", "external_id": "never-synced"}],
         )
-
-    def test_skips_a_deleted_event_without_an_id(self) -> None:
-        self.assertEqual(operations([{"type": "deleted"}, {"type": "deleted", "id": " "}]), [])
-
-    def test_ignores_unknown_event_types(self) -> None:
-        self.assertEqual(operations([{"type": "mystery", "id": "x"}]), [])
 
 
 class PlanExercisesAndSetsTests(unittest.TestCase):
@@ -322,7 +391,6 @@ class PlanExercisesAndSetsTests(unittest.TestCase):
         [row] = plan([updated(exercises=[
             {"index": 5, "title": "Second", "sets": [{"index": 9}, {"index": 4}]},
             {"index": 2, "title": "First", "sets": []},
-            "junk",
         ])])
 
         self.assertEqual([(item["position"], item["title"]) for item in row["exercises"]],
@@ -330,7 +398,7 @@ class PlanExercisesAndSetsTests(unittest.TestCase):
         self.assertEqual([item["position"] for item in row["exercises"][1]["sets"]], [0, 1])
 
     def test_a_workout_without_exercises_has_an_empty_list(self) -> None:
-        [row] = plan([updated(exercises=None)])
+        [row] = plan([updated(exercises=[])])
         self.assertEqual(row["exercises"], [])
 
 
@@ -766,10 +834,42 @@ class RunSyncTests(unittest.TestCase):
                     supabase.calls, [("replace", "renamed"), ("replace", "fine")]
                 )
 
+    def test_an_unreadable_value_stores_the_workout_but_fails_the_run(self) -> None:
+        supabase = self.FakeSupabase()
+        exercises = [{"sets": [{"type": "normal", "weight_kg": 50, "reps": "5"}]}]
+        with self.assertRaises(SyncError) as caught:
+            run_sync(supabase, self.FakeHevy([updated(id="text", exercises=exercises)]),
+                     self.SESSION, self.NOW)
+
+        self.assertIn("workout text", str(caught.exception))
+        self.assertIn("reps", str(caught.exception))
+        self.assertEqual(supabase.calls, [("replace", "text")])
+
+    def test_an_unusable_event_fails_the_run_without_writing_it(self) -> None:
+        cases = {
+            "workout w1: not stored": updated(id="w1", exercises=None),
+            "a Hevy event: not stored": {"type": "mystery", "id": "w1"},
+        }
+        for message, event in cases.items():
+            with self.subTest(message=message):
+                supabase = self.FakeSupabase()
+                events = [event, updated(id="fine")]
+                with self.assertRaises(SyncError) as caught:
+                    run_sync(supabase, self.FakeHevy(events), self.SESSION, self.NOW)
+
+                self.assertIn(message, str(caught.exception))
+                self.assertEqual(supabase.calls, [("replace", "fine")])
+
     def test_bodyweight_and_empty_workouts_do_not_fail_the_run(self) -> None:
         bodyweight = [{"sets": [{"type": "normal", "weight_kg": None, "reps": 12}]}]
         supabase = self.FakeSupabase()
-        events = [updated(id="dips", exercises=bodyweight), updated(id="empty", exercises=[])]
+        warmups = [{"sets": [{"type": "warmup", "weight_kg": 20, "reps": 10}]}]
+        events = [
+            updated(id="dips", exercises=bodyweight),
+            updated(id="warmups", exercises=warmups),
+            updated(id="empty", exercises=[]),
+            updated(id="no-sets", exercises=[{"sets": []}]),
+        ]
         run_sync(supabase, self.FakeHevy(events), self.SESSION, self.NOW)
 
         self.assertEqual(supabase.calls[-1], ("record", self.NOW.isoformat()))

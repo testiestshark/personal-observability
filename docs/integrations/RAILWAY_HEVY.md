@@ -113,9 +113,14 @@ Railway log:
   in Hevy's web settings and update `HEVY_API_KEY`.
 - App sign-in errors: check the two `PERSONAL_OBSERVABILITY_APP_*` variables.
 - "Railway requires a persistent volume": the volume is missing or not at `/data`.
-- "stored with unknown totals; no set has ...": Hevy no longer sends the named set
-  field, probably because it was renamed. The workout is stored with null totals and
-  without that field (without `type`, every set is stored as `normal`). Update the worker, then run `backfill` to repair it.
+- "stored with unknown totals; missing or unreadable: ...": Hevy no longer sends the
+  named set field in the form the worker expects, probably because it was renamed. The
+  workout is stored with null totals and without the values it could not read (a set
+  with no readable `type` is stored as `normal`). Update the worker, then run
+  `backfill` to repair it.
+- "not stored; ...": the worker could not use a workout or event from Hevy, probably
+  because a field was renamed; the message says what was wrong. Nothing was written for
+  it, so an earlier copy is unchanged. Update the worker, then run `backfill`.
 - Any other error names its type only; rerun manually and compare with the local
   `sync` output.
 
