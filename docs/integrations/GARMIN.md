@@ -66,7 +66,7 @@ the whole window is a failure too. A run that cannot sign in fails before storin
 
 Splits and **Run weather** only decorate an activity. If they fail, the log has a warning, a later
 **Worker run** retries them, and this one still counts as a success. A failed sleep or VO2 max lookup is also
-only a warning.
+only a warning, and leaves the value already stored for that day as it was.
 
 The next run fetches the same seven days again, so a passing failure repairs itself.
 
