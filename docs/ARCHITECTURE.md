@@ -71,7 +71,14 @@ the `[api]` block, start, run `bunx supabase migration up --local`, restore the 
 ### The public site's read path
 
 Decided in [ADR 0002](adr/0002-public-site-reads-owner-run-views.md). The public site reads
-only from views in the `published` schema. The first is `published.daily_steps` (#177).
+only from views in the `published` schema:
+
+- `published.daily_steps` (#177): steps.
+- `published.daily_health` (#179): weight, sleep duration, resting heart rate and VO2 max,
+  one row per Local day that has any of them. Weight goes on the Local day of its weigh-in
+  time, and the earliest weigh-in of a day wins. When the owner slept and woke is private.
+
+How it works:
 
 - **The views** list their columns, join to the published owner and run with their owner's
   rights. `anon` holds `USAGE` on the schema and `SELECT` on each view, and nothing else.
@@ -133,6 +140,10 @@ only from views in the `published` schema. The first is `published.daily_steps` 
 For the unpublished days migration (#178), repeat steps 1 and 2, and also run
 `scripts/verify-unpublished-days-rls.sql`. Until it is applied, the day view says it can't
 tell whether a day is published, and no day is hidden.
+
+For the daily health migration (#179), repeat steps 1 and 2. If step 4 is already done,
+its readings are public as soon as the migration is applied, so check the result of step 2
+straight away. Until it is applied, `/` says that health readings can't be shown.
 
 Until step 3, `/` says that steps can't be shown; between steps 3 and 4 it says none are
 published yet.
