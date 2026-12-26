@@ -29,7 +29,7 @@ GitHub issues** — that is where to look when deciding what to do next.
   fresh per-run app authentication, secure token upload helper, and operating runbook.
 - Hevy strength workouts, operational on Railway since 2026-10-06: workouts with their
   exercises and sets, deletions, full-history backfill, an hourly cron worker, and a
-  "Last synced" time on the Integrations page. Design in
+  "Last synced" time on the Sources page. Design in
   [integrations/HEVY.md](integrations/HEVY.md), runbook in
   [integrations/RAILWAY_HEVY.md](integrations/RAILWAY_HEVY.md).
 - GitHub contributions across two accounts, operational on Railway since 2026-10-11:

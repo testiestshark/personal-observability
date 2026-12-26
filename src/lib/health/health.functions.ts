@@ -354,21 +354,22 @@ export const getFitnessActivity = createServerFn({ method: "GET" })
     };
   });
 
-export const getGarminSyncStatus = createServerFn({ method: "GET" }).handler(
-  async (): Promise<{ lastSyncedAt: string; latestDay: string } | null> => {
+/** The newest day with Garmin data, or null. Not proof of a sync: a Failed run can store days too. */
+export const getLatestGarminDay = createServerFn({ method: "GET" }).handler(
+  async (): Promise<string | null> => {
     const { requireUser } = await import("@/lib/auth/require-user.server");
     const { supabase, userId } = await requireUser();
     const { data: row, error } = await supabase
       .from("daily_health_metrics")
-      .select("day, synced_at")
+      .select("day")
       .eq("user_id", userId)
       .eq("source", "garmin")
-      .order("synced_at", { ascending: false })
+      .order("day", { ascending: false })
       .limit(1)
       .maybeSingle();
 
     if (error) throw new Error(error.message);
-    return row ? { latestDay: row.day, lastSyncedAt: row.synced_at } : null;
+    return row?.day ?? null;
   },
 );
 
@@ -388,19 +389,3 @@ export const getWorkerRun = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     return row?.last_succeeded_at ?? null;
   });
-
-export const getHevySyncStatus = createServerFn({ method: "GET" }).handler(
-  async (): Promise<{ lastSyncedAt: string } | null> => {
-    const { requireUser } = await import("@/lib/auth/require-user.server");
-    const { supabase, userId } = await requireUser();
-    const { data: row, error } = await supabase
-      .from("sync_runs")
-      .select("last_succeeded_at")
-      .eq("user_id", userId)
-      .eq("source", "hevy")
-      .maybeSingle();
-
-    if (error) throw new Error(error.message);
-    return row ? { lastSyncedAt: row.last_succeeded_at } : null;
-  },
-);

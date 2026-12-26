@@ -1,10 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { PageHeader, Placeholder, PlaceholderRow } from "@/components/app-shell";
-import { formatSyncStatus } from "@/lib/health/format";
+import { formatGarminNote, formatSyncStatus, formatWorkerStatus } from "@/lib/health/format";
 import { getGithubStatus } from "@/lib/github/github.functions";
 import { accountStatus } from "@/lib/github/making";
-import { getGarminSyncStatus, getHevySyncStatus } from "@/lib/health/health.functions";
+import { getLatestGarminDay, getWorkerRun } from "@/lib/health/health.functions";
 
 export const Route = createFileRoute("/me/integrations")({
   head: () => ({
@@ -22,20 +22,22 @@ export const Route = createFileRoute("/me/integrations")({
     ],
   }),
   loader: async () => {
-    const [garmin, hevy, github] = await Promise.all([
-      getGarminSyncStatus(),
-      getHevySyncStatus(),
+    const [garminRun, latestGarminDay, hevyRun, github] = await Promise.all([
+      getWorkerRun({ data: { source: "garmin" } }),
+      getLatestGarminDay(),
+      getWorkerRun({ data: { source: "hevy" } }),
       getGithubStatus(),
     ]);
-    return { garmin, hevy, github };
+    return { garminRun, latestGarminDay, hevyRun, github };
   },
   component: Integrations,
 });
 
 function Integrations() {
-  const { garmin, hevy, github } = Route.useLoaderData();
+  const { garminRun, latestGarminDay, hevyRun, github } = Route.useLoaderData();
+  const now = new Date();
   const githubAccounts = github.accounts.map((account) =>
-    accountStatus(account, github.contributions, new Date()),
+    accountStatus(account, github.contributions, now),
   );
 
   return (
@@ -73,10 +75,10 @@ function Integrations() {
         <section className="rounded-xl border border-border bg-card p-4">
           <h2 className="text-sm font-medium">Planned sources</h2>
           <div className="mt-2">
-            <PlaceholderRow label="Hevy workouts" value={formatSyncStatus(hevy?.lastSyncedAt)} />
+            <PlaceholderRow label="Hevy workouts" value={formatWorkerStatus(hevyRun, now)} />
             <PlaceholderRow
               label="Garmin health & activities"
-              value={formatSyncStatus(garmin?.lastSyncedAt)}
+              value={formatWorkerStatus(garminRun, now)}
             />
             <PlaceholderRow label="Weight" value="Manual entry" />
             <PlaceholderRow label="Computer activity" value="Not connected" />
@@ -86,11 +88,7 @@ function Integrations() {
 
         <Placeholder
           label="Garmin sync"
-          note={
-            garmin
-              ? `Automatic health and activity sync is active; latest Garmin day is ${garmin.latestDay}.`
-              : "Run the one-time Garmin setup, then install the hourly scheduled task."
-          }
+          note={formatGarminNote(garminRun, latestGarminDay, now)}
           height="h-20"
         />
         <Placeholder label="Manual entry forms" note="Screen time." height="h-24" />

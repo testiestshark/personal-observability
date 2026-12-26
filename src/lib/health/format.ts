@@ -1,3 +1,5 @@
+import { formatStale, isWorkerStale } from "@/lib/sync/freshness";
+
 import type { FitnessActivity } from "./health.functions";
 
 const londonTime = new Intl.DateTimeFormat("en-GB", {
@@ -110,7 +112,29 @@ const syncTime = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/London",
 });
 
-/** The Integrations page's per-source line: when a sync last ran, or that none has. */
+/** The Sources page's per-source line: when a sync last ran, or that none has. */
 export function formatSyncStatus(lastSyncedAt: string | null | undefined): string {
   return lastSyncedAt ? `Last synced ${syncTime.format(new Date(lastSyncedAt))}` : "Setup required";
+}
+
+/** The Sources page's line for a source with a Worker run: when it last synced, or that it is Stale. */
+export function formatWorkerStatus(lastRunAt: string | null, now: Date): string {
+  return isWorkerStale(lastRunAt, now) ? formatStale(lastRunAt, now) : formatSyncStatus(lastRunAt);
+}
+
+/**
+ * The Sources page's Garmin note. The Worker run says whether sync works, never the data:
+ * a Failed run can store days. Setup is only missing when there is neither.
+ */
+export function formatGarminNote(
+  lastRunAt: string | null,
+  latestDay: string | null,
+  now: Date,
+): string {
+  if (!lastRunAt && !latestDay)
+    return "Run the one-time Garmin setup, then install the hourly scheduled task.";
+  const state = isWorkerStale(lastRunAt, now)
+    ? "Health and activities have had no recent successful sync"
+    : "Automatic health and activity sync is active";
+  return latestDay ? `${state}; latest Garmin day is ${latestDay}.` : `${state}.`;
 }

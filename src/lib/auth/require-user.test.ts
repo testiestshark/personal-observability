@@ -5,8 +5,7 @@ import {
   getDailyHealth,
   getFitnessActivitiesForDay,
   getFitnessActivity,
-  getGarminSyncStatus,
-  getHevySyncStatus,
+  getLatestGarminDay,
   getWorkerRun,
 } from "@/lib/health/health.functions";
 import { getDayPublished, setDayPublished } from "@/lib/public-site/unpublished-days.functions";
@@ -77,8 +76,7 @@ describe("private server functions, signed out", () => {
     ["getDailyHealth", () => getDailyHealth({ data: { day } })],
     ["getFitnessActivitiesForDay", () => getFitnessActivitiesForDay({ data: { day } })],
     ["getFitnessActivity", () => getFitnessActivity({ data: { id } })],
-    ["getGarminSyncStatus", () => getGarminSyncStatus()],
-    ["getHevySyncStatus", () => getHevySyncStatus()],
+    ["getLatestGarminDay", () => getLatestGarminDay()],
     ["getWorkerRun", () => getWorkerRun({ data: { source: "garmin" } })],
     ["getDayPublished", () => getDayPublished({ data: { day } })],
     ["setDayPublished", () => setDayPublished({ data: { day, published: false } })],
