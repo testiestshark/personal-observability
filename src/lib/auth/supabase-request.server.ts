@@ -11,7 +11,7 @@ import { getCookies, setCookie, setResponseHeader } from "@tanstack/react-start/
 import type { Database } from "@/integrations/supabase/types";
 import { createSupabaseFetch, supabasePublicConfig } from "@/lib/supabase-config.server";
 
-import { sessionCookieOptions } from "./session-cookies";
+import { sessionCookieOptions, withUnchangedChunks } from "./session-cookies";
 
 /**
  * Build a Supabase client bound to the current request's cookies.
@@ -29,7 +29,7 @@ export function createSupabaseRequestClient() {
         return Object.entries(getCookies()).map(([name, value]) => ({ name, value }));
       },
       setAll(cookiesToSet, headers) {
-        for (const { name, value, options } of cookiesToSet) {
+        for (const { name, value, options } of withUnchangedChunks(cookiesToSet, getCookies())) {
           setCookie(
             name,
             value,

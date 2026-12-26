@@ -54,6 +54,7 @@ class AuthServer {
   private sessions = new Set<string>();
   private issued = 0;
   logoutFails = false;
+  user: object = USER;
 
   private grant(session: string) {
     return Response.json({
@@ -62,7 +63,7 @@ class AuthServer {
       token_type: "bearer",
       expires_in: 3600,
       expires_at: Math.floor(Date.now() / 1000) + 3600,
-      user: USER,
+      user: this.user,
     });
   }
 
@@ -85,7 +86,7 @@ class AuthServer {
       if (!this.sessions.has(session)) {
         return Response.json({ code: "session_not_found", message: "gone" }, { status: 403 });
       }
-      if (url.pathname === "/auth/v1/user") return Response.json(USER);
+      if (url.pathname === "/auth/v1/user") return Response.json(this.user);
       if (this.logoutFails) return Response.json({ message: "broken" }, { status: 500 });
       if (url.searchParams.get("scope") === "local") this.sessions.delete(session);
       else this.sessions.clear();
@@ -154,6 +155,19 @@ describe("how long a device stays signed in", () => {
     vi.advanceTimersByTime(30 * DAY);
     expect(await isSignedIn(device)).toBe(false);
   });
+});
+
+// A long session is split over several cookies, and Supabase rewrites only the ones
+// whose value changed. A part left behind would expire and take the session with it.
+it("starts the 30 days again for every part of a session split over cookies", async () => {
+  server.user = { ...USER, user_metadata: { padding: "x".repeat(4000) } };
+  const device = await signedInDevice();
+  expect(Object.keys(device.cookies()).length).toBeGreaterThan(1);
+
+  vi.advanceTimersByTime(29 * DAY);
+  expect(await isSignedIn(device)).toBe(true);
+  vi.advanceTimersByTime(29 * DAY);
+  expect(await isSignedIn(device)).toBe(true);
 });
 
 describe("session cookies", () => {

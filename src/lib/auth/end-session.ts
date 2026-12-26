@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export type SignOutScope = "this-device" | "everywhere";
+export const SIGN_OUT_SCOPES = ["this-device", "everywhere"] as const;
+
+export type SignOutScope = (typeof SIGN_OUT_SCOPES)[number];
 
 export type SignOutResult = { error: string | null };
 
