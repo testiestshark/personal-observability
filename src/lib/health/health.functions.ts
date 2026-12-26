@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import {
   RUN_WEATHER_COLUMNS,
-  type RunWeather,
+  type ShownRunWeather,
   toRunWeather,
   withRunWeather,
   type WeatherDatabase,
@@ -43,7 +43,7 @@ export type FitnessActivity = {
   totalSets: number | null;
   totalReps: number | null;
   /** Set by the day's list for a Garmin run with weather; absent otherwise. */
-  weather?: RunWeather | null;
+  weather?: ShownRunWeather | null;
 };
 
 /** One set of an exercise. Hevy stores weights in kilograms and distances in metres. */
@@ -122,7 +122,7 @@ export type GarminActivityDetail = FitnessActivity & {
   anaerobicTrainingEffect: number | null;
   laps: GarminLap[];
   /** The weather for the hour the run started in; null for an indoor run, or one the archive does not cover yet. */
-  weather: RunWeather | null;
+  weather: ShownRunWeather | null;
 };
 
 /** One activity for its detail page; `source` says which shape it is. */

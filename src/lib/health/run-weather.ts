@@ -11,6 +11,9 @@ export type RunWeather = {
   precipitationMm: number;
 };
 
+/** The run weather a page shows: apparent temperature is stored but shown nowhere. */
+export type ShownRunWeather = Omit<RunWeather, "apparentTemperatureC">;
+
 /** The columns of a `weather.run_weather` row the app reads. */
 export type RunWeatherRow = {
   temperature_c: number;
@@ -64,7 +67,9 @@ function degrees(celsius: number): string {
  * The run page's tiles: temperature, humidity, wind and rain. Apparent temperature is stored but not shown. A run with no weather
  * (indoor, or not fetched yet) gives no tiles, so the page shows nothing.
  */
-export function runWeatherTiles(weather: RunWeather | null): { label: string; value: string }[] {
+export function runWeatherTiles(
+  weather: ShownRunWeather | null,
+): { label: string; value: string }[] {
   if (!weather) return [];
   return [
     { label: "Temperature", value: degrees(weather.temperatureC) },
@@ -82,7 +87,7 @@ export function runWeatherTiles(weather: RunWeather | null): { label: string; va
  * wind, and rain only when there was some. Null when the run has no weather, so
  * the card adds no line.
  */
-export function runWeatherPreview(weather: RunWeather | null): string | null {
+export function runWeatherPreview(weather: ShownRunWeather | null): string | null {
   if (!weather) return null;
   const parts = [degrees(weather.temperatureC), `${Math.round(weather.windSpeedMph)} mph wind`];
   if (weather.precipitationMm > 0) {

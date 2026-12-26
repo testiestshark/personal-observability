@@ -51,6 +51,17 @@ function PublicHome() {
         <PublishedHealth days={health} />
         <PublishedCalories days={calories} />
         <PublishedGithub days={github} />
+        <section aria-labelledby="published-runs" className="mt-10">
+          <h2 id="published-runs" className="font-display text-xl leading-tight">
+            Runs
+          </h2>
+          <Link
+            to="/runs"
+            className="mt-2 inline-block text-sm text-foreground underline underline-offset-4"
+          >
+            See every run
+          </Link>
+        </section>
         <section aria-labelledby="published-workouts" className="mt-10">
           <h2 id="published-workouts" className="font-display text-xl leading-tight">
             Workouts

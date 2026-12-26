@@ -17,7 +17,13 @@ const PRIVATE_PATHS = [
   "/me/weight",
 ];
 
-const PUBLIC_SITE_PATHS = ["/", "/workouts", "/workouts/00000000-0000-4000-8000-000000000000"];
+const PUBLIC_SITE_PATHS = [
+  "/",
+  "/runs",
+  "/runs/00000000-0000-4000-8000-000000000000",
+  "/workouts",
+  "/workouts/00000000-0000-4000-8000-000000000000",
+];
 
 describe("guardRedirect", () => {
   it.each(PRIVATE_PATHS)("sends a signed-out visitor from %s to the login page", (path) => {
@@ -48,6 +54,10 @@ describe("guardRedirect", () => {
     "/login/other",
     "//me",
     "/anything",
+    "/runs/one/edit",
+    "/runs//me",
+    "/me/runs/one",
+    "/runsother",
     "/workouts/",
     "/workouts/one/edit",
     "/workouts//me",
@@ -68,6 +78,7 @@ describe("homePath", () => {
   it("keeps the owner in the private app and a visitor on the public site", () => {
     expect(homePath("/me/weight")).toBe("/me");
     expect(homePath("/")).toBe("/");
+    expect(homePath("/runs/one")).toBe("/");
     expect(homePath("/workouts/one")).toBe("/");
   });
 });
