@@ -2,18 +2,14 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
 
 import { PublishedRuns } from "@/components/published-runs";
+import { publicHead } from "@/lib/public-site/brand";
 import { publicPageHeaders } from "@/lib/public-site/cache";
 import { getPublishedRuns } from "@/lib/public-site/published-runs.functions";
 
 export const Route = createFileRoute("/runs/")({
   loader: async () => ({ runs: await getPublishedRuns() }),
   headers: ({ loaderData }) => publicPageHeaders(loaderData?.runs != null),
-  head: () => ({
-    meta: [
-      { title: "Runs — Personal Observability" },
-      { name: "description", content: "Published runs, newest first." },
-    ],
-  }),
+  head: () => publicHead("Published runs, newest first.", "Runs"),
   component: PublicRuns,
 });
 
@@ -22,7 +18,7 @@ function PublicRuns() {
   const { runs } = Route.useLoaderData();
 
   return (
-    <main className="min-h-screen bg-background px-5 py-12 text-foreground">
+    <main className="public-site min-h-screen bg-background px-5 py-12 text-foreground">
       <div className="mx-auto w-full max-w-md">
         <Link
           to="/"

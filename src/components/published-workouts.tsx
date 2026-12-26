@@ -9,7 +9,7 @@ import type {
 const pageLinkClass = "text-foreground underline underline-offset-4";
 
 /** The totals a workout has, on one line. One it lacks is left out, not shown as a dash. */
-function summaryLine({
+export function workoutSummaryLine({
   durationSeconds,
   activeSets,
   totalVolumeKg,
@@ -61,7 +61,7 @@ export function PublishedWorkouts({
                     </time>
                   </span>
                   <span className="mt-0.5 block text-xs text-muted-foreground">
-                    {summaryLine(workout)}
+                    {workoutSummaryLine(workout)}
                   </span>
                 </Link>
               </li>

@@ -4,6 +4,7 @@ import { ChevronLeft } from "lucide-react";
 import { PageHeader } from "@/components/app-shell";
 import { WorkoutBody } from "@/components/workout-body";
 import { workoutHeader } from "@/lib/health/workout";
+import { publicHead } from "@/lib/public-site/brand";
 import { publicPageHeaders } from "@/lib/public-site/cache";
 import { workoutIdSchema } from "@/lib/public-site/published-workouts";
 import { getPublishedWorkout } from "@/lib/public-site/published-workouts.functions";
@@ -17,13 +18,11 @@ export const Route = createFileRoute("/workouts/$id")({
     return { workout };
   },
   headers: ({ loaderData }) => publicPageHeaders(loaderData != null),
-  head: ({ loaderData }) => ({
-    meta: [
-      {
-        title: `${loaderData ? workoutHeader(loaderData.workout).title : "Workout"} — Personal Observability`,
-      },
-    ],
-  }),
+  head: ({ loaderData }) =>
+    publicHead(
+      "One strength workout: its exercises and sets.",
+      loaderData ? workoutHeader(loaderData.workout).title : "Workout",
+    ),
   component: PublicWorkout,
 });
 
@@ -33,7 +32,7 @@ function PublicWorkout() {
   const header = workoutHeader(workout);
 
   return (
-    <main className="min-h-screen bg-background px-5 py-12 text-foreground">
+    <main className="public-site min-h-screen bg-background px-5 py-12 text-foreground">
       <div className="mx-auto w-full max-w-xl">
         <Link
           to="/workouts"

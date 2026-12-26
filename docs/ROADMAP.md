@@ -18,6 +18,7 @@ GitHub issues** — that is where to look when deciding what to do next.
 - Published GitHub contributions (#183): daily counts for both accounts on the public page, with the names of public repositories only.
 - Published runs (#181): a public run list and run pages, with laps and run weather.
 - Published workouts (#182): `/workouts` lists every Hevy workout, each with a page of its exercises, sets and notes.
+- Public page redesign: `/` is a day-by-day log under the owner's name. A strip of the last 30 days chooses one, and the page shows that day's training, steps, readings, calories and GitHub counts. The public pages have their own theme, light or dark by the reader's preference.
 - Roles and ownership policy: user-owned-table RLS pattern documented and enforced ([supabase/README.md](../supabase/README.md), [ARCHITECTURE.md](ARCHITECTURE.md#roles-and-ownership-policy)).
 - **Weight tracking — the first data domain wired end-to-end.** Schema and RLS via migration, kilogram scroll-wheel entry, month calendar, full weigh-in history, and a trend chart (raw readings under a 7-day moving average). Historic entries were backfilled once from CSV; that code has since been removed (see [NON_GOALS.md](NON_GOALS.md)).
 - Testing and CI: Vitest + Testing Library, GitHub Actions running lint, format check, typecheck, test and build. See [TESTING.md](TESTING.md).
