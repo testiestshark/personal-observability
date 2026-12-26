@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { PublicDayLog } from "@/components/public-day-log";
 import { publicHead, SITE_NAME, SITE_TAGLINE } from "@/lib/public-site/brand";
-import { publicPageHeaders } from "@/lib/public-site/cache";
+import { PUBLIC_PAGE_MAX_AGE_SECONDS, publicPageHeaders } from "@/lib/public-site/cache";
 import { dayFromSearch, publicLog } from "@/lib/public-site/public-days";
 import { getPublishedCalories } from "@/lib/public-site/published-calories.functions";
 import { getPublishedGithub } from "@/lib/public-site/published-github.functions";
@@ -12,7 +12,7 @@ import { getPublishedSteps } from "@/lib/public-site/published-steps.functions";
 import { getPublishedWorkouts } from "@/lib/public-site/published-workouts.functions";
 
 /** As long as a shared cache keeps the page: choosing another day reads nothing new. */
-const FRESH_FOR_MS = 5 * 60 * 1000;
+const FRESH_FOR_MS = PUBLIC_PAGE_MAX_AGE_SECONDS * 1000;
 
 export const Route = createFileRoute("/")({
   // `day` is set to undefined rather than left out: the router keeps the raw value of a

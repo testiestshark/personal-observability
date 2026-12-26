@@ -1,27 +1,13 @@
 import { Link } from "@tanstack/react-router";
 
-import { formatKg, formatWorkoutDuration, workoutHeader } from "@/lib/health/workout";
+import { workoutHeader } from "@/lib/health/workout";
 import type {
   PublishedWorkoutsPage,
   PublishedWorkoutSummary,
 } from "@/lib/public-site/published-workouts";
+import { workoutSummaryLine } from "@/lib/public-site/summary-lines";
 
 const pageLinkClass = "text-foreground underline underline-offset-4";
-
-/** The totals a workout has, on one line. One it lacks is left out, not shown as a dash. */
-export function workoutSummaryLine({
-  durationSeconds,
-  activeSets,
-  totalVolumeKg,
-}: PublishedWorkoutSummary): string {
-  return [
-    durationSeconds === null ? null : formatWorkoutDuration(durationSeconds),
-    activeSets === null ? null : `${activeSets} ${activeSets === 1 ? "set" : "sets"}`,
-    totalVolumeKg === null ? null : formatKg(totalVolumeKg),
-  ]
-    .filter((part) => part !== null)
-    .join(" · ");
-}
 
 /** One page of the public workout list. `result` is null when it could not be read. */
 export function PublishedWorkouts({

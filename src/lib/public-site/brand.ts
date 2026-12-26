@@ -25,6 +25,8 @@ export function publicHead(description: string, page?: string) {
       { property: "og:title", content: title },
       { property: "og:description", content: description },
       { property: "og:site_name", content: SITE_NAME },
+      // What a phone calls the page when it is added to the home screen.
+      { name: "apple-mobile-web-app-title", content: SITE_NAME },
     ],
     links: [FONT_LINK],
   };

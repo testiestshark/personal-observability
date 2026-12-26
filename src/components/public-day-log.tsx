@@ -15,8 +15,6 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef } from "react";
 
-import { runSummaryLine } from "@/components/published-runs";
-import { workoutSummaryLine } from "@/components/published-workouts";
 import {
   formatActivityTime,
   formatActivityType,
@@ -37,6 +35,7 @@ import {
   type PublicLog,
   type PublicSource,
 } from "@/lib/public-site/public-days";
+import { runSummaryLine, workoutSummaryLine } from "@/lib/public-site/summary-lines";
 import { cn } from "@/lib/utils";
 import { formatWeight } from "@/lib/weight/units";
 
@@ -85,7 +84,9 @@ export function PublicDayLog({ log, wanted }: { log: PublicLog; wanted: string |
         <div className="mt-10 flex items-end justify-between gap-4">
           <div>
             <p className="text-sm font-medium text-primary">
-              {index === 0 ? "Latest" : `${index} ${index === 1 ? "day" : "days"} earlier`}
+              {index === 0
+                ? "Latest"
+                : `${index} ${index === 1 ? "day" : "days"} before the latest`}
             </p>
             <h2 className="mt-1 text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
               <time dateTime={selected.day}>{formatLongDay(selected.day)}</time>
@@ -107,7 +108,7 @@ export function PublicDayLog({ log, wanted }: { log: PublicLog; wanted: string |
             title="Sleep"
             icon={Moon}
             source="health"
-            value={selected.health?.totalSleepSeconds ?? null}
+            day={selected}
             pick={(day) => day.health?.totalSleepSeconds ?? null}
             format={formatSleep}
             context={context}
@@ -116,7 +117,7 @@ export function PublicDayLog({ log, wanted }: { log: PublicLog; wanted: string |
             title="Resting heart rate"
             icon={HeartPulse}
             source="health"
-            value={selected.health?.restingHeartRateBpm ?? null}
+            day={selected}
             pick={(day) => day.health?.restingHeartRateBpm ?? null}
             format={formatCount}
             unit="bpm"
@@ -126,7 +127,7 @@ export function PublicDayLog({ log, wanted }: { log: PublicLog; wanted: string |
             title="Weight"
             icon={Scale}
             source="health"
-            value={selected.health?.weightKg ?? null}
+            day={selected}
             pick={(day) => day.health?.weightKg ?? null}
             format={(kilograms) => formatWeight(kilograms, "kg").replace(/ kg$/, "")}
             unit="kg"
@@ -136,7 +137,7 @@ export function PublicDayLog({ log, wanted }: { log: PublicLog; wanted: string |
             title="VO2 max"
             icon={Wind}
             source="health"
-            value={selected.health?.vo2Max ?? null}
+            day={selected}
             pick={(day) => day.health?.vo2Max ?? null}
             format={formatOneDecimal}
             context={context}
@@ -331,11 +332,14 @@ function TrendBars({
   pick,
   format,
   relative = false,
+  caption,
 }: {
   context: Context;
   pick: (day: PublicDay) => number | null;
   format: (value: number) => string;
   relative?: boolean;
+  /** What the bars show, when it is not the card's headline figure. */
+  caption?: string;
 }) {
   const oldestFirst = [...days].reverse();
   const values = oldestFirst.map(pick);
@@ -344,7 +348,7 @@ function TrendBars({
 
   return (
     <div aria-hidden="true" className="mt-auto pt-6">
-      <div className="flex h-14 items-end gap-[2px]">
+      <div className="flex h-14 items-end gap-px sm:gap-[2px]">
         {oldestFirst.map((day, position) => {
           const value = values[position] ?? null;
           const share = shares[position] ?? null;
@@ -375,8 +379,9 @@ function TrendBars({
           );
         })}
       </div>
-      <div className="mt-2 flex justify-between text-[11px] text-muted-foreground">
+      <div className="mt-2 flex justify-between gap-2 text-[11px] text-muted-foreground">
         <span>{first ? formatShortDay(first.day) : null}</span>
+        {caption ? <span>{caption}</span> : null}
         <span>{formatShortDay(newest)}</span>
       </div>
     </div>
@@ -405,7 +410,7 @@ function ReadingCard({
   title,
   icon,
   source,
-  value,
+  day,
   pick,
   format,
   unit,
@@ -414,12 +419,13 @@ function ReadingCard({
   title: string;
   icon: LucideIcon;
   source: PublicSource;
-  value: number | null;
+  day: PublicDay;
   pick: (day: PublicDay) => number | null;
   format: (value: number) => string;
   unit?: string;
   context: Context;
 }) {
+  const value = pick(day);
   const usual = average(context.days.map(pick));
   return (
     <Card title={title} icon={icon} className="col-span-1 lg:col-span-3">
@@ -492,6 +498,7 @@ function CaloriesCard({ day, context }: { day: PublicDay; context: Context }) {
             context={context}
             pick={({ calories: each }) => each?.caloriesExpendedKcal ?? null}
             format={(kcal) => `${formatCalories(kcal)} expended`}
+            caption="Calories expended"
           />
         </>
       )}

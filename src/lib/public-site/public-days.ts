@@ -142,7 +142,6 @@ export function barShares(values: (number | null)[], relative = false): (number 
 
 const UTC_PARTS = { timeZone: "UTC" } as const;
 const WEEKDAY = new Intl.DateTimeFormat("en-GB", { ...UTC_PARTS, weekday: "short" });
-const MONTH = new Intl.DateTimeFormat("en-GB", { ...UTC_PARTS, month: "short" });
 const LONG_DAY = new Intl.DateTimeFormat("en-GB", {
   ...UTC_PARTS,
   weekday: "long",
@@ -163,13 +162,12 @@ function dateOf(day: string): Date {
   return new Date(`${day}T00:00:00Z`);
 }
 
-/** The pieces of a day's button in the strip: "Sat", 26, "Dec". */
-export function dayParts(day: string): { weekday: string; dayOfMonth: number; month: string } {
+/** The pieces of a day's button in the strip: "Sat" and 26. */
+export function dayParts(day: string): { weekday: string; dayOfMonth: number } {
   const date = dateOf(day);
   return {
     weekday: WEEKDAY.format(date),
     dayOfMonth: date.getUTCDate(),
-    month: MONTH.format(date),
   };
 }
 

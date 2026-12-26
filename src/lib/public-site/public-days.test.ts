@@ -204,7 +204,6 @@ describe("day labels", () => {
   it("keep the date of the day key across a clock change", () => {
     expect(dayParts("2026-10-25").dayOfMonth).toBe(25);
     expect(dayParts("2026-10-25").weekday).toContain("Sun");
-    expect(dayParts("2026-10-25").month).toContain("Oct");
     expect(formatLongDay("2026-03-29")).toContain("29");
     expect(formatLongDay("2026-03-29")).toContain("Sunday");
     expect(formatLongDay("2026-03-29")).toContain("March");
