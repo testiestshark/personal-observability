@@ -15,7 +15,7 @@ export function PublishedSteps({ days }: { days: PublishedStepsDay[] | null }) {
       ) : (
         <>
           <p className="mt-2 text-sm text-muted-foreground">
-            The most recent {PUBLISHED_STEPS_DAYS} days with a reading, by London date.
+            The most recent {PUBLISHED_STEPS_DAYS} days with a reading.
           </p>
           <ul className="mt-3 divide-y divide-border">
             {days.map(({ day, steps }) => (
