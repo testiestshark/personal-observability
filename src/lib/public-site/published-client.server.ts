@@ -7,13 +7,25 @@ import type { PublishedStepsDay } from "./published-steps";
 
 /**
  * The generated `Database` type covers `public` only, so the `published` schema is
- * described here. The view leaves out days with no reading, so `steps` is never null.
+ * described here. `daily_steps` leaves out days with no reading, so `steps` is never null;
+ * a `daily_calories` day may lack any of its values, but always has its flag.
  */
 type PublishedDatabase = {
   published: {
-    Tables: Record<string, never>;
+    // Not Record<string, never>: that has every name, and turns each view's rows into never.
+    Tables: Record<never, never>;
     Views: {
       daily_steps: { Row: PublishedStepsDay; Relationships: [] };
+      daily_calories: {
+        Row: {
+          day: string;
+          calories_eaten_kcal: number | null;
+          calories_expended_kcal: number | null;
+          calorie_goal_kcal: number | null;
+          untracked_food_day: boolean;
+        };
+        Relationships: [];
+      };
     };
     Functions: Record<string, never>;
   };

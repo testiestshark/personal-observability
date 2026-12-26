@@ -1,3 +1,7 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { describe, expect, it } from "vitest";
 
 import {
@@ -9,6 +13,7 @@ import {
   formatSleepWindow,
   formatSyncStatus,
   goalProgress,
+  MFP_LINK_DATE,
   missingCaloriesEatenNote,
 } from "./format";
 
@@ -98,5 +103,21 @@ describe("sync status", () => {
   it("asks for setup when the source has never synced", () => {
     expect(formatSyncStatus(null)).toBe("Setup required");
     expect(formatSyncStatus(undefined)).toBe("Setup required");
+  });
+});
+
+describe("MFP_LINK_DATE", () => {
+  it("matches the date in the latest published.daily_calories view", () => {
+    const migrations = join(
+      dirname(fileURLToPath(import.meta.url)),
+      "../../../supabase/migrations",
+    );
+    const view = readdirSync(migrations)
+      .sort()
+      .map((name) => readFileSync(join(migrations, name), "utf8"))
+      .filter((sql) => /create (or replace )?view published\.daily_calories/.test(sql))
+      .at(-1);
+
+    expect(view?.match(/metrics\.day >= date '([\d-]+)'/)?.[1]).toBe(MFP_LINK_DATE);
   });
 });

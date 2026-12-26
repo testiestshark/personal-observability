@@ -71,7 +71,15 @@ the `[api]` block, start, run `bunx supabase migration up --local`, restore the 
 ### The public site's read path
 
 Decided in [ADR 0002](adr/0002-public-site-reads-owner-run-views.md). The public site reads
-only from views in the `published` schema. The first is `published.daily_steps` (#177).
+only from views in the `published` schema:
+
+- `published.daily_steps` (#177): steps.
+- `published.daily_calories` (#180): Calories eaten, Calories expended and the Calorie goal,
+  one row per Local day Garmin has a row for, and whether it is an **Untracked food day**
+  (`CONTEXT.md`). The view works the flag out from the last Garmin **Worker run**, whose time
+  stays private.
+
+How it works:
 
 - **The views** list their columns, join to the published owner and run with their owner's
   rights. `anon` holds `USAGE` on the schema and `SELECT` on each view, and nothing else.
@@ -134,8 +142,12 @@ For the unpublished days migration (#178), repeat steps 1 and 2, and also run
 `scripts/verify-unpublished-days-rls.sql`. Until it is applied, the day view says it can't
 tell whether a day is published, and no day is hidden.
 
-Until step 3, `/` says that steps can't be shown; between steps 3 and 4 it says none are
-published yet.
+For the daily calories migration (#180), repeat steps 1 and 2. If step 4 is already done,
+its values are public as soon as the migration is applied, so check the result of step 2
+straight away. Until it is applied, `/` says that calories can't be shown.
+
+Until step 3, `/` says that each section can't be shown; between steps 3 and 4 it says
+nothing is published yet.
 
 ## Environments and sync model
 

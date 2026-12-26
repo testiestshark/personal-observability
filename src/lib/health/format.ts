@@ -66,7 +66,10 @@ export function formatSyncTime(value: string | null | undefined): string | null 
   return `Updated ${londonTime.format(new Date(value))}`;
 }
 
-/** The first London day MyFitnessPal passed food to Garmin. See CONTEXT.md. */
+/**
+ * The first London day MyFitnessPal passed food to Garmin. See CONTEXT.md. The view
+ * published.daily_calories has the same date, and format.test.ts fails if they differ.
+ */
 export const MFP_LINK_DATE = "2026-09-28";
 
 function isMissing(value: number | null | undefined): value is null | undefined {
