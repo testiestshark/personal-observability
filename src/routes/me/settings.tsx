@@ -1,8 +1,9 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 
+import { AuthenticatorSetup } from "@/components/authenticator-setup";
 import { PageHeader, Placeholder, PlaceholderRow } from "@/components/app-shell";
 import { SignOutControls } from "@/components/sign-out-controls";
-import { signOut } from "@/lib/auth/auth.functions";
+import { confirmAuthenticator, signOut, startAuthenticator } from "@/lib/auth/auth.functions";
 import type { SignOutScope } from "@/lib/auth/end-session";
 
 export const Route = createFileRoute("/me/settings")({
@@ -36,12 +37,18 @@ function Settings() {
     return result;
   }
 
+  async function handleConfirm(code: string) {
+    const result = await confirmAuthenticator({ data: { code } });
+    if (!result.error) await router.invalidate();
+    return result;
+  }
+
   return (
     <>
       <PageHeader
         eyebrow="Settings"
         title="How this behaves"
-        subtitle="Nothing is configurable yet — placeholders only."
+        subtitle="Your account and how you sign in. The rest is still placeholders."
       />
 
       <div className="grid gap-4">
@@ -52,6 +59,12 @@ function Settings() {
           </div>
           <SignOutControls onSignOut={handleSignOut} />
         </section>
+
+        <AuthenticatorSetup
+          isSetUp={user?.hasAuthenticator ?? false}
+          onStart={() => startAuthenticator()}
+          onConfirm={handleConfirm}
+        />
 
         <section className="rounded-xl border border-border bg-card p-4">
           <h2 className="text-sm font-medium">Preferences</h2>

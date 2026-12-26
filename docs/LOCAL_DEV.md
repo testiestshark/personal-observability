@@ -16,8 +16,8 @@ and the address (and QR code) for a phone on the same Wi-Fi. On the login page, 
 3. Applies migrations this worktree has that the local database lacks. It never resets
    the database.
 4. If the local database has no rows, pulls a copy of the hosted data (see below).
-5. Makes sure the dev account exists and has the dev password, and makes it the
-   published owner, so the public site at `/` shows its data.
+5. Makes sure the dev account exists, has the dev password and has no authenticator, and
+   makes it the published owner, so the public site at `/` shows its data.
 6. Takes over port 8080 from any dev server already running, so the phone address is
    always the same, and starts Vite.
 

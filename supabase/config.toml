@@ -17,3 +17,8 @@ project_id = "personal_observability"
 [api]
 schemas = ["public", "graphql_public", "weather", "published"]
 extra_search_path = ["public", "extensions"]
+
+# Off by default locally, on by default on hosted. Read only when the stack starts.
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true

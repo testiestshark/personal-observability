@@ -3,35 +3,6 @@
 // browser, drops cookies when they expire.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-type CookieOptions = {
-  maxAge?: number;
-  httpOnly?: boolean;
-  secure?: boolean;
-  sameSite?: string;
-  path?: string;
-};
-
-class Device {
-  private jar = new Map<string, { value: string; expiresAt: number; options: CookieOptions }>();
-
-  set(name: string, value: string, options: CookieOptions) {
-    const expiresAt = Date.now() + (options.maxAge ?? Infinity) * 1000;
-    this.jar.set(name, { value, expiresAt, options });
-  }
-
-  private live() {
-    return [...this.jar].filter(([, cookie]) => cookie.expiresAt > Date.now());
-  }
-
-  cookies() {
-    return Object.fromEntries(this.live().map(([name, { value }]) => [name, value]));
-  }
-
-  cookieOptions() {
-    return this.live().map(([, { options }]) => options);
-  }
-}
-
 const request = vi.hoisted(() => ({ device: null as unknown }));
 const currentDevice = () => request.device as Device;
 
@@ -42,59 +13,13 @@ vi.mock("@tanstack/react-start/server", () => ({
   setResponseHeader: () => {},
 }));
 
+import { AuthServer, Device, OWNER as USER, type CookieOptions } from "@/test/auth-server";
+
 import { endSession } from "./end-session";
 import { createSupabaseRequestClient } from "./supabase-request.server";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
-const USER = { id: "owner", email: "me@example.com" };
-
-/** Hourly access tokens and refresh tokens with no expiry of their own, as Supabase has. */
-class AuthServer {
-  private sessions = new Set<string>();
-  private issued = 0;
-  logoutFails = false;
-  user: object = USER;
-
-  private grant(session: string) {
-    return Response.json({
-      access_token: `${session}.${++this.issued}`,
-      refresh_token: session,
-      token_type: "bearer",
-      expires_in: 3600,
-      expires_at: Math.floor(Date.now() / 1000) + 3600,
-      user: this.user,
-    });
-  }
-
-  fetch = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
-    const url = new URL(input instanceof Request ? input.url : input);
-    const bearer = new Headers(init?.headers).get("Authorization")?.replace("Bearer ", "");
-    const session = bearer?.split(".")[0] ?? "";
-
-    if (url.pathname === "/auth/v1/token") {
-      if (url.searchParams.get("grant_type") === "password") {
-        const started = `session-${++this.issued}`;
-        this.sessions.add(started);
-        return this.grant(started);
-      }
-      const { refresh_token } = JSON.parse(String(init?.body)) as { refresh_token: string };
-      if (this.sessions.has(refresh_token)) return this.grant(refresh_token);
-      return Response.json({ code: "refresh_token_not_found", message: "gone" }, { status: 400 });
-    }
-    if (url.pathname === "/auth/v1/user" || url.pathname === "/auth/v1/logout") {
-      if (!this.sessions.has(session)) {
-        return Response.json({ code: "session_not_found", message: "gone" }, { status: 403 });
-      }
-      if (url.pathname === "/auth/v1/user") return Response.json(this.user);
-      if (this.logoutFails) return Response.json({ message: "broken" }, { status: 500 });
-      if (url.searchParams.get("scope") === "local") this.sessions.delete(session);
-      else this.sessions.clear();
-      return new Response(null, { status: 204 });
-    }
-    throw new Error(`Unexpected request to ${url.href}`);
-  };
-}
 
 let server: AuthServer;
 
