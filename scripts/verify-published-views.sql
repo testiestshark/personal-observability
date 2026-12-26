@@ -351,12 +351,13 @@ values
   (current_setting('test.owner_id')::uuid, '1900-02-06', 1, 29000, null, null, 'garmin', 'garmin_connect_unofficial'),
   (current_setting('test.other_id')::uuid, '1900-02-03', 1, 99, 99, 99, 'garmin', 'garmin_connect_unofficial');
 
--- 3 February has only a weight and 5 February has everything. The other user hides
--- 1 February, which must change nothing.
+-- 3 February has only a weight, 5 February everything and 6 February only a Garmin
+-- reading. The other user hides 1 February, which must change nothing.
 insert into public.unpublished_days (user_id, day)
 values
   (current_setting('test.owner_id')::uuid, '1900-02-03'),
   (current_setting('test.owner_id')::uuid, '1900-02-05'),
+  (current_setting('test.owner_id')::uuid, '1900-02-06'),
   (current_setting('test.other_id')::uuid, '1900-02-01');
 
 create function pg_temp.published_health() returns text language sql as $$
@@ -372,7 +373,7 @@ set local role anon;
 do $$
 begin
   if pg_temp.published_health() is distinct from
-     '1900-02-01=80/27000/52/51.5, 1900-02-02=-/-/53/-, 1900-02-06=-/29000/-/-' then
+     '1900-02-01=80/27000/52/51.5, 1900-02-02=-/-/53/-' then
     raise exception 'health readings are not as expected with days hidden: %',
       pg_temp.published_health();
   end if;

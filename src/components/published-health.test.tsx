@@ -24,6 +24,7 @@ describe("PublishedHealth", () => {
     const row = screen.getByRole("listitem");
     // 25 October is the day the clocks go back: the label must not slip a day.
     expect(row).toHaveTextContent(formatDayLabel("2026-10-25"));
+    expect(row).toHaveTextContent("25 Oct");
     expect(reading(row, "Weight")).toMatch(/^82\.\d kg$/);
     expect(reading(row, "Sleep")).toBe("7h 30m");
     expect(reading(row, "Resting heart rate")).toBe("52 bpm");

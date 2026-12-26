@@ -130,7 +130,7 @@ How it works:
    ```
 
 5. Check through the API, with the hosted URL and publishable key from `.env.production`.
-   The first call returns steps; the second returns `42501 permission denied for table`.
+   The first call returns steps (`daily_health` works the same way); the second returns `42501 permission denied for table`.
 
    ```powershell
    curl.exe -H "apikey: <publishable key>" -H "Accept-Profile: published" "<url>/rest/v1/daily_steps?limit=1"
@@ -145,8 +145,8 @@ For the daily health migration (#179), repeat steps 1 and 2. If step 4 is alread
 its readings are public as soon as the migration is applied, so check the result of step 2
 straight away. Until it is applied, `/` says that health readings can't be shown.
 
-Until step 3, `/` says that steps can't be shown; between steps 3 and 4 it says none are
-published yet.
+Until step 3, `/` says that each section can't be shown; between steps 3 and 4 it says
+nothing is published yet.
 
 ## Environments and sync model
 

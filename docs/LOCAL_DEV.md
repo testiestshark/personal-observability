@@ -97,5 +97,7 @@ Then disable the Public `bun.exe` and `node.exe` rules in Windows Defender Firew
 - **The public page says steps or health readings can't be shown.** The local API reads its list of exposed
   schemas only when it starts, so a stack that was already running does not serve
   `published`. Run `bunx supabase stop`, then `bun run local`. The data is kept.
+  If only one section can't be shown, its migration was not applied: see the entry above
+  about migrations from another branch.
 - **Phone shows nothing.** Check both devices are on the same Wi-Fi, then see the
   firewall section above. Guest networks often block devices from seeing each other.
