@@ -4,6 +4,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+import { endSession, SIGN_OUT_SCOPES, type SignOutResult, type SignOutScope } from "./end-session";
 import { SIGNUP_CLOSED_MESSAGE, SIGNUP_ENABLED } from "./signup-policy";
 
 export type AuthUser = {
@@ -119,8 +120,11 @@ export const signUp = createServerFn({ method: "POST" })
     return { error: null, needsEmailConfirmation: result.session === null };
   });
 
-export const signOut = createServerFn({ method: "POST" }).handler(async (): Promise<void> => {
-  const { createSupabaseRequestClient } = await import("./supabase-request.server");
-  const supabase = createSupabaseRequestClient();
-  await supabase.auth.signOut();
-});
+export const signOut = createServerFn({ method: "POST" })
+  .validator((data: { scope: SignOutScope }) =>
+    z.object({ scope: z.enum(SIGN_OUT_SCOPES) }).parse(data),
+  )
+  .handler(async ({ data }): Promise<SignOutResult> => {
+    const { createSupabaseRequestClient } = await import("./supabase-request.server");
+    return endSession(createSupabaseRequestClient(), data.scope);
+  });

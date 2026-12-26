@@ -1,9 +1,9 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
 
 import { PageHeader, Placeholder, PlaceholderRow } from "@/components/app-shell";
-import { Button } from "@/components/ui/button";
+import { SignOutControls } from "@/components/sign-out-controls";
 import { signOut } from "@/lib/auth/auth.functions";
+import type { SignOutScope } from "@/lib/auth/end-session";
 
 export const Route = createFileRoute("/me/settings")({
   head: () => ({
@@ -26,17 +26,14 @@ export const Route = createFileRoute("/me/settings")({
 function Settings() {
   const router = useRouter();
   const { user } = Route.useRouteContext();
-  const [signingOut, setSigningOut] = useState(false);
 
-  async function handleSignOut() {
-    setSigningOut(true);
-    try {
-      await signOut();
+  async function handleSignOut(scope: SignOutScope) {
+    const result = await signOut({ data: { scope } });
+    if (!result.error) {
       await router.invalidate();
       await router.navigate({ to: "/login" });
-    } finally {
-      setSigningOut(false);
     }
+    return result;
   }
 
   return (
@@ -53,15 +50,7 @@ function Settings() {
           <div className="mt-2">
             <PlaceholderRow label="Signed in as" value={user?.email ?? "—"} />
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            className="mt-3"
-            onClick={handleSignOut}
-            disabled={signingOut}
-          >
-            {signingOut ? "Signing out…" : "Sign out"}
-          </Button>
+          <SignOutControls onSignOut={handleSignOut} />
         </section>
 
         <section className="rounded-xl border border-border bg-card p-4">
