@@ -101,33 +101,65 @@ def _text(value: Any) -> str | None:
     return value.strip() if isinstance(value, str) and value.strip() else None
 
 
+def _is_list_of_dicts(value: Any) -> bool:
+    return isinstance(value, list) and all(isinstance(item, dict) for item in value)
+
+
+def _rejection_reason(workout: Any) -> str | None:
+    """Why the workout must not be written, or None if it can be.
+
+    Writing a workout replaces its stored exercises and sets, so one whose lists cannot
+    be read would wipe them. An empty list is a real answer and is fine.
+    """
+    if not isinstance(workout, dict):
+        return "the event has no workout"
+    if not _text(workout.get("id")):
+        return "the workout has no id"
+    if not _instant(workout.get("start_time")):
+        return "no readable start_time"
+    if not isinstance(workout.get("exercises"), list):
+        return "no readable exercises list"
+    for exercise in workout["exercises"]:
+        if not isinstance(exercise, dict) or not _is_list_of_dicts(exercise.get("sets")):
+            return "an exercise has no readable sets list"
+    return None
+
+
 def _sets(workout: dict[str, Any]) -> list[dict[str, Any]]:
-    exercises = workout.get("exercises")
-    if not isinstance(exercises, list):
-        return []
-    sets: list[dict[str, Any]] = []
-    for exercise in exercises:
-        if not isinstance(exercise, dict) or not isinstance(exercise.get("sets"), list):
-            continue
-        sets.extend(item for item in exercise["sets"] if isinstance(item, dict))
-    return sets
+    return [item for exercise in workout["exercises"] for item in exercise["sets"]]
 
 
-def _missing_set_fields(workout: Any) -> list[str]:
-    """The totals fields that no set of the workout carries; none if it has no sets."""
-    sets = _sets(workout) if isinstance(workout, dict) else []
-    if not sets:
-        return []
-    return [name for name in TOTALS_FIELDS if not any(name in item for item in sets)]
+def _working_sets(sets: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [item for item in sets if item.get("type") != "warmup"]
 
 
-def _in_hevy_order(items: Any) -> list[dict[str, Any]]:
-    """The dict items of a Hevy list, ordered by their `index` (list order if absent)."""
-    if not isinstance(items, list):
-        return []
-    entries = [item for item in items if isinstance(item, dict)]
+def _readable(name: str, item: dict[str, Any]) -> bool:
+    """Whether a totals field the set carries has a value the worker understands."""
+    if name == "type":
+        return _text(item[name]) is not None
+    return item[name] is None or _number(item[name]) is not None
+
+
+def _unusable_set_fields(workout: dict[str, Any]) -> list[str]:
+    """The totals fields that the workout's totals cannot be built from.
+
+    A field is unusable when no set carries it, or any set carries a value that cannot
+    be read. Only working sets are judged on weight and reps, as warmups add to neither.
+    """
+    sets = _sets(workout)
+    unusable = []
+    for name in TOTALS_FIELDS:
+        counted = sets if name == "type" else _working_sets(sets)
+        carrying = [item for item in counted if name in item]
+        if (counted and not carrying) or not all(_readable(name, item) for item in carrying):
+            unusable.append(name)
+    return unusable
+
+
+def _in_hevy_order(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A Hevy list ordered by its items' `index` (list order if absent)."""
     return sorted(
-        entries,
+        items,
         key=lambda item: (
             item["index"]
             if isinstance(item.get("index"), int) and not isinstance(item["index"], bool)
@@ -156,7 +188,7 @@ def _planned_set(position: int, item: dict[str, Any]) -> dict[str, Any]:
 def _planned_exercises(workout: dict[str, Any]) -> list[dict[str, Any]]:
     """Exercises and sets with gap-free positions; `set.index` restarts per exercise."""
     exercises: list[dict[str, Any]] = []
-    for position, exercise in enumerate(_in_hevy_order(workout.get("exercises"))):
+    for position, exercise in enumerate(_in_hevy_order(workout["exercises"])):
         superset_id = exercise.get("superset_id")
         exercises.append({
             "position": position,
@@ -170,29 +202,24 @@ def _planned_exercises(workout: dict[str, Any]) -> list[dict[str, Any]]:
             ),
             "sets": [
                 _planned_set(set_position, item)
-                for set_position, item in enumerate(_in_hevy_order(exercise.get("sets")))
+                for set_position, item in enumerate(_in_hevy_order(exercise["sets"]))
             ],
         })
     return exercises
 
 
 def _fitness_activity(
-    workout: Any, missing: list[str], user_id: str, synced_at: str
-) -> dict[str, Any] | None:
-    if not isinstance(workout, dict):
-        return None
-    external_id = _text(workout.get("id"))
-    started = _instant(workout.get("start_time"))
-    if not external_id or not started:
-        return None
-
+    workout: dict[str, Any], user_id: str, synced_at: str
+) -> tuple[dict[str, Any], list[str]]:
+    """The row for a workout with no `_rejection_reason`, and its unusable set fields."""
+    started = _instant(workout["start_time"])
     ended = _instant(workout.get("end_time"))
     duration = (ended - started).total_seconds() if ended else None
     if duration is not None and duration < 0:
         duration = None
 
     sets = _sets(workout)
-    working_sets = [item for item in sets if item.get("type") != "warmup"]
+    working_sets = _working_sets(sets)
     total_reps = 0.0
     total_volume = 0.0
     for item in working_sets:
@@ -203,16 +230,17 @@ def _fitness_activity(
             if weight is not None:
                 total_volume += weight * reps
 
-    # A total built from a field no set carries is unknown, and a stored 0 would hide that.
-    active_sets_known = "type" not in missing
-    reps_known = active_sets_known and "reps" not in missing
-    volume_known = reps_known and "weight_kg" not in missing
+    unusable = _unusable_set_fields(workout)
+    # A total built from an unusable field is unknown, and a stored number would hide that.
+    active_sets_known = "type" not in unusable
+    reps_known = active_sets_known and "reps" not in unusable
+    volume_known = reps_known and "weight_kg" not in unusable
 
-    return {
+    row = {
         "user_id": user_id,
         "source": SOURCE,
         "provider": PROVIDER,
-        "external_id": external_id,
+        "external_id": _text(workout["id"]),
         "activity_name": _text(workout.get("title")),
         "activity_type": ACTIVITY_TYPE,
         "local_day": started.astimezone(LONDON).date().isoformat(),
@@ -228,6 +256,31 @@ def _fitness_activity(
         "synced_at": synced_at,
         "exercises": _planned_exercises(workout),
     }
+    return row, unusable
+
+
+def _operation(event: Any, user_id: str, synced_at: str) -> dict[str, Any]:
+    """The one operation a Hevy event asks for; a `reject` if it cannot be used."""
+    kind = event.get("type") if isinstance(event, dict) else None
+    if kind == "updated":
+        workout = event.get("workout")
+        if reason := _rejection_reason(workout):
+            external_id = _text(workout.get("id")) if isinstance(workout, dict) else None
+            return {"op": "reject", "external_id": external_id, "reason": reason}
+        row, unusable = _fitness_activity(workout, user_id, synced_at)
+        return {"op": "replace", "activity": row, "unusable_fields": unusable}
+    if kind == "deleted":
+        external_id = _text(event.get("id"))
+        if external_id:
+            return {"op": "delete", "external_id": external_id}
+        return {"op": "reject", "external_id": None, "reason": "the deleted event has no id"}
+    return {"op": "reject", "external_id": None, "reason": "unknown event type"}
+
+
+def _external_id(operation: dict[str, Any]) -> str | None:
+    if operation["op"] == "replace":
+        return operation["activity"]["external_id"]
+    return operation["external_id"]
 
 
 def plan_operations(
@@ -241,42 +294,25 @@ def plan_operations(
     Hevy lists events newest first, so they are applied oldest first: a delete
     after an update wins, and so does an update after a delete. A workout that
     repeats keeps only its latest operation. An `updated` event becomes
-    `{"op": "replace", "activity": row, "missing_fields": names}`, where the names are
-    set fields no set of the workout carries, and a `deleted` event becomes
-    `{"op": "delete", "external_id": id}`. The local day is the London calendar
-    day of `start_time`, never `created_at`: most of the history shares one
-    bulk-import creation time.
+    `{"op": "replace", "activity": row, "unusable_fields": names}`, where the names are
+    set fields the totals could not be built from, and a `deleted` event becomes
+    `{"op": "delete", "external_id": id}`. An event the worker cannot use becomes
+    `{"op": "reject", "external_id": id or None, "reason": text}`: nothing is written,
+    and the run fails rather than losing a workout unnoticed. The local day is the
+    London calendar day of `start_time`, never `created_at`: most of the history
+    shares one bulk-import creation time.
     """
     if not isinstance(events, list):
         raise SyncError("Hevy returned an unexpected workout events response.")
 
-    latest: dict[str, dict[str, Any]] = {}
-    for event in reversed(events):
-        if not isinstance(event, dict):
-            continue
-        if event.get("type") == "updated":
-            workout = event.get("workout")
-            missing = _missing_set_fields(workout)
-            row = _fitness_activity(workout, missing, user_id, synced_at)
-            if row:
-                operation = {
-                    "op": "replace",
-                    "activity": row,
-                    "missing_fields": missing,
-                }
-                external_id = row["external_id"]
-            else:
-                continue
-        elif event.get("type") == "deleted":
-            external_id = _text(event.get("id"))
-            if not external_id:
-                continue
-            operation = {"op": "delete", "external_id": external_id}
-        else:
-            continue
+    latest: dict[str | int, dict[str, Any]] = {}
+    for number, event in enumerate(reversed(events)):
+        operation = _operation(event, user_id, synced_at)
+        # An event that names no workout repeats nothing, so its number keeps it apart.
+        key = _external_id(operation) or number
         # Re-insert so the surviving operation sits at its own event's position.
-        latest.pop(external_id, None)
-        latest[external_id] = operation
+        latest.pop(key, None)
+        latest[key] = operation
 
     return list(latest.values())
 
@@ -596,25 +632,29 @@ def apply_operations(
 ) -> ApplyResult:
     """Write planned operations in order. One bad workout must not hold back the rest.
 
-    A workout with missing set fields is still written, with unknown totals, but
-    counts as a failure so the run reports it.
+    A workout with unusable set fields is still written, with unknown totals, but
+    counts as a failure so the run reports it. A rejected event writes nothing, so
+    what was stored earlier stays, and is a failure too.
     """
     result = ApplyResult()
     for done, operation in enumerate(operations, start=1):
+        external_id = _external_id(operation)
         try:
-            if operation["op"] == "replace":
+            if operation["op"] == "reject":
+                subject = f"workout {external_id}" if external_id else "a Hevy event"
+                result.failures.append(f"{subject}: not stored; {operation['reason']}")
+            elif operation["op"] == "replace":
                 supabase.replace_workout(operation["activity"], session)
                 result.replaced += 1
-                if missing := operation.get("missing_fields"):
+                if unusable := operation.get("unusable_fields"):
                     result.failures.append(
-                        f"workout {operation['activity']['external_id']}: "
-                        f"stored with unknown totals; no set has {', '.join(missing)}"
+                        f"workout {external_id}: "
+                        f"stored with unknown totals; missing or unreadable: {', '.join(unusable)}"
                     )
             else:
-                supabase.delete_activity(operation["external_id"], session)
+                supabase.delete_activity(external_id, session)
                 result.deleted += 1
         except SyncError as error:
-            external_id = operation.get("external_id") or operation["activity"]["external_id"]
             result.failures.append(f"workout {external_id}: {error}")
         if progress and (done % every == 0 or done == len(operations)):
             progress(f"Wrote {done} of {len(operations)} workout(s).")
@@ -627,8 +667,8 @@ def run_sync(
     """Apply the last window of Hevy events, then stamp the heartbeat.
 
     The heartbeat is written only after every operation succeeded, so a failed
-    run (revoked key, lapsed Pro, a rejected write, a set field Hevy no longer
-    sends) leaves the time stale.
+    run (revoked key, lapsed Pro, a rejected write, data the worker cannot
+    read) leaves the time stale.
     """
     user_id = SupabaseSession._user_id(session)
     events = hevy.workout_events(sync_since(now))

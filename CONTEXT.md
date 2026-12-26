@@ -86,7 +86,7 @@ One completed scheduled pull of a source (Garmin, Hevy or GitHub) into the app. 
 _Avoid_: Sync (alone, when the watch could be meant), update, refresh
 
 **Failed run**:
-A **Worker run** that could not fetch or store a dataset the source is the only route to, such as Garmin's daily summary or its activities, or a Hevy workout. It is failed even if it stored everything else. A workout stored without a **Set** field its totals need also fails the run. Data that only decorates a record, such as splits or **Run weather**, is retried later and never fails a run.
+A **Worker run** that could not fetch or store a dataset the source is the only route to, such as Garmin's daily summary or its activities, or a Hevy workout. It is failed even if it stored everything else. A workout stored without a readable **Set** field its totals need also fails the run. Data that only decorates a record, such as splits or **Run weather**, is retried later and never fails a run.
 _Avoid_: Partial run, partial success
 
 **Device sync**:
