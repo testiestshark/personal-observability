@@ -1,18 +1,26 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { PublishedCalories } from "@/components/published-calories";
 import { PublishedHealth } from "@/components/published-health";
 import { PublishedSteps } from "@/components/published-steps";
 import { publicPageHeaders } from "@/lib/public-site/cache";
+import { getPublishedCalories } from "@/lib/public-site/published-calories.functions";
 import { getPublishedHealth } from "@/lib/public-site/published-health.functions";
 import { getPublishedSteps } from "@/lib/public-site/published-steps.functions";
 
 export const Route = createFileRoute("/")({
   loader: async () => {
-    const [steps, health] = await Promise.all([getPublishedSteps(), getPublishedHealth()]);
-    return { steps, health };
+    const [steps, health, calories] = await Promise.all([
+      getPublishedSteps(),
+      getPublishedHealth(),
+      getPublishedCalories(),
+    ]);
+    return { steps, health, calories };
   },
   headers: ({ loaderData }) =>
-    publicPageHeaders(loaderData?.steps != null && loaderData.health != null),
+    publicPageHeaders(
+      loaderData?.steps != null && loaderData.health != null && loaderData.calories != null,
+    ),
   head: () => ({
     meta: [
       { title: "Personal Observability" },
@@ -24,7 +32,7 @@ export const Route = createFileRoute("/")({
 
 /** The public site. Anyone can open it, so it loads only from published views. */
 function PublicHome() {
-  const { steps, health } = Route.useLoaderData();
+  const { steps, health, calories } = Route.useLoaderData();
 
   return (
     <main className="min-h-screen bg-background px-5 py-12 text-foreground">
@@ -35,6 +43,7 @@ function PublicHome() {
         </p>
         <PublishedSteps days={steps} />
         <PublishedHealth days={health} />
+        <PublishedCalories days={calories} />
       </div>
     </main>
   );

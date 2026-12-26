@@ -77,6 +77,10 @@ only from views in the `published` schema:
 - `published.daily_health` (#179): weight, sleep duration, resting heart rate and VO2 max,
   one row per Local day that has any of them. Weight goes on the Local day of its weigh-in
   time, and the earliest weigh-in of a day wins. When the owner slept and woke is private.
+- `published.daily_calories` (#180): Calories eaten, Calories expended and the Calorie goal,
+  one row per Local day Garmin has a row for, and whether it is an **Untracked food day**
+  (`CONTEXT.md`). The view works the flag out from the last successful Garmin **Worker run** and when
+  the day was fetched; both times stay private.
 
 How it works:
 
@@ -130,7 +134,7 @@ How it works:
    ```
 
 5. Check through the API, with the hosted URL and publishable key from `.env.production`.
-   The first call returns steps (`daily_health` works the same way); the second returns `42501 permission denied for table`.
+   The first call returns steps (`daily_health` and `daily_calories` work the same way); the second returns `42501 permission denied for table`.
 
    ```powershell
    curl.exe -H "apikey: <publishable key>" -H "Accept-Profile: published" "<url>/rest/v1/daily_steps?limit=1"
@@ -144,6 +148,10 @@ tell whether a day is published, and no day is hidden.
 For the daily health migration (#179), repeat steps 1 and 2. If step 4 is already done,
 its readings are public as soon as the migration is applied, so check the result of step 2
 straight away. Until it is applied, `/` says that health readings can't be shown.
+
+For the daily calories migration (#180), repeat steps 1 and 2. If step 4 is already done,
+its values are public as soon as the migration is applied, so check the result of step 2
+straight away. Until it is applied, `/` says that calories can't be shown.
 
 Until step 3, `/` says that each section can't be shown; between steps 3 and 4 it says
 nothing is published yet.
