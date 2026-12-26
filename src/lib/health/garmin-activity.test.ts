@@ -7,7 +7,6 @@ import {
   garminActivityHeader,
   garminActivitySections,
   garminSplits,
-  humaniseTrainingEffectLabel,
   isFootActivity,
   SPLIT_BAR_MIN_SHARE,
   type GarminSection,
@@ -43,13 +42,11 @@ const run: GarminActivityDetail = {
   normalizedPowerWatts: null,
   aerobicTrainingEffect: null,
   anaerobicTrainingEffect: null,
-  trainingLoad: null,
-  trainingEffectLabel: null,
   laps: [],
   weather: null,
 };
 
-/** A run with every secondary metric the worker stores today (power and load stay null). */
+/** A run with every secondary metric the worker stores today (power stays null). */
 const fullRun: GarminActivityDetail = {
   ...run,
   movingDurationSeconds: 1_740,
@@ -63,7 +60,6 @@ const fullRun: GarminActivityDetail = {
   maximumCadenceSpm: 181,
   aerobicTrainingEffect: 3.24,
   anaerobicTrainingEffect: 0.5,
-  trainingEffectLabel: "AEROBIC_BASE",
 };
 
 function sectionTitles(activity: GarminActivityDetail): string[] {
@@ -227,23 +223,6 @@ describe("garminActivityHeader", () => {
   });
 });
 
-describe("humaniseTrainingEffectLabel", () => {
-  it("turns Garmin's upper-case key into a sentence", () => {
-    expect(humaniseTrainingEffectLabel("AEROBIC_BASE")).toBe("Aerobic base");
-    expect(humaniseTrainingEffectLabel("TEMPO")).toBe("Tempo");
-    expect(humaniseTrainingEffectLabel("ANAEROBIC_CAPACITY")).toBe("Anaerobic capacity");
-  });
-
-  it("keeps a word with a digit in capitals, so VO2MAX is not read as Vo2max", () => {
-    expect(humaniseTrainingEffectLabel("VO2MAX")).toBe("VO2MAX");
-  });
-
-  it("is null for a missing or blank label", () => {
-    expect(humaniseTrainingEffectLabel(null)).toBeNull();
-    expect(humaniseTrainingEffectLabel("  ")).toBeNull();
-  });
-});
-
 describe("garminActivitySections", () => {
   it("has no sections for a run with no secondary metrics, except the calories it does have", () => {
     // `run` carries calories, which is part of Effort; everything else is null.
@@ -364,34 +343,23 @@ describe("garminActivitySections", () => {
   });
 
   describe("Training effect", () => {
-    it("shows aerobic and anaerobic to one decimal, with the humanised label", () => {
+    it("shows aerobic and anaerobic to one decimal", () => {
       expect(rowsOf(fullRun, "Training effect")).toEqual([
         ["Aerobic", "3.2"],
         ["Anaerobic", "0.5"],
-        ["Primary benefit", "Aerobic base"],
       ]);
     });
 
     it("pads a whole value to one decimal", () => {
       const whole = { ...fullRun, aerobicTrainingEffect: 4, anaerobicTrainingEffect: 0 };
-      expect(rowsOf(whole, "Training effect").slice(0, 2)).toEqual([
+      expect(rowsOf(whole, "Training effect")).toEqual([
         ["Aerobic", "4.0"],
         ["Anaerobic", "0.0"],
       ]);
     });
 
-    it("shows the label alone when the values are null", () => {
-      const labelOnly = { ...fullRun, aerobicTrainingEffect: null, anaerobicTrainingEffect: null };
-      expect(rowsOf(labelOnly, "Training effect")).toEqual([["Primary benefit", "Aerobic base"]]);
-    });
-
-    it("is absent when the values and the label are all null", () => {
-      const none = {
-        ...fullRun,
-        aerobicTrainingEffect: null,
-        anaerobicTrainingEffect: null,
-        trainingEffectLabel: null,
-      };
+    it("is absent when both are null", () => {
+      const none = { ...fullRun, aerobicTrainingEffect: null, anaerobicTrainingEffect: null };
       expect(sectionTitles(none)).not.toContain("Training effect");
     });
   });
@@ -447,40 +415,33 @@ describe("garminActivitySections", () => {
     });
   });
 
-  describe("Power and training load", () => {
+  describe("Power", () => {
     const powered: GarminActivityDetail = {
       ...fullRun,
       averagePowerWatts: 245.4,
       maximumPowerWatts: 410,
       normalizedPowerWatts: 262,
-      trainingLoad: 87.6,
     };
 
     it("appears once the worker populates it", () => {
-      expect(rowsOf(powered, "Power and training load")).toEqual([
+      expect(rowsOf(powered, "Power")).toEqual([
         ["Avg power", "245 W"],
         ["Max power", "410 W"],
         ["Normalized power", "262 W"],
-        ["Training load", "88"],
       ]);
     });
 
     it("is the last section", () => {
-      expect(sectionTitles(powered).at(-1)).toBe("Power and training load");
+      expect(sectionTitles(powered).at(-1)).toBe("Power");
     });
 
     it("is absent for a run with none of it, as every real row is today", () => {
-      expect(sectionTitles(fullRun)).not.toContain("Power and training load");
-    });
-
-    it("shows training load alone when there is no power", () => {
-      const loadOnly = { ...fullRun, trainingLoad: 120 };
-      expect(rowsOf(loadOnly, "Power and training load")).toEqual([["Training load", "120"]]);
+      expect(sectionTitles(fullRun)).not.toContain("Power");
     });
 
     it("keeps a recorded zero rather than hiding it as if it were null", () => {
       const zero = { ...fullRun, averagePowerWatts: 0 };
-      expect(rowsOf(zero, "Power and training load")).toEqual([["Avg power", "0 W"]]);
+      expect(rowsOf(zero, "Power")).toEqual([["Avg power", "0 W"]]);
     });
   });
 
