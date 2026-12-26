@@ -1,6 +1,6 @@
 \set ON_ERROR_STOP on
 
--- Verifies the public site's read path (#177, #178, #179, #180, #181, ADR 0002): `anon` can read the views
+-- Verifies the public site's read path (#177, #178, #179, #180, #181, #182, ADR 0002): `anon` can read the views
 -- in `published` and nothing else, and they show only the published owner's rows, minus
 -- the owner's unpublished days.
 -- Run against a Supabase database, local or hosted:
@@ -148,7 +148,15 @@ begin
      'runs.average_power_watts, runs.maximum_power_watts, runs.normalized_power_watts, '
      'runs.aerobic_training_effect, runs.anaerobic_training_effect, runs.temperature_c, '
      'runs.relative_humidity_percent, runs.wind_speed_mph, '
-     'runs.precipitation_mm' then
+     'runs.precipitation_mm, '
+     'workout_exercises.id, workout_exercises.workout_id, workout_exercises.position, '
+     'workout_exercises.title, workout_exercises.notes, workout_exercises.superset_id, '
+     'workout_sets.id, workout_sets.exercise_id, workout_sets.position, workout_sets.type, '
+     'workout_sets.weight_kg, workout_sets.reps, workout_sets.rpe, '
+     'workout_sets.distance_meters, workout_sets.duration_seconds, workout_sets.custom_metric, '
+     'workouts.id, workouts.day, workouts.name, workouts.started_at, '
+     'workouts.duration_seconds, workouts.active_sets, workouts.total_reps, '
+     'workouts.total_volume_kg' then
     raise exception 'published columns are not as expected: %', columns;
   end if;
 end
@@ -232,8 +240,10 @@ begin
   foreach statement in array array[
     'select 1 from public.daily_health_metrics',
     'select 1 from public.weight_entries',
-    'select 1 from public.sync_runs',
     'select 1 from public.fitness_activities',
+    'select 1 from public.fitness_exercises',
+    'select 1 from public.fitness_sets',
+    'select 1 from public.sync_runs',
     'select 1 from public.fitness_activity_laps',
     'select 1 from weather.run_weather',
     'select 1 from publishing.published_owner',
@@ -653,6 +663,111 @@ do $$
 begin
   if exists (select 1 from published.runs) or exists (select 1 from published.run_laps) then
     raise exception 'runs are published with no published owner set';
+  end if;
+end
+$$;
+set local role postgres;
+
+-- Leave the next section a clean slate; laps and weather go with their activity.
+insert into publishing.published_owner (user_id)
+values (current_setting('test.owner_id')::uuid);
+delete from public.fitness_activities
+where user_id in (current_setting('test.owner_id')::uuid, current_setting('test.other_id')::uuid);
+delete from public.unpublished_days
+where user_id in (current_setting('test.owner_id')::uuid, current_setting('test.other_id')::uuid);
+
+-- Workouts (#182), named for whose they are and their day. The owner's Garmin activity is
+-- not a workout. Each has one exercise with one set, both named after it.
+insert into public.fitness_activities
+  (user_id, source, provider, external_id, activity_name, activity_type, local_day, started_at)
+values
+  (current_setting('test.owner_id')::uuid, 'hevy', 'hevy_public_api', 'w1', 'owner-1', 'strength_training', '1900-03-01', '1900-03-01 12:00+00'),
+  -- Starts late on 1 March in UTC, but counts towards 2 March: the stored Local day decides.
+  (current_setting('test.owner_id')::uuid, 'hevy', 'hevy_public_api', 'w2', 'owner-2', 'strength_training', '1900-03-02', '1900-03-01 23:30+00'),
+  (current_setting('test.owner_id')::uuid, 'hevy', 'hevy_public_api', 'w3', 'owner-3', 'strength_training', '1900-03-03', '1900-03-03 12:00+00'),
+  (current_setting('test.owner_id')::uuid, 'garmin', 'garmin_connect_unofficial', 'g1', 'owner-garmin', 'running', '1900-03-01', '1900-03-01 12:00+00'),
+  (current_setting('test.other_id')::uuid, 'hevy', 'hevy_public_api', 'w1', 'other-1', 'strength_training', '1900-03-01', '1900-03-01 12:00+00');
+
+insert into public.fitness_exercises (user_id, fitness_activity_id, position, title)
+select user_id, id, 0, activity_name
+from public.fitness_activities
+where user_id in (current_setting('test.owner_id')::uuid, current_setting('test.other_id')::uuid);
+
+insert into public.fitness_sets (user_id, fitness_exercise_id, position, type, reps)
+select user_id, id, 0, 'normal', right(title, 1)::integer
+from public.fitness_exercises
+where user_id in (current_setting('test.owner_id')::uuid, current_setting('test.other_id')::uuid)
+  and title <> 'owner-garmin';
+
+insert into public.fitness_sets (user_id, fitness_exercise_id, position, type, reps)
+select user_id, id, 0, 'normal', 99
+from public.fitness_exercises
+where user_id = current_setting('test.owner_id')::uuid and title = 'owner-garmin';
+
+-- What each of the three views shows, read on its own so that one leaking a row the
+-- others hide is not masked by a join.
+create function pg_temp.published_workouts() returns text language sql as $$
+  select format('%s | %s | %s',
+    (select string_agg(name, ' ' order by name) from published.workouts),
+    (select string_agg(title, ' ' order by title) from published.workout_exercises),
+    (select string_agg(reps::text, ' ' order by reps) from published.workout_sets))
+$$;
+
+-- All of them with the owner set, and none without.
+set local role anon;
+do $$
+begin
+  if pg_temp.published_workouts() is distinct from
+     'owner-1 owner-2 owner-3 | owner-1 owner-2 owner-3 | 1 2 3' then
+    raise exception 'anon does not see exactly the published owner''s workouts: %',
+      pg_temp.published_workouts();
+  end if;
+end
+$$;
+set local role postgres;
+
+delete from publishing.published_owner;
+set local role anon;
+do $$
+begin
+  if pg_temp.published_workouts() is distinct from ' |  | ' then
+    raise exception 'workouts are published with no published owner set: %',
+      pg_temp.published_workouts();
+  end if;
+end
+$$;
+set local role postgres;
+insert into publishing.published_owner (user_id)
+values (current_setting('test.owner_id')::uuid);
+
+-- Unpublished days for workouts. The other user hides a day of the owner's,
+-- which must change nothing. Hiding 2 March takes that workout, its exercises and its sets.
+insert into public.unpublished_days (user_id, day)
+values
+  (current_setting('test.other_id')::uuid, '1900-03-01'),
+  (current_setting('test.owner_id')::uuid, '1900-03-02');
+
+set local role anon;
+do $$
+begin
+  if pg_temp.published_workouts() is distinct from 'owner-1 owner-3 | owner-1 owner-3 | 1 3' then
+    raise exception 'an unpublished day does not hide exactly its own workouts: %',
+      pg_temp.published_workouts();
+  end if;
+end
+$$;
+set local role postgres;
+
+delete from public.unpublished_days
+where user_id = current_setting('test.owner_id')::uuid and day = '1900-03-02';
+
+set local role anon;
+do $$
+begin
+  if pg_temp.published_workouts() is distinct from
+     'owner-1 owner-2 owner-3 | owner-1 owner-2 owner-3 | 1 2 3' then
+    raise exception 'a republished day''s workouts did not come back: %',
+      pg_temp.published_workouts();
   end if;
 end
 $$;

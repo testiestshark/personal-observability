@@ -1,12 +1,12 @@
 // Which pages open without a session. An allowlist, so a page is private unless
 // it is listed here: a new or mistyped path fails closed. Matching on a "/me"
 // prefix instead would not, because the router ignores case ("/ME/weight").
-const PUBLIC_SITE_PATHS: ReadonlySet<string> = new Set(["/", "/runs"]);
-// One published run. Only an id matches, so a page added under /runs/ is still private.
-const PUBLIC_RUN_PATH = /^\/runs\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const PUBLIC_SITE_PATHS: ReadonlySet<string> = new Set(["/", "/runs", "/workouts"]);
+// One run's or workout's page: exactly one segment below the list, and nothing deeper.
+const PUBLIC_RECORD_PATH = /^\/(runs|workouts)\/[^/]+$/;
 
 function isPublicSitePath(pathname: string): boolean {
-  return PUBLIC_SITE_PATHS.has(pathname) || PUBLIC_RUN_PATH.test(pathname);
+  return PUBLIC_SITE_PATHS.has(pathname) || PUBLIC_RECORD_PATH.test(pathname);
 }
 
 export function isPublicPath(pathname: string): boolean {

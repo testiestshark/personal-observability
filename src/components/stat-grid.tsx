@@ -1,4 +1,4 @@
-/** A card of headline values, each under its label. */
+/** Labelled figures in a card, two or four to a row. */
 export function StatGrid({
   label,
   tiles,

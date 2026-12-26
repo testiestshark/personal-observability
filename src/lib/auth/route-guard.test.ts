@@ -17,8 +17,13 @@ const PRIVATE_PATHS = [
   "/me/weight",
 ];
 
-const RUN_ID = "00000000-0000-4000-8000-000000000000";
-const PUBLIC_SITE_PAGES = ["/", "/runs", `/runs/${RUN_ID}`];
+const PUBLIC_SITE_PATHS = [
+  "/",
+  "/runs",
+  "/runs/00000000-0000-4000-8000-000000000000",
+  "/workouts",
+  "/workouts/00000000-0000-4000-8000-000000000000",
+];
 
 describe("guardRedirect", () => {
   it.each(PRIVATE_PATHS)("sends a signed-out visitor from %s to the login page", (path) => {
@@ -29,7 +34,7 @@ describe("guardRedirect", () => {
     expect(guardRedirect(path, true)).toBeNull();
   });
 
-  it.each(PUBLIC_SITE_PAGES)("opens %s to everyone, signed in or not", (path) => {
+  it.each(PUBLIC_SITE_PATHS)("opens %s to everyone, signed in or not", (path) => {
     expect(guardRedirect(path, false)).toBeNull();
     expect(guardRedirect(path, true)).toBeNull();
   });
@@ -49,9 +54,15 @@ describe("guardRedirect", () => {
     "/login/other",
     "//me",
     "/anything",
-    "/runs/new",
-    `/runs/${RUN_ID}/edit`,
-    `/me/runs/${RUN_ID}`,
+    "/runs/one/edit",
+    "/runs//me",
+    "/me/runs/one",
+    "/runsother",
+    "/workouts/",
+    "/workouts/one/edit",
+    "/workouts//me",
+    "/me/workouts/one",
+    "/workoutsother",
   ])("treats %s as private because it is not listed as public", (path) => {
     expect(guardRedirect(path, false)).toBe("/login");
   });
@@ -67,12 +78,13 @@ describe("homePath", () => {
   it("keeps the owner in the private app and a visitor on the public site", () => {
     expect(homePath("/me/weight")).toBe("/me");
     expect(homePath("/")).toBe("/");
-    expect(homePath(`/runs/${RUN_ID}`)).toBe("/");
+    expect(homePath("/runs/one")).toBe("/");
+    expect(homePath("/workouts/one")).toBe("/");
   });
 });
 
 describe("readsSession", () => {
-  it.each(PUBLIC_SITE_PAGES)("never looks the user up on %s, cached for everyone", (path) => {
+  it.each(PUBLIC_SITE_PATHS)("never looks the user up on %s, which is cached for all", (path) => {
     expect(readsSession(path)).toBe(false);
   });
 

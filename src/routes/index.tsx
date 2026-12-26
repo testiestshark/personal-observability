@@ -41,14 +41,31 @@ function PublicHome() {
         <p className="mt-2 text-sm text-muted-foreground">
           A personal record of training, health and making.
         </p>
-        <p className="mt-4 text-sm">
-          <Link to="/runs" className="font-medium underline underline-offset-4">
-            Runs
-          </Link>
-        </p>
         <PublishedSteps days={steps} />
         <PublishedHealth days={health} />
         <PublishedCalories days={calories} />
+        <section aria-labelledby="published-runs" className="mt-10">
+          <h2 id="published-runs" className="font-display text-xl leading-tight">
+            Runs
+          </h2>
+          <Link
+            to="/runs"
+            className="mt-2 inline-block text-sm text-foreground underline underline-offset-4"
+          >
+            See every run
+          </Link>
+        </section>
+        <section aria-labelledby="published-workouts" className="mt-10">
+          <h2 id="published-workouts" className="font-display text-xl leading-tight">
+            Workouts
+          </h2>
+          <Link
+            to="/workouts"
+            className="mt-2 inline-block text-sm text-foreground underline underline-offset-4"
+          >
+            See every workout
+          </Link>
+        </section>
       </div>
     </main>
   );

@@ -33,6 +33,21 @@ function formatCount(value: number | null): string {
   return value === null ? "—" : value.toLocaleString("en-GB");
 }
 
+/** What a workout's page shows, private or public: the published workout has no more. */
+export type WorkoutDetail = Pick<
+  HevyActivityDetail,
+  | "id"
+  | "name"
+  | "type"
+  | "localDay"
+  | "startedAt"
+  | "durationSeconds"
+  | "activeSets"
+  | "totalReps"
+  | "totalVolumeKg"
+  | "exercises"
+>;
+
 export type WorkoutHeader = {
   title: string;
   /** The stored London day, "YYYY-MM-DD": the back link's target. */
@@ -52,7 +67,7 @@ export type WorkoutHeader = {
  * decided once, in London, by the sync, and the day view filters on the same
  * column, so the back link always lands on the day the card was listed under.
  */
-export function workoutHeader(activity: HevyActivityDetail): WorkoutHeader {
+export function workoutHeader(activity: Omit<WorkoutDetail, "id" | "exercises">): WorkoutHeader {
   return {
     title: activity.name?.trim() || formatActivityType(activity.type),
     localDay: activity.localDay,

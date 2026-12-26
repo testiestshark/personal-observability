@@ -85,6 +85,10 @@ only from views in the `published` schema:
   time and laps. The activity's name is private, because Garmin puts the town in it, and so
   is its Garmin Connect id. The public pages title a run by its type instead. Run weather is
   rounded to what the pages show.
+- `published.workouts`, `published.workout_exercises` and `published.workout_sets` (#182):
+  Hevy workouts with their exercises, sets and per-exercise notes. An exercise or a set is
+  published exactly when its workout is. Hevy's workout and exercise template ids are
+  private; `superset_id`, a small number that only groups exercises, is not.
 
 How it works:
 
@@ -159,6 +163,10 @@ straight away. Until it is applied, `/` says that calories can't be shown.
 
 For the published runs migration (#181), repeat steps 1 and 2. Until it is applied, `/runs`
 says that runs can't be shown.
+
+For the workouts migration (#182), repeat steps 1 and 2. If step 4 is already done, every
+workout is public as soon as the migration is applied, so check the result of step 2
+straight away. Until it is applied, `/workouts` says that workouts can't be shown.
 
 Until step 3, `/` says that each section can't be shown; between steps 3 and 4 it says
 nothing is published yet.
