@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { formatDayLabel } from "@/lib/weight/units";
@@ -18,16 +18,22 @@ const DAY = {
   ],
 };
 
+/** What is listed under an account's name, in order. */
+function detailsOf(account: string) {
+  const group = screen.getByText(account).parentElement as HTMLElement;
+  return within(group)
+    .getAllByRole("definition")
+    .map((detail) => detail.textContent);
+}
+
 describe("PublishedGithub", () => {
   it("shows each account's counts, and the repositories it may name, under the day", () => {
     render(<PublishedGithub days={[DAY]} />);
     // 25 October is the day the clocks go back: the label must not slip a day.
     expect(screen.getByRole("listitem")).toHaveTextContent(formatDayLabel("2026-10-25"));
 
-    const personal = screen.getByText("Personal account").closest("dl > div");
-    expect(personal?.textContent).toBe("Personal account53 commits · 2 reviewsIn o/a, o/b");
-    const work = screen.getByText("Work account").closest("dl > div");
-    expect(work?.textContent).toBe("Work account0");
+    expect(detailsOf("Personal account")).toEqual(["5", "3 commits · 2 reviews", "In o/a, o/b"]);
+    expect(detailsOf("Work account")).toEqual(["0"]);
   });
 
   it("says that GitHub's dates are UTC, unlike the rest of the page", () => {

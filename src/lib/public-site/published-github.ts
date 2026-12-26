@@ -1,7 +1,9 @@
+import type { GithubDetail } from "@/lib/github/making";
+
 /** One account's published counts for one GitHub day, as `published.daily_github` has it. */
 export type PublishedGithubRow = {
   day: string;
-  detail: string;
+  detail: GithubDetail;
   commits: number;
   pull_requests: number;
   reviews: number;
@@ -34,7 +36,7 @@ export const PUBLISHED_GITHUB_ROWS = PUBLISHED_GITHUB_DAYS * 2;
  * What the page calls each account, in page order. The owner's own labels stay private,
  * because one could name an organisation.
  */
-const ACCOUNTS = [
+const ACCOUNTS: { detail: GithubDetail; name: string }[] = [
   { detail: "full", name: "Personal account" },
   { detail: "counts_only", name: "Work account" },
 ];

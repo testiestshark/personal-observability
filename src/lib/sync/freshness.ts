@@ -1,6 +1,9 @@
 const HOUR_MS = 60 * 60 * 1000;
 
-/** How long since a Worker run before a source counts as Stale. See CONTEXT.md. */
+/**
+ * How long since a Worker run before a source counts as Stale. See CONTEXT.md. The
+ * published.daily_github view repeats this limit in SQL: change both together.
+ */
 export const WORKER_STALE_THRESHOLD_MS = 3 * HOUR_MS;
 
 /** How long since a Device sync before the owner is nudged to open the Garmin app. */

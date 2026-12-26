@@ -81,8 +81,7 @@ only from views in the `published` schema:
   and detail level, plus the names of public repositories for the full-detail account.
   Account labels, logins and commit headlines are private. A repository is named only
   while it is stored as public and the GitHub worker has re-checked it in the last 3 hours
-  (`github_accounts.last_synced_at`); otherwise the counts stay and the names go. So a
-  repository made private can still be named until the next hourly run, plus the page cache.
+  (`github_accounts.last_synced_at`); otherwise the counts stay and the names go. So a repository made private can still be named until the next hourly run, or for up to 3 hours if runs are failing, plus the page cache.
 
 How it works:
 

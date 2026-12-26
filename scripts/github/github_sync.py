@@ -566,6 +566,10 @@ def _sync_commits(
     rows = plan_commit_rows(user_id, account_id, repositories, synced_at, first_day, last_day)
     if rows:
         supabase.upsert_commit_rows(rows, session)
+    # One made private since _refresh_repositories ran still has older rows stored as public.
+    private = sorted({row["repo_node_id"] for row in rows if row["repo_is_private"]})
+    if private:
+        supabase.mark_repositories_private(account_id, private, session)
     return len(rows)
 
 

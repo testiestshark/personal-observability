@@ -780,6 +780,14 @@ class RepositoryVisibilityTests(unittest.TestCase):
             sync(supabase, FakeGitHub(rate_limit_after=0))
         self.assertEqual(self.stored(supabase), {"R_1": ("alice/one", True)})
 
+    def test_a_repository_made_private_during_the_run_is_marked_on_its_older_commits_too(self) -> None:
+        supabase = self.supabase_with(("R_1", "alice/one", False))
+        sync(supabase, FakeGitHub(
+            visibility={"R_1": visible("alice/one")},
+            repos=[repo([commit(oid="new")], name="alice/one", private=True)]))
+        self.assertEqual({key[2]: row["repo_is_private"] for key, row in supabase.commits.items()},
+                         {"old": True, "new": True})
+
     def test_a_counts_only_account_never_asks_about_a_repository(self) -> None:
         supabase = self.supabase_with(("R_1", "alice/one", False))
         github = FakeGitHub()

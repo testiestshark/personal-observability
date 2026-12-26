@@ -30,16 +30,16 @@ export function PublishedGithub({ days }: { days: PublishedGithubDay[] | null })
                 </time>
                 <dl className="mt-1.5 grid gap-y-2">
                   {accounts.map(({ name, total, breakdown, repositories }) => (
-                    <div key={name}>
-                      <div className="flex items-baseline justify-between gap-4">
-                        <dt>{name}</dt>
-                        <dd className="font-medium tabular-nums">{total}</dd>
-                      </div>
+                    <div key={name} className="grid grid-cols-[1fr_auto] gap-x-4">
+                      <dt>{name}</dt>
+                      <dd className="font-medium tabular-nums">{total}</dd>
                       {breakdown.length > 0 ? (
-                        <dd className="text-xs text-muted-foreground">{breakdown.join(" · ")}</dd>
+                        <dd className="col-span-2 text-xs text-muted-foreground">
+                          {breakdown.join(" · ")}
+                        </dd>
                       ) : null}
                       {repositories.length > 0 ? (
-                        <dd className="text-xs break-words text-muted-foreground">
+                        <dd className="col-span-2 text-xs break-words text-muted-foreground">
                           In {repositories.join(", ")}
                         </dd>
                       ) : null}
