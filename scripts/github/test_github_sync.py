@@ -16,6 +16,7 @@ from github_sync import (
     COMMITS_QUERY,
     COUNTS_QUERY,
     IDENTITY_QUERY,
+    REPOSITORIES_QUERY,
     TRAILING_DAYS,
     AccountConfig,
     GitHubClient,
@@ -323,6 +324,12 @@ class PlanCommitRowsTests(unittest.TestCase):
         ])
         self.assertEqual(sorted(row["repo_node_id"] for row in rows), ["R_1", "R_2"])
 
+    def test_a_repository_is_private_unless_github_says_it_is_not(self) -> None:
+        # The public site names repositories stored as public, so a missing answer is private.
+        for answer, stored in ((False, False), (True, True), (None, True)):
+            [row] = self.rows([repo([commit()], private=answer)])
+            self.assertIs(row["repo_is_private"], stored, repr(answer))
+
     def test_an_empty_repository_and_null_nodes_are_skipped_not_a_crash(self) -> None:
         empty = repo([], branch=False)
         odd = repo([None, {"oid": None}, {"oid": "x"}, commit(oid="ok")])
@@ -356,8 +363,10 @@ class FakeGitHub:
 
     def __init__(
         self, login="alice", database_id=101, node_id="U_1", counts=None, repos=None,
-        repo_pages=None, histories=None, expiry=EXPIRY, rate_limit_after=None,
+        repo_pages=None, histories=None, expiry=EXPIRY, rate_limit_after=None, visibility=None,
     ):
+        # Repository id -> the node GitHub returns for it now; an id not here is a null node.
+        self.visibility = visibility or {}
         self.rate_limit_after = rate_limit_after
         self.login, self.database_id, self.node_id, self.expiry = login, database_id, node_id, expiry
         self.counts = counts or {}  # "2026-10-10" -> counts_response kwargs
@@ -386,6 +395,8 @@ class FakeGitHub:
             history = self.histories[(variables["repo"], variables["after"])]
             ref = {"target": {"history": history}}
             return {"node": {"defaultBranchRef": ref}}, {}
+        if document == REPOSITORIES_QUERY:
+            return {"nodes": [self.visibility.get(repo_id) for repo_id in variables["ids"]]}, {}
         raise AssertionError("unexpected query sent to GitHub")
 
     def sent(self, document):
@@ -447,6 +458,24 @@ class FakeSupabase:
         self.calls.append("upsert_commit_rows")
         for row in rows:
             self.commits[(row["account_id"], row["repo_node_id"], row["oid"])] = dict(row)
+
+    def stored_repositories(self, account_id, session):
+        self.calls.append("stored_repositories")
+        return sorted({repo_id for acct, repo_id, _oid in self.commits if acct == account_id})
+
+    def _update_repositories(self, account_id, repo_ids, fields):
+        for (acct, repo_id, _oid), row in self.commits.items():
+            if acct == account_id and repo_id in repo_ids:
+                row.update(fields)
+
+    def mark_repositories_private(self, account_id, repo_ids, session):
+        self.calls.append("mark_repositories_private")
+        self._update_repositories(account_id, repo_ids, {"repo_is_private": True})
+
+    def mark_repository_public(self, account_id, repo_id, name, session):
+        self.calls.append("mark_repository_public")
+        self._update_repositories(
+            account_id, [repo_id], {"repo_is_private": False, "repo_name_with_owner": name})
 
     def delete_commits(self, account_id, session):
         self.calls.append("delete_commits")
@@ -681,6 +710,82 @@ class FullAccountCommitTests(unittest.TestCase):
         [acct] = supabase.accounts
         self.assertEqual(supabase.daily_for(acct)[("2026-10-10", "unsplit")], 2)
         self.assertEqual(result.unsplit_days, 1)
+
+
+def visible(name="alice/widgets", private=False):
+    return {"nameWithOwner": name, "isPrivate": private}
+
+
+class RepositoryVisibilityTests(unittest.TestCase):
+    """The public site names public repositories, so every run re-checks every stored one."""
+
+    def supabase_with(self, *repos):
+        """One old commit per (repository id, name, is private), far outside the window."""
+        supabase = FakeSupabase([stored_account(last_synced_at="2026-10-10T11:00:00+00:00")])
+        for repo_id, name, private in repos:
+            supabase.commits[("acct-9", repo_id, "old")] = {
+                "account_id": "acct-9", "repo_node_id": repo_id, "repo_name_with_owner": name,
+                "repo_is_private": private, "local_day": "2026-02-01"}
+        return supabase
+
+    def stored(self, supabase):
+        return {
+            key[1]: (row["repo_name_with_owner"], row["repo_is_private"])
+            for key, row in supabase.commits.items()
+        }
+
+    def test_a_repository_made_private_since_its_last_commit_is_marked_private(self) -> None:
+        supabase = self.supabase_with(("R_1", "alice/one", False), ("R_2", "alice/two", False))
+        sync(supabase, FakeGitHub(visibility={
+            "R_1": visible("alice/one", private=True), "R_2": visible("alice/two")}))
+        self.assertEqual(
+            self.stored(supabase), {"R_1": ("alice/one", True), "R_2": ("alice/two", False)})
+
+    def test_a_repository_github_does_not_clearly_call_public_is_marked_private(self) -> None:
+        # Deleted, or private and outside the token's reach: GitHub returns a null node.
+        for node in (None, {}, {"nameWithOwner": "alice/one"}, {"isPrivate": False}):
+            supabase = self.supabase_with(("R_1", "alice/one", False))
+            sync(supabase, FakeGitHub(visibility={"R_1": node}))
+            self.assertEqual(self.stored(supabase), {"R_1": ("alice/one", True)}, repr(node))
+
+    def test_a_repository_made_public_takes_the_name_it_has_now(self) -> None:
+        # It may have been renamed because of what the old name gave away.
+        supabase = self.supabase_with(("R_1", "alice/secret-name", True))
+        sync(supabase, FakeGitHub(visibility={"R_1": visible("alice/new-name")}))
+        self.assertEqual(self.stored(supabase), {"R_1": ("alice/new-name", False)})
+
+    def test_more_repositories_than_one_request_holds_are_all_checked(self) -> None:
+        ids = [f"R_{n:03}" for n in range(101)]
+        supabase = self.supabase_with(*((repo_id, "alice/x", False) for repo_id in ids))
+        github = FakeGitHub(visibility={repo_id: visible(private=True) for repo_id in ids})
+        sync(supabase, github)
+        self.assertEqual([len(v["ids"]) for v in github.sent(REPOSITORIES_QUERY)], [100, 1])
+        self.assertTrue(all(row["repo_is_private"] for row in supabase.commits.values()))
+
+    def test_an_unexpected_answer_fails_the_account_and_does_not_stamp_it(self) -> None:
+        # The published view trusts last_synced_at as the time of this check.
+        for answer in ({}, {"nodes": None}, {"nodes": []}):
+            supabase, github = self.supabase_with(("R_1", "alice/one", False)), FakeGitHub()
+            real = github.query
+            github.query = lambda document, variables=None: (
+                (answer, {}) if document == REPOSITORIES_QUERY else real(document, variables))
+            with self.assertRaises(SyncError):
+                sync(supabase, github)
+            self.assertEqual(
+                supabase.accounts["acct-9"]["last_synced_at"], "2026-10-10T11:00:00+00:00")
+
+    def test_the_check_comes_before_the_counts_so_a_later_failure_cannot_skip_it(self) -> None:
+        supabase = self.supabase_with(("R_1", "alice/one", False))
+        with self.assertRaises(RateLimited):
+            sync(supabase, FakeGitHub(rate_limit_after=0))
+        self.assertEqual(self.stored(supabase), {"R_1": ("alice/one", True)})
+
+    def test_a_counts_only_account_never_asks_about_a_repository(self) -> None:
+        supabase = self.supabase_with(("R_1", "alice/one", False))
+        github = FakeGitHub()
+        sync(supabase, github, account_config(detail="counts_only"))
+        self.assertEqual(github.sent(REPOSITORIES_QUERY), [])
+        self.assertNotIn(REPOSITORIES_QUERY, queries_for("counts_only"))
 
 
 class CountsOnlyAccountTests(unittest.TestCase):
@@ -968,6 +1073,28 @@ class GitHubClientTests(unittest.TestCase):
         self.assertIn("FORBIDDEN", str(raised.exception))
         self.assertNotIn("secret-repo", str(raised.exception))
 
+    def test_a_repository_github_cannot_show_is_a_null_node_not_a_failed_check(self) -> None:
+        node = {"nameWithOwner": "alice/one", "isPrivate": False}
+        body = {
+            "data": {"nodes": [node, None]},
+            "errors": [{"type": "NOT_FOUND", "path": ["nodes", 1], "message": "no such node"}],
+        }
+        opener = RecordingOpener(FakeResponse(body))
+        data, _ = GitHubClient(TOKEN, open_url=opener).query(REPOSITORIES_QUERY, {"ids": ["a", "b"]})
+        self.assertEqual(data, {"nodes": [node, None]})
+
+    def test_any_other_error_still_fails_the_repository_check(self) -> None:
+        for error in ({"type": "RATE_LIMITED"}, {"type": "X", "path": ["nodes"]}, "odd"):
+            body = {"data": {"nodes": [None]}, "errors": [error]}
+            with self.assertRaises(SyncError, msg=repr(error)):
+                GitHubClient(TOKEN, open_url=RecordingOpener(FakeResponse(body))).query(
+                    REPOSITORIES_QUERY, {"ids": ["a"]})
+
+    def test_a_missing_node_is_still_an_error_for_every_other_query(self) -> None:
+        body = {"data": {"node": None}, "errors": [{"type": "NOT_FOUND", "path": ["nodes", 0]}]}
+        with self.assertRaises(SyncError):
+            GitHubClient(TOKEN, open_url=RecordingOpener(FakeResponse(body))).query(COUNTS_QUERY)
+
     def test_a_response_that_is_not_json_is_an_error(self) -> None:
         opener = RecordingOpener(FakeResponse(b"<html>gateway</html>"))
         with self.assertRaises(SyncError):
@@ -1151,6 +1278,46 @@ class SupabaseSessionTests(unittest.TestCase):
         self.assertEqual(
             query_of(requests[0]), {"on_conflict": ["user_id,account_id,repo_node_id,oid"]}
         )
+
+    def test_stored_repositories_pages_past_the_row_cap_and_names_each_once(self) -> None:
+        full_page = [{"repo_node_id": "R_1"}] * 999 + [{"repo_node_id": "R_2"}]
+        supabase, requests, opener = recording_supabase(full_page, [{"repo_node_id": "R_3"}], [])
+        with opener:
+            found = supabase.stored_repositories("acct-1", APP_SESSION)
+
+        self.assertEqual(found, ["R_1", "R_2", "R_3"])
+        first, second, _last = (query_of(request) for request in requests)
+        self.assertEqual(first["account_id"], ["eq.acct-1"])
+        self.assertEqual(first["order"], ["repo_node_id.asc"])
+        self.assertNotIn("repo_node_id", first)
+        self.assertEqual(second["repo_node_id"], ["gt.R_2"])
+
+    def test_marking_repositories_private_touches_only_their_public_rows(self) -> None:
+        supabase, requests, opener = recording_supabase()
+        with opener:
+            supabase.mark_repositories_private("acct-1", ["R_1", "R_2"], APP_SESSION)
+
+        [request] = requests
+        self.assertEqual(request.get_method(), "PATCH")
+        self.assertEqual(urlsplit(request.full_url).path, "/rest/v1/github_commits")
+        self.assertEqual(query_of(request), {
+            "account_id": ["eq.acct-1"], "repo_node_id": ["in.(R_1,R_2)"],
+            "repo_is_private": ["is.false"]})
+        self.assertEqual(json.loads(request.data), {"repo_is_private": True})
+
+    def test_marking_a_repository_public_sets_its_name_in_the_same_request(self) -> None:
+        supabase, requests, opener = recording_supabase()
+        with opener:
+            supabase.mark_repository_public("acct-1", "R_1", "alice/one", APP_SESSION)
+
+        [request] = requests
+        self.assertEqual(request.get_method(), "PATCH")
+        self.assertEqual(query_of(request), {
+            "account_id": ["eq.acct-1"], "repo_node_id": ["eq.R_1"],
+            "or": ['(repo_is_private.is.true,repo_name_with_owner.neq."alice/one")']})
+        self.assertEqual(
+            json.loads(request.data),
+            {"repo_is_private": False, "repo_name_with_owner": "alice/one"})
 
     def test_delete_commits_removes_one_accounts_rows_only(self) -> None:
         supabase, requests, opener = recording_supabase()

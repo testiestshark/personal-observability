@@ -77,6 +77,12 @@ only from views in the `published` schema:
 - `published.daily_health` (#179): weight, sleep duration, resting heart rate and VO2 max,
   one row per Local day that has any of them. Weight goes on the Local day of its weigh-in
   time, and the earliest weigh-in of a day wins. When the owner slept and woke is private.
+- `published.daily_github` (#183): contributions per type, one row per **GitHub day** (UTC)
+  and detail level, plus the names of public repositories for the full-detail account.
+  Account labels, logins and commit headlines are private. A repository is named only
+  while it is stored as public and the GitHub worker has re-checked it in the last 3 hours
+  (`github_accounts.last_synced_at`); otherwise the counts stay and the names go. So a
+  repository made private can still be named until the next hourly run, plus the page cache.
 
 How it works:
 
@@ -130,7 +136,7 @@ How it works:
    ```
 
 5. Check through the API, with the hosted URL and publishable key from `.env.production`.
-   The first call returns steps (`daily_health` works the same way); the second returns `42501 permission denied for table`.
+   The first call returns steps (the other views work the same way); the second returns `42501 permission denied for table`.
 
    ```powershell
    curl.exe -H "apikey: <publishable key>" -H "Accept-Profile: published" "<url>/rest/v1/daily_steps?limit=1"
@@ -144,6 +150,16 @@ tell whether a day is published, and no day is hidden.
 For the daily health migration (#179), repeat steps 1 and 2. If step 4 is already done,
 its readings are public as soon as the migration is applied, so check the result of step 2
 straight away. Until it is applied, `/` says that health readings can't be shown.
+
+For the GitHub migration (#183), deploy the worker first. It is what re-checks which
+repositories are public, and an older worker stamps `last_synced_at` without doing so.
+Confirm that Railway's `github-sync` runs a build with #183 and has had one good run for
+the full-detail account, then repeat steps 1 and 2. As with #179, the data is public at
+once if step 4 is done. Check that the only names listed are ones you expect:
+
+```sql
+select distinct unnest(repositories) from published.daily_github;
+```
 
 Until step 3, `/` says that each section can't be shown; between steps 3 and 4 it says
 nothing is published yet.
