@@ -2,10 +2,13 @@
 -- 20261225150000 for how the published schema works, and why the views run with their
 -- owner's rights.
 --
--- Adding a column here publishes it. Two columns are left out on purpose:
+-- Adding a column here publishes it, and anyone can query the views directly, so they hold
+-- no more than the pages show. Left out on purpose:
 --   * activity_name: Garmin names an outdoor run after the town it started in, and no
 --     location of any kind is published.
 --   * external_id: it identifies the activity on Garmin Connect.
+--   * average_speed_mps and apparent_temperature_c: no run page shows them.
+--   * training_load and training_effect_label: Garmin does not send them (#174).
 --
 -- A run is a Garmin activity of any running type (running, treadmill_running,
 -- trail_running). Walks and other activities are not published.
@@ -26,7 +29,6 @@ select
   activity.maximum_heart_rate_bpm,
   activity.elevation_gain_meters,
   activity.elevation_loss_meters,
-  activity.average_speed_mps,
   activity.maximum_speed_mps,
   activity.average_cadence_spm,
   activity.maximum_cadence_spm,
@@ -35,12 +37,12 @@ select
   activity.normalized_power_watts,
   activity.aerobic_training_effect,
   activity.anaerobic_training_effect,
-  -- All null for a run with no run weather: indoors, or not in the archive yet.
-  weather.temperature_c,
-  weather.apparent_temperature_c,
-  weather.relative_humidity_percent,
-  weather.wind_speed_mph,
-  weather.precipitation_mm
+  -- Rounded as the pages show it. All null for a run with no run weather: indoors, or not
+  -- in the archive yet.
+  round(weather.temperature_c::numeric)::integer as temperature_c,
+  round(weather.relative_humidity_percent::numeric)::integer as relative_humidity_percent,
+  round(weather.wind_speed_mph::numeric)::integer as wind_speed_mph,
+  round(weather.precipitation_mm::numeric, 1)::double precision as precipitation_mm
 from public.fitness_activities as activity
 join publishing.published_owner as owner on owner.user_id = activity.user_id
 left join weather.run_weather as weather

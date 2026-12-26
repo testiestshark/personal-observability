@@ -5,6 +5,7 @@ import { z } from "zod";
 import {
   RUN_WEATHER_COLUMNS,
   type RunWeather,
+  type ShownRunWeather,
   toRunWeather,
   withRunWeather,
   type WeatherDatabase,
@@ -125,7 +126,7 @@ export type GarminActivityDetail = FitnessActivity & {
   trainingEffectLabel: string | null;
   laps: GarminLap[];
   /** The weather for the hour the run started in; null for an indoor run, or one the archive does not cover yet. */
-  weather: RunWeather | null;
+  weather: ShownRunWeather | null;
 };
 
 /** One activity for its detail page; `source` says which shape it is. */

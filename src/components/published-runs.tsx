@@ -1,6 +1,11 @@
 import { Link } from "@tanstack/react-router";
 
-import { formatActivityTime, formatActivityType, formatKilometres } from "@/lib/health/format";
+import {
+  formatActivityTime,
+  formatActivityType,
+  formatKilometres,
+  MIN_SHOWN_DISTANCE_METERS,
+} from "@/lib/health/format";
 import { formatAveragePace } from "@/lib/health/garmin-activity";
 import type { PublishedRunSummary } from "@/lib/public-site/published-runs";
 import { formatDayLabel } from "@/lib/weight/units";
@@ -8,10 +13,14 @@ import { formatDayLabel } from "@/lib/weight/units";
 /** Distance, time and pace, leaving out what the run does not have. */
 function summaryOf(run: PublishedRunSummary): string {
   const parts: string[] = [];
-  if (run.distanceMeters !== null) parts.push(formatKilometres(run.distanceMeters));
+  const distance =
+    run.distanceMeters !== null && run.distanceMeters >= MIN_SHOWN_DISTANCE_METERS
+      ? run.distanceMeters
+      : null;
+  if (distance !== null) parts.push(formatKilometres(distance));
   if (run.durationSeconds !== null) parts.push(`${Math.round(run.durationSeconds / 60)} min`);
-  if (run.distanceMeters !== null && run.durationSeconds !== null)
-    parts.push(formatAveragePace(run.durationSeconds, run.distanceMeters));
+  if (distance !== null && run.durationSeconds !== null)
+    parts.push(formatAveragePace(run.durationSeconds, distance));
   return parts.join(" · ");
 }
 

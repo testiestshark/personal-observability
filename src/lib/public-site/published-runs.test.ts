@@ -18,7 +18,6 @@ const ROW: PublishedRunRow = {
   maximum_heart_rate_bpm: 178,
   elevation_gain_meters: 42,
   elevation_loss_meters: 40,
-  average_speed_mps: 2.78,
   maximum_speed_mps: 4.1,
   average_cadence_spm: 165,
   maximum_cadence_spm: 181,
@@ -28,7 +27,6 @@ const ROW: PublishedRunRow = {
   aerobic_training_effect: 3.2,
   anaerobic_training_effect: 0.5,
   temperature_c: 0,
-  apparent_temperature_c: -2,
   relative_humidity_percent: 80,
   wind_speed_mph: 7,
   precipitation_mm: 0,
@@ -48,7 +46,6 @@ describe("toPublishedRun", () => {
     const indoor = {
       ...ROW,
       temperature_c: null,
-      apparent_temperature_c: null,
       relative_humidity_percent: null,
       wind_speed_mph: null,
       precipitation_mm: null,

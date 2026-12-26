@@ -11,7 +11,7 @@ export const Route = createFileRoute("/runs/")({
   head: () => ({
     meta: [
       { title: "Runs — Personal Observability" },
-      { name: "description", content: "Every published run, newest first." },
+      { name: "description", content: "Published runs, newest first." },
     ],
   }),
   component: PublicRuns,

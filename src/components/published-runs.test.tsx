@@ -46,6 +46,7 @@ const RUN: PublishedRun = {
   normalizedPowerWatts: null,
   aerobicTrainingEffect: null,
   anaerobicTrainingEffect: null,
+  // Spread, so this still compiles once #174 drops both fields from the type.
   ...{ trainingLoad: null, trainingEffectLabel: null },
   laps: [0, 1].map((position) => ({
     position,
@@ -57,7 +58,6 @@ const RUN: PublishedRun = {
   })),
   weather: {
     temperatureC: 11,
-    apparentTemperatureC: 9,
     relativeHumidityPercent: 80,
     windSpeedMph: 7,
     precipitationMm: 0,
@@ -77,6 +77,12 @@ describe("PublishedRuns", () => {
 
   it("leaves out a distance the run does not have", () => {
     render(<PublishedRuns runs={[{ ...SUMMARY, distanceMeters: null }]} />);
+    expect(screen.getByRole("link")).toHaveTextContent("28 min");
+    expect(screen.queryByText(/km|—/)).not.toBeInTheDocument();
+  });
+
+  it("leaves out a distance too short to mean anything, and the pace with it", () => {
+    render(<PublishedRuns runs={[{ ...SUMMARY, distanceMeters: 50 }]} />);
     expect(screen.getByRole("link")).toHaveTextContent("28 min");
     expect(screen.queryByText(/km|—/)).not.toBeInTheDocument();
   });

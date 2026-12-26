@@ -79,7 +79,8 @@ only from views in the `published` schema:
   time, and the earliest weigh-in of a day wins. When the owner slept and woke is private.
 - `published.runs` and `published.run_laps` (#181): each run's stats, run weather, start
   time and laps. The activity's name is private, because Garmin puts the town in it, and so
-  is its Garmin Connect id. The public pages title a run by its type instead.
+  is its Garmin Connect id. The public pages title a run by its type instead. Run weather is
+  rounded to what the pages show.
 
 How it works:
 

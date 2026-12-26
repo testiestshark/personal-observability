@@ -140,11 +140,11 @@ begin
      'runs.id, runs.activity_type, runs.local_day, runs.started_at, runs.duration_seconds, '
      'runs.moving_duration_seconds, runs.elapsed_duration_seconds, runs.distance_meters, '
      'runs.calories_kcal, runs.average_heart_rate_bpm, runs.maximum_heart_rate_bpm, '
-     'runs.elevation_gain_meters, runs.elevation_loss_meters, runs.average_speed_mps, '
+     'runs.elevation_gain_meters, runs.elevation_loss_meters, '
      'runs.maximum_speed_mps, runs.average_cadence_spm, runs.maximum_cadence_spm, '
      'runs.average_power_watts, runs.maximum_power_watts, runs.normalized_power_watts, '
      'runs.aerobic_training_effect, runs.anaerobic_training_effect, runs.temperature_c, '
-     'runs.apparent_temperature_c, runs.relative_humidity_percent, runs.wind_speed_mph, '
+     'runs.relative_humidity_percent, runs.wind_speed_mph, '
      'runs.precipitation_mm' then
     raise exception 'published columns are not as expected: %', columns;
   end if;
@@ -435,7 +435,7 @@ where user_id in (current_setting('test.owner_id')::uuid, current_setting('test.
 insert into weather.run_weather
   (user_id, fitness_activity_id, hour_start, temperature_c, apparent_temperature_c,
    relative_humidity_percent, wind_speed_mph, precipitation_mm, source)
-select user_id, id, started_at, 11, 9, 80, 7, 0, 'test'
+select user_id, id, started_at, 11.4, 9.2, 80.4, 7.4, 0.24, 'test'
 from public.fitness_activities
 where user_id in (current_setting('test.owner_id')::uuid, current_setting('test.other_id')::uuid)
   and source = 'garmin' and activity_type <> 'treadmill_running';
@@ -472,6 +472,16 @@ begin
     where runs.distance_meters is distinct from laps.distance_meters
   ) then
     raise exception 'a published lap does not belong to its run';
+  end if;
+
+  -- Anyone can query the view, so its weather is no more exact than the pages show.
+  if exists (
+    select 1 from published.runs
+    where temperature_c is not null
+      and (temperature_c, relative_humidity_percent, wind_speed_mph, precipitation_mm)
+          is distinct from (11, 80, 7, 0.2::double precision)
+  ) then
+    raise exception 'published run weather is not rounded';
   end if;
 
   -- Garmin puts the town in an activity's name, and no location is published.

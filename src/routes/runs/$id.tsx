@@ -3,12 +3,14 @@ import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { PublishedRunView } from "@/components/published-run";
+import { activityIdSchema } from "@/lib/health/health.functions";
 import { publicPageHeaders } from "@/lib/public-site/cache";
 import { getPublishedRun } from "@/lib/public-site/published-runs.functions";
 
 export const Route = createFileRoute("/runs/$id")({
-  // The route guard only lets a well-formed id through, so the read cannot refuse it.
   loader: async ({ params }) => {
+    // A malformed id can never match a run; without this the read refuses it with an error.
+    if (!activityIdSchema.safeParse(params.id).success) throw notFound();
     const result = await getPublishedRun({ data: { id: params.id } });
     if (result.status === "missing") throw notFound();
     return { result };
