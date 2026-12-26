@@ -115,7 +115,7 @@ Railway log:
 - "Railway requires a persistent volume": the volume is missing or not at `/data`.
 - "stored with unknown totals; no set has ...": Hevy no longer sends the named set
   field, probably because it was renamed. The workout is stored with null totals and
-  without that field. Update the worker, then run `backfill` to repair it.
+  without that field (without `type`, every set is stored as `normal`). Update the worker, then run `backfill` to repair it.
 - Any other error names its type only; rerun manually and compare with the local
   `sync` output.
 

@@ -46,10 +46,11 @@ Agreed on 2026-09-29 in [#21][issue], after probing the real API (results in the
 - **Backfill.** A `backfill` command reads `events?since=1970-01-01T00:00:00Z`, run
   once locally against hosted Supabase. Rerunning it is harmless.
 - **Failures.** A `401 InvalidApiKey` (revoked key or lapsed Pro) or any other error
-  fails the run and leaves stored data untouched. The Integrations page's "Last
+  fails the run; what could not be written stays as it was. The Integrations page's "Last
   synced" line going stale is the signal; there is no alerting. A workout whose sets
   all lack `type`, `weight_kg` or `reps` (Hevy renamed a field) also fails the run; it
-  is stored with null totals, and the log names the field.
+  is stored with null totals, and the log names the field. Once the worker is fixed, a
+  `backfill` repairs it. The other set fields feed no total, so they are not checked.
 - **Last synced.** Each successful run records its time in `sync_runs` (one row per
   owner and source, `last_succeeded_at`), written only after every operation
   succeeds. The Integrations page reads it through `getHevySyncStatus`. It does not use the newest workout row, as

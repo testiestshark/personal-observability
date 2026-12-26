@@ -156,6 +156,7 @@ class PlanOperationsTests(unittest.TestCase):
         [row] = plan([updated(exercises=[{"sets": [{}, {"type": "warmup"}, "junk"]}, {}])])
 
         self.assertEqual(row["total_sets"], 2)
+        self.assertEqual(row["active_sets"], 1)
         self.assertIsNone(row["total_reps"])
 
     def test_a_total_is_null_when_no_set_carries_a_field_it_is_built_from(self) -> None:

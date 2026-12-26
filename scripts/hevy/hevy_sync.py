@@ -113,9 +113,9 @@ def _sets(workout: dict[str, Any]) -> list[dict[str, Any]]:
     return sets
 
 
-def _missing_set_fields(workout: dict[str, Any]) -> list[str]:
+def _missing_set_fields(workout: Any) -> list[str]:
     """The totals fields that no set of the workout carries; none if it has no sets."""
-    sets = _sets(workout)
+    sets = _sets(workout) if isinstance(workout, dict) else []
     if not sets:
         return []
     return [name for name in TOTALS_FIELDS if not any(name in item for item in sets)]
@@ -177,7 +177,7 @@ def _planned_exercises(workout: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _fitness_activity(
-    workout: Any, user_id: str, synced_at: str
+    workout: Any, missing: list[str], user_id: str, synced_at: str
 ) -> dict[str, Any] | None:
     if not isinstance(workout, dict):
         return None
@@ -204,7 +204,6 @@ def _fitness_activity(
                 total_volume += weight * reps
 
     # A total built from a field no set carries is unknown, and a stored 0 would hide that.
-    missing = set(_missing_set_fields(workout))
     active_sets_known = "type" not in missing
     reps_known = active_sets_known and "reps" not in missing
     volume_known = reps_known and "weight_kg" not in missing
@@ -257,12 +256,13 @@ def plan_operations(
             continue
         if event.get("type") == "updated":
             workout = event.get("workout")
-            row = _fitness_activity(workout, user_id, synced_at)
+            missing = _missing_set_fields(workout)
+            row = _fitness_activity(workout, missing, user_id, synced_at)
             if row:
                 operation = {
                     "op": "replace",
                     "activity": row,
-                    "missing_fields": _missing_set_fields(workout),
+                    "missing_fields": missing,
                 }
                 external_id = row["external_id"]
             else:
