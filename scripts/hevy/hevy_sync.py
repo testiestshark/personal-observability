@@ -38,8 +38,9 @@ CONNECTION_ATTEMPTS = 4
 CONNECTION_BACKOFF_SECONDS = 1
 LONDON = ZoneInfo("Europe/London")
 # The set fields a workout's totals are built from. Hevy sends every one of them on
-# every set, null when it does not apply (the weight of an unloaded dip), so a key
-# absent from a whole workout means Hevy changed its format, not that it was zero.
+# every set, with a null weight or reps when it does not apply (the weight of an
+# unloaded dip). A key no counted set carries, or a value that cannot be read, means
+# Hevy changed its format, not that it was zero.
 TOTALS_FIELDS = ("type", "weight_kg", "reps")
 
 
@@ -129,7 +130,7 @@ def _sets(workout: dict[str, Any]) -> list[dict[str, Any]]:
     return [item for exercise in workout["exercises"] for item in exercise["sets"]]
 
 
-def _working_sets(sets: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _non_warmup_sets(sets: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [item for item in sets if item.get("type") != "warmup"]
 
 
@@ -144,12 +145,12 @@ def _unusable_set_fields(workout: dict[str, Any]) -> list[str]:
     """The totals fields that the workout's totals cannot be built from.
 
     A field is unusable when no set carries it, or any set carries a value that cannot
-    be read. Only working sets are judged on weight and reps, as warmups add to neither.
+    be read. Weight and reps are judged on non-warmup sets only, as warmups add to neither.
     """
     sets = _sets(workout)
     unusable = []
     for name in TOTALS_FIELDS:
-        counted = sets if name == "type" else _working_sets(sets)
+        counted = sets if name == "type" else _non_warmup_sets(sets)
         carrying = [item for item in counted if name in item]
         if (counted and not carrying) or not all(_readable(name, item) for item in carrying):
             unusable.append(name)
@@ -219,10 +220,10 @@ def _fitness_activity(
         duration = None
 
     sets = _sets(workout)
-    working_sets = _working_sets(sets)
+    non_warmup_sets = _non_warmup_sets(sets)
     total_reps = 0.0
     total_volume = 0.0
-    for item in working_sets:
+    for item in non_warmup_sets:
         reps = _number(item.get("reps"))
         weight = _number(item.get("weight_kg"))
         if reps is not None:
@@ -250,7 +251,7 @@ def _fitness_activity(
         "average_heart_rate_bpm": None,
         "maximum_heart_rate_bpm": None,
         "total_sets": len(sets),
-        "active_sets": len(working_sets) if active_sets_known else None,
+        "active_sets": len(non_warmup_sets) if active_sets_known else None,
         "total_reps": round(total_reps) if reps_known else None,
         "total_volume_kg": total_volume if volume_known else None,
         "synced_at": synced_at,
@@ -305,16 +306,22 @@ def plan_operations(
     if not isinstance(events, list):
         raise SyncError("Hevy returned an unexpected workout events response.")
 
-    latest: dict[str | int, dict[str, Any]] = {}
+    latest: dict[str, dict[str, Any]] = {}
+    rejected: dict[str | int, dict[str, Any]] = {}
     for number, event in enumerate(reversed(events)):
         operation = _operation(event, user_id, synced_at)
-        # An event that names no workout repeats nothing, so its number keeps it apart.
-        key = _external_id(operation) or number
+        external_id = _external_id(operation)
+        if operation["op"] == "reject":
+            # Kept apart so it does not discard an older event that can be used. One
+            # that names no workout is keyed by its number, as it repeats nothing.
+            rejected[external_id or number] = operation
+            continue
+        rejected.pop(external_id, None)
         # Re-insert so the surviving operation sits at its own event's position.
-        latest.pop(key, None)
-        latest[key] = operation
+        latest.pop(external_id, None)
+        latest[external_id] = operation
 
-    return list(latest.values())
+    return [*latest.values(), *rejected.values()]
 
 
 class HevyClient:
@@ -620,7 +627,7 @@ class ApplyResult:
 
     def raise_for_failures(self) -> None:
         if self.failures:
-            raise SyncError("Some workouts were not stored in full.\n" + "\n".join(self.failures))
+            raise SyncError("Some Hevy events were not stored in full.\n" + "\n".join(self.failures))
 
 
 def apply_operations(

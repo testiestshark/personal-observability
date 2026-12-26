@@ -274,6 +274,11 @@ class PlanOperationsTests(unittest.TestCase):
     def test_rejects_every_unusable_event_without_an_id(self) -> None:
         self.assertEqual(len(rejections([updated(id=None), updated(id=None), "junk"])), 3)
 
+    def test_a_rejection_keeps_the_older_usable_event_of_the_same_workout(self) -> None:
+        events = [updated(id="w1", exercises=None), updated(id="w1", title="Older")]
+        self.assertEqual([row["activity_name"] for row in plan(events)], ["Older"])
+        self.assertEqual(rejections(events), [("w1", "no readable exercises list")])
+
     def test_a_newer_event_replaces_a_rejection_of_the_same_workout(self) -> None:
         unusable = updated(id="w1", exercises=None)
         self.assertEqual([op["op"] for op in operations([deleted("w1"), unusable])], ["delete"])
