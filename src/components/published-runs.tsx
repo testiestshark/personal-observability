@@ -1,28 +1,9 @@
 import { Link } from "@tanstack/react-router";
 
-import {
-  formatActivityTime,
-  formatActivityType,
-  formatKilometres,
-  MIN_SHOWN_DISTANCE_METERS,
-} from "@/lib/health/format";
-import { formatAveragePace } from "@/lib/health/garmin-activity";
+import { formatActivityTime, formatActivityType } from "@/lib/health/format";
 import type { PublishedRunSummary } from "@/lib/public-site/published-runs";
+import { runSummaryLine } from "@/lib/public-site/summary-lines";
 import { formatDayLabel } from "@/lib/weight/units";
-
-/** Distance, time and pace, leaving out what the run does not have. */
-function summaryOf(run: PublishedRunSummary): string {
-  const parts: string[] = [];
-  const distance =
-    run.distanceMeters !== null && run.distanceMeters >= MIN_SHOWN_DISTANCE_METERS
-      ? run.distanceMeters
-      : null;
-  if (distance !== null) parts.push(formatKilometres(distance));
-  if (run.durationSeconds !== null) parts.push(`${Math.round(run.durationSeconds / 60)} min`);
-  if (distance !== null && run.durationSeconds !== null)
-    parts.push(formatAveragePace(run.durationSeconds, distance));
-  return parts.join(" · ");
-}
 
 /** The public run list. `runs` is null when the runs could not be read. */
 export function PublishedRuns({ runs }: { runs: PublishedRunSummary[] | null }) {
@@ -46,7 +27,9 @@ export function PublishedRuns({ runs }: { runs: PublishedRunSummary[] | null }) 
                 {formatDayLabel(run.localDay)} · {formatActivityTime(run.startedAt)}
               </time>
             </span>
-            <span className="mt-1 block tabular-nums text-muted-foreground">{summaryOf(run)}</span>
+            <span className="mt-1 block tabular-nums text-muted-foreground">
+              {runSummaryLine(run)}
+            </span>
           </Link>
         </li>
       ))}

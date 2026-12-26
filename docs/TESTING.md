@@ -89,7 +89,7 @@ later "simplifying" the guard away.
 
 jsdom has no layout engine and no pointer capture, so a few DOM methods the real
 components call do not exist there. `src/test/setup.ts` stubs them as no-ops —
-`scrollTo`, `scrollIntoView`, the pointer-capture trio, `ResizeObserver`, `matchMedia`.
+`scrollTo`, `scrollBy`, `scrollIntoView`, the pointer-capture trio, `ResizeObserver`, `matchMedia`.
 
 Those stubs are there to stop irrelevant crashes, **not** to be asserted against. The
 consequence worth knowing: `WeightWheel` is driven by scroll position in a real browser,

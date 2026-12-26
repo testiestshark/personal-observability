@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { PublishedRunView } from "@/components/published-run";
 import { activityIdSchema } from "@/lib/health/health.functions";
+import { publicHead } from "@/lib/public-site/brand";
 import { publicPageHeaders } from "@/lib/public-site/cache";
 import { getPublishedRun } from "@/lib/public-site/published-runs.functions";
 
@@ -17,12 +18,7 @@ export const Route = createFileRoute("/runs/$id")({
   },
   headers: ({ loaderData }) =>
     publicPageHeaders(loaderData?.result.status === "found" && loaderData.result.lapsLoaded),
-  head: () => ({
-    meta: [
-      { title: "Run — Personal Observability" },
-      { name: "description", content: "One run: its stats, splits and weather." },
-    ],
-  }),
+  head: () => publicHead("One run: its stats, splits and weather.", "Run"),
   component: PublicRun,
   notFoundComponent: RunNotFound,
 });
@@ -48,7 +44,7 @@ function RunNotFound() {
 
 function RunPage({ children }: { children: ReactNode }) {
   return (
-    <main className="min-h-screen bg-background px-5 py-12 text-foreground">
+    <main className="public-site min-h-screen bg-background px-5 py-12 text-foreground">
       <div className="mx-auto w-full max-w-3xl">
         <Link
           to="/runs"

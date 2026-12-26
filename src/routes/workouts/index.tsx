@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
 
 import { PublishedWorkouts } from "@/components/published-workouts";
+import { publicHead } from "@/lib/public-site/brand";
 import { publicPageHeaders } from "@/lib/public-site/cache";
 import { workoutsPageFromSearch } from "@/lib/public-site/published-workouts";
 import { getPublishedWorkouts } from "@/lib/public-site/published-workouts.functions";
@@ -19,12 +20,7 @@ export const Route = createFileRoute("/workouts/")({
     result: await getPublishedWorkouts({ data: { page } }),
   }),
   headers: ({ loaderData }) => publicPageHeaders(loaderData?.result != null),
-  head: () => ({
-    meta: [
-      { title: "Workouts — Personal Observability" },
-      { name: "description", content: "Every strength workout, with its exercises and sets." },
-    ],
-  }),
+  head: () => publicHead("Every strength workout, with its exercises and sets.", "Workouts"),
   component: PublicWorkouts,
 });
 
@@ -33,7 +29,7 @@ function PublicWorkouts() {
   const { page, result } = Route.useLoaderData();
 
   return (
-    <main className="min-h-screen bg-background px-5 py-12 text-foreground">
+    <main className="public-site min-h-screen bg-background px-5 py-12 text-foreground">
       <div className="mx-auto w-full max-w-xl">
         <Link
           to="/"

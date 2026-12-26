@@ -1,79 +1,79 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 
-import { PublishedCalories } from "@/components/published-calories";
-import { PublishedGithub } from "@/components/published-github";
-import { PublishedHealth } from "@/components/published-health";
-import { PublishedSteps } from "@/components/published-steps";
-import { publicPageHeaders } from "@/lib/public-site/cache";
+import { PublicDayLog } from "@/components/public-day-log";
+import { publicHead, SITE_NAME, SITE_TAGLINE } from "@/lib/public-site/brand";
+import { PUBLIC_PAGE_MAX_AGE_SECONDS, publicPageHeaders } from "@/lib/public-site/cache";
+import { dayFromSearch, publicLog } from "@/lib/public-site/public-days";
 import { getPublishedCalories } from "@/lib/public-site/published-calories.functions";
 import { getPublishedGithub } from "@/lib/public-site/published-github.functions";
 import { getPublishedHealth } from "@/lib/public-site/published-health.functions";
+import { getPublishedRuns } from "@/lib/public-site/published-runs.functions";
 import { getPublishedSteps } from "@/lib/public-site/published-steps.functions";
+import { getPublishedWorkouts } from "@/lib/public-site/published-workouts.functions";
+
+/** As long as a shared cache keeps the page: choosing another day reads nothing new. */
+const FRESH_FOR_MS = PUBLIC_PAGE_MAX_AGE_SECONDS * 1000;
 
 export const Route = createFileRoute("/")({
+  // `day` is set to undefined rather than left out: the router keeps the raw value of a
+  // key this does not return, and `?day=abc` would reach the page.
+  validateSearch: (search: Record<string, unknown>): { day?: string | undefined } => ({
+    day: dayFromSearch(search["day"]),
+  }),
+  // The day is not a loader dependency: every day the page covers is loaded at once.
   loader: async () => {
-    const [steps, health, calories, github] = await Promise.all([
+    const [steps, health, calories, github, runs, workouts] = await Promise.all([
       getPublishedSteps(),
       getPublishedHealth(),
       getPublishedCalories(),
       getPublishedGithub(),
+      getPublishedRuns(),
+      getPublishedWorkouts({ data: { page: 1 } }),
     ]);
-    return { steps, health, calories, github };
+    // Built here, so the page is sent its days and not every run there has ever been.
+    return publicLog({
+      steps,
+      health,
+      calories,
+      github,
+      runs,
+      workouts: workouts?.workouts ?? null,
+    });
   },
-  headers: ({ loaderData }) =>
-    publicPageHeaders(
-      loaderData?.steps != null &&
-        loaderData.health != null &&
-        loaderData.calories != null &&
-        loaderData.github != null,
-    ),
-  head: () => ({
-    meta: [
-      { title: "Personal Observability" },
-      { name: "description", content: "A personal record of training, health and making." },
-    ],
-  }),
+  staleTime: FRESH_FOR_MS,
+  headers: ({ loaderData }) => publicPageHeaders(loaderData?.unavailable.length === 0),
+  head: () => publicHead("A daily log of Rhys Frampton's training, health and code."),
   component: PublicHome,
 });
 
+const sectionLinkClass =
+  "rounded-full border border-border bg-card px-4 py-2 text-sm font-medium transition-colors hover:bg-muted";
+
 /** The public site. Anyone can open it, so it loads only from published views. */
 function PublicHome() {
-  const { steps, health, calories, github } = Route.useLoaderData();
+  const log = Route.useLoaderData();
+  const { day } = Route.useSearch();
 
   return (
-    <main className="min-h-screen bg-background px-5 py-12 text-foreground">
-      <div className="mx-auto w-full max-w-sm">
-        <h1 className="font-display text-2xl leading-tight">Personal Observability</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          A personal record of training, health and making.
-        </p>
-        <PublishedSteps days={steps} />
-        <PublishedHealth days={health} />
-        <PublishedCalories days={calories} />
-        <PublishedGithub days={github} />
-        <section aria-labelledby="published-runs" className="mt-10">
-          <h2 id="published-runs" className="font-display text-xl leading-tight">
+    <main className="public-site min-h-screen bg-background pb-16 text-foreground">
+      <header className="mx-auto flex w-full max-w-5xl flex-wrap items-end justify-between gap-x-8 gap-y-5 px-5 pt-14 pb-8 sm:pt-20 sm:pb-10">
+        <div>
+          <h1 className="text-4xl font-semibold tracking-[-0.04em] sm:text-6xl">{SITE_NAME}</h1>
+          <p className="mt-3 text-lg text-muted-foreground">{SITE_TAGLINE}</p>
+        </div>
+        <nav aria-label="Sections" className="flex gap-2">
+          <Link to="/runs" className={sectionLinkClass}>
             Runs
-          </h2>
-          <Link
-            to="/runs"
-            className="mt-2 inline-block text-sm text-foreground underline underline-offset-4"
-          >
-            See every run
           </Link>
-        </section>
-        <section aria-labelledby="published-workouts" className="mt-10">
-          <h2 id="published-workouts" className="font-display text-xl leading-tight">
+          <Link to="/workouts" className={sectionLinkClass}>
             Workouts
-          </h2>
-          <Link
-            to="/workouts"
-            className="mt-2 inline-block text-sm text-foreground underline underline-offset-4"
-          >
-            See every workout
           </Link>
-        </section>
-      </div>
+        </nav>
+      </header>
+      <PublicDayLog log={log} wanted={day} />
+      <footer className="mx-auto mt-12 w-full max-w-5xl px-5 text-sm text-muted-foreground">
+        Recorded by a Garmin watch, Hevy and GitHub. A day is a London date.
+      </footer>
     </main>
   );
 }
