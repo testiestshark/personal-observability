@@ -5,6 +5,7 @@ import { createSupabaseFetch, supabasePublicConfig } from "@/lib/supabase-config
 
 import type { PublishedGithubRow } from "./published-github";
 import type { PublishedStepsDay } from "./published-steps";
+import type { ExerciseRow, SetRow, WorkoutRow } from "./published-workouts";
 
 /**
  * The generated `Database` type covers `public` only, so the `published` schema is
@@ -18,6 +19,32 @@ type PublishedDatabase = {
     Tables: Record<never, never>;
     Views: {
       daily_steps: { Row: PublishedStepsDay; Relationships: [] };
+      workouts: { Row: WorkoutRow; Relationships: [] };
+      // The API works these links out from the foreign keys of the tables underneath.
+      workout_exercises: {
+        Row: ExerciseRow;
+        Relationships: [
+          {
+            foreignKeyName: "fitness_exercises_fitness_activity_id_fkey";
+            columns: ["workout_id"];
+            isOneToOne: false;
+            referencedRelation: "workouts";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      workout_sets: {
+        Row: SetRow;
+        Relationships: [
+          {
+            foreignKeyName: "fitness_sets_fitness_exercise_id_fkey";
+            columns: ["exercise_id"];
+            isOneToOne: false;
+            referencedRelation: "workout_exercises";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       daily_calories: {
         Row: {
           day: string;

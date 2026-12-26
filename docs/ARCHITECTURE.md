@@ -88,6 +88,10 @@ only from views in the `published` schema:
   (`github_accounts.last_synced_at`); otherwise the counts stay and the names go.
   So a repository made private can still be named until the next hourly run, or for up to
   3 hours if runs are failing, plus the page cache.
+- `published.workouts`, `published.workout_exercises` and `published.workout_sets` (#182):
+  Hevy workouts with their exercises, sets and per-exercise notes. An exercise or a set is
+  published exactly when its workout is. Hevy's workout and exercise template ids are
+  private; `superset_id`, a small number that only groups exercises, is not.
 
 How it works:
 
@@ -169,6 +173,10 @@ once if step 4 is done. Check that the only names listed are ones you expect:
 ```sql
 select distinct unnest(repositories) from published.daily_github;
 ```
+
+For the workouts migration (#182), repeat steps 1 and 2. If step 4 is already done, every
+workout is public as soon as the migration is applied, so check the result of step 2
+straight away. Until it is applied, `/workouts` says that workouts can't be shown.
 
 Until step 3, `/` says that each section can't be shown; between steps 3 and 4 it says
 nothing is published yet.

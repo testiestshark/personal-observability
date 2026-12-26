@@ -120,9 +120,6 @@ export type GarminActivityDetail = FitnessActivity & {
   normalizedPowerWatts: number | null;
   aerobicTrainingEffect: number | null;
   anaerobicTrainingEffect: number | null;
-  trainingLoad: number | null;
-  /** Garmin's key, such as "AEROBIC_BASE"; humanised for display. */
-  trainingEffectLabel: string | null;
   laps: GarminLap[];
   /** The weather for the hour the run started in; null for an indoor run, or one the archive does not cover yet. */
   weather: RunWeather | null;
@@ -255,7 +252,7 @@ export const getFitnessActivity = createServerFn({ method: "GET" })
       .from("fitness_activities")
       .select(
         `id, source, activity_name, activity_type, local_day, started_at, duration_seconds, distance_meters, calories_kcal, average_heart_rate_bpm, total_sets, active_sets, total_reps, total_volume_kg,
-        moving_duration_seconds, elapsed_duration_seconds, maximum_heart_rate_bpm, elevation_gain_meters, elevation_loss_meters, average_speed_mps, maximum_speed_mps, average_cadence_spm, maximum_cadence_spm, average_power_watts, maximum_power_watts, normalized_power_watts, aerobic_training_effect, anaerobic_training_effect, training_load, training_effect_label`,
+        moving_duration_seconds, elapsed_duration_seconds, maximum_heart_rate_bpm, elevation_gain_meters, elevation_loss_meters, average_speed_mps, maximum_speed_mps, average_cadence_spm, maximum_cadence_spm, average_power_watts, maximum_power_watts, normalized_power_watts, aerobic_training_effect, anaerobic_training_effect`,
       )
       .eq("user_id", userId)
       .eq("id", data.id)
@@ -312,8 +309,6 @@ export const getFitnessActivity = createServerFn({ method: "GET" })
         normalizedPowerWatts: row.normalized_power_watts,
         aerobicTrainingEffect: row.aerobic_training_effect,
         anaerobicTrainingEffect: row.anaerobic_training_effect,
-        trainingLoad: row.training_load,
-        trainingEffectLabel: row.training_effect_label,
         laps: (laps ?? []).map((lap) => ({
           position: lap.position,
           distanceMeters: lap.distance_meters,

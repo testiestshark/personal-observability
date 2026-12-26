@@ -33,6 +33,22 @@ revisits recent dates so a late watch sync or Garmin correction overwrites the
 same `(user_id, day, source)` row instead of creating duplicates. Missing or
 malformed measurements are not converted to zero.
 
+## Fields checked against Garmin
+
+Checked on 2026-12-26 (#174) against a live session: the daily summary for three days, the activity
+list for the latest 60 activities (all runs) and one single-activity response.
+
+| Field                                                     | What Garmin sends                                                                                | Result                                                                                                                              |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| **Device sync** (`daily_health_metrics.source_synced_at`) | `lastSyncTimestampGMT`, filled on the current day's summary and null on the earlier days checked | Kept. The Health card reads it. Once a day is over, the next **Worker run** stores null for it, so only the current day has a value |
+| Training load                                             | Nothing, under any name                                                                          | Column dropped                                                                                                                      |
+| Training effect label (Garmin's single "primary benefit") | Nothing, under any name                                                                          | Column dropped                                                                                                                      |
+
+The two dropped values were also null on every stored activity, walks and treadmill runs included. The nearest thing Garmin sends is
+`aerobicTrainingEffectMessage` and `anaerobicTrainingEffectMessage`, one per score, such as
+`IMPROVING_AEROBIC_FITNESS_2`. They describe each score separately and are not the primary benefit, so
+they are not stored in its place. The aerobic and anaerobic scores themselves are sent and kept.
+
 ## What counts as a Failed run
 
 The daily summary and the activities reach the app only through this worker, so failing to
@@ -50,7 +66,7 @@ the whole window is a failure too. A run that cannot sign in fails before storin
 
 Splits and **Run weather** only decorate an activity. If they fail, the log has a warning, a later
 **Worker run** retries them, and this one still counts as a success. A failed sleep or VO2 max lookup is also
-only a warning.
+only a warning, and leaves the value already stored for that day as it was.
 
 The next run fetches the same seven days again, so a passing failure repairs itself.
 

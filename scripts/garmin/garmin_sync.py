@@ -308,8 +308,6 @@ def normalize_activities(
             "anaerobic_training_effect": _number_non_negative(
                 item.get("anaerobicTrainingEffect")
             ),
-            "training_load": _number_non_negative(item.get("activityTrainingLoad")),
-            "training_effect_label": _text(item.get("trainingEffectLabel")),
             "total_sets": _whole_non_negative(item.get("totalSets")),
             "active_sets": _whole_non_negative(item.get("activeSets")),
             "total_reps": _whole_non_negative(item.get("totalReps")),
@@ -738,6 +736,10 @@ def normalize_daily_health(
     linked food logger (MyFitnessPal) sends to Garmin; they are null until that
     link exists. The calorie goal is the logger's daily target as it stood that
     day. It is a setting, not a measurement, so it never keeps a day on its own.
+
+    A day missing from ``max_metrics_by_day`` is one whose lookup failed: its row
+    has no ``vo2_max`` key, so the stored value is left alone. A day that is there
+    but holds no value is stored as null.
     """
     if not isinstance(rows, list):
         raise SyncError("Garmin returned an unexpected daily-health response.")
@@ -764,7 +766,8 @@ def normalize_daily_health(
         if resting_heart_rate is not None and not 1 <= resting_heart_rate <= 300:
             resting_heart_rate = None
         sleep = _sleep_fields((sleep_by_day or {}).get(day))
-        vo2_max = _vo2_max((max_metrics_by_day or {}).get(day))
+        max_metrics = max_metrics_by_day or {}
+        vo2_max = _vo2_max(max_metrics.get(day))
         if (
             steps is None
             and active_calories is None
@@ -785,7 +788,8 @@ def normalize_daily_health(
             "consumed_calories_kcal": consumed_calories,
             "calorie_goal_kcal": calorie_goal,
             "resting_heart_rate_bpm": resting_heart_rate,
-            "vo2_max": vo2_max,
+            **({"vo2_max": vo2_max} if day in max_metrics else {}),
+            # The Device sync. Garmin sends it for the current day only.
             "source_synced_at": _provider_utc_timestamp(
                 item.get("lastSyncTimestampGMT")
             ),
@@ -917,8 +921,9 @@ class SupabaseSession:
     def upsert(self, rows: list[dict[str, Any]], session: dict[str, Any]) -> None:
         """Store daily rows, one request per set of columns.
 
-        A day whose sleep was unavailable has no sleep keys, so that stored sleep
-        is left alone, and PostgREST rejects a batch whose rows differ in keys.
+        A day whose sleep was unavailable, or whose VO2 max lookup failed, has no
+        keys for it, so that the stored value is left alone, and PostgREST rejects
+        a batch whose rows differ in keys.
         """
         if not rows:
             return
@@ -1296,8 +1301,13 @@ def sync(days: int) -> None:
     end_day = end.isoformat()
     if end_day in fetched_days and _vo2_max(max_metrics_by_day.get(end_day)) is None:
         try:
-            max_metrics_by_day[end_day] = garmin.get_training_status(end_day)
+            latest = garmin.get_training_status(end_day)
+            # Today is empty only if both lookups worked and neither had a value.
+            if end_day in max_metrics_by_day or _vo2_max(latest) is not None:
+                max_metrics_by_day[end_day] = latest
         except Exception as error:
+            # An empty first answer says nothing about today without the fallback.
+            max_metrics_by_day.pop(end_day, None)
             print(
                 f"Warning: Garmin's latest VO2 max was unavailable: {error}",
                 file=sys.stderr,

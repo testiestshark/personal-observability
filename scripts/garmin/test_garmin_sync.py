@@ -235,6 +235,32 @@ class NormalizeDailyHealthTests(unittest.TestCase):
         self.assertTrue(rows[0]["sleep_start_at"].endswith("+00:00"))
         self.assertTrue(rows[0]["sleep_end_at"].endswith("+00:00"))
 
+    def test_reads_the_device_sync_which_garmin_sends_for_today_only(self) -> None:
+        # The key and both shapes match a live response (#174): Garmin fills
+        # it on the current day's summary and sends null on every earlier day.
+        rows = normalize_daily_health(
+            [
+                {
+                    "calendarDate": "2026-12-25",
+                    "totalSteps": 9000,
+                    "lastSyncTimestampGMT": None,
+                },
+                {
+                    "calendarDate": "2026-12-26",
+                    "totalSteps": 4000,
+                    "lastSyncTimestampGMT": "2026-12-26T08:15:30.250",
+                },
+            ],
+            "user-1",
+            "2026-12-26T12:00:00+00:00",
+        )
+
+        self.assertIsNone(rows[0]["source_synced_at"])
+        self.assertEqual(
+            datetime.fromisoformat(rows[1]["source_synced_at"]),
+            datetime(2026, 12, 26, 8, 15, 30, 250000, tzinfo=timezone.utc),
+        )
+
     def test_extracts_most_recent_vo2_between_calculation_days(self) -> None:
         self.assertEqual(
             _vo2_max(
@@ -277,6 +303,28 @@ class NormalizeActivitiesTests(unittest.TestCase):
         self.assertEqual(rows[0]["distance_meters"], 5020.2)
         self.assertNotIn("startLatitude", rows[0])
         self.assertNotIn("startLongitude", rows[0])
+
+    def test_does_not_write_the_dropped_columns(self) -> None:
+        # Garmin never sent these (#174). PostgREST rejects a whole batch that
+        # names a column the table does not have, so neither may come back.
+        rows = normalize_activities(
+            [
+                {
+                    "activityId": 12345,
+                    "activityType": {"typeKey": "running"},
+                    "startTimeGMT": "2026-09-06 06:30:00",
+                    "aerobicTrainingEffect": 3.2,
+                    "activityTrainingLoad": 87.6,
+                    "trainingEffectLabel": "AEROBIC_BASE",
+                }
+            ],
+            "user-1",
+            "2026-09-06T12:00:00+00:00",
+        )
+
+        self.assertEqual(rows[0]["aerobic_training_effect"], 3.2)
+        self.assertNotIn("training_load", rows[0])
+        self.assertNotIn("training_effect_label", rows[0])
 
     def test_skips_activity_without_stable_id_or_start_time(self) -> None:
         rows = normalize_activities(
@@ -1071,7 +1119,10 @@ class UpsertDailyHealthTests(unittest.TestCase):
 
 
 class _SyncGarmin:
-    """A Garmin account for a whole `sync`; the parts named in the arguments fail."""
+    """A Garmin account for a whole `sync`; the parts named in the arguments fail.
+
+    `max_metrics` and `training_status` are the answer to give, or the error to raise.
+    """
 
     def __init__(
         self,
@@ -1080,12 +1131,16 @@ class _SyncGarmin:
         empty_days: bool = False,
         activities_fail: bool = False,
         splits_fail: bool = False,
+        max_metrics: object = (),
+        training_status: object = None,
     ) -> None:
         self.failed_days = failed_days or set()
         self.all_days_fail = all_days_fail
         self.empty_days = empty_days
         self.activities_fail = activities_fail
         self.splits_fail = splits_fail
+        self.max_metrics = max_metrics
+        self.training_status = training_status
         self.days_requested: list[str] = []
 
     def login(self, token_store: str) -> None:
@@ -1101,10 +1156,14 @@ class _SyncGarmin:
         return {}
 
     def get_max_metrics(self, day: str) -> object:
-        return []
+        if isinstance(self.max_metrics, Exception):
+            raise self.max_metrics
+        return list(self.max_metrics)
 
     def get_training_status(self, day: str) -> object:
-        return {}
+        if isinstance(self.training_status, Exception):
+            raise self.training_status
+        return self.training_status or {}
 
     def get_activities_by_date(self, start: str, end: str, sortorder: str = "asc") -> list:
         if self.activities_fail:
@@ -1124,6 +1183,7 @@ class _SyncSupabase(_WeatherSupabase):
         super().__init__({"1": "uuid-1"})
         self.fail_on = fail_on
         self.days: list[str] = []
+        self.daily_rows: list[dict[str, object]] = []
         self.activity_ids: list[str] = []
         self.laps: list[str] = []
         self.successes: list[str] = []
@@ -1132,6 +1192,7 @@ class _SyncSupabase(_WeatherSupabase):
         if self.fail_on == "daily":
             raise SyncError("Supabase request failed (500): boom")
         self.days += [str(row["day"]) for row in rows]
+        self.daily_rows += rows
 
     def upsert_activities(
         self, rows: list[dict[str, object]], session: dict[str, object]
@@ -1269,6 +1330,43 @@ class FailedRunTests(unittest.TestCase):
                 self.assertEqual(supabase.laps, [] if name == "splits" else ["1"])
                 self.assertEqual(len(supabase.inserted), 0 if name == "weather" else 1)
                 self.assertEqual(len(supabase.successes), 1)
+
+    def test_a_failed_vo2_max_lookup_leaves_the_stored_value_alone(self) -> None:
+        # A null in the row would overwrite what an earlier run stored (#194), so
+        # a day whose lookup failed must not carry the column at all.
+        outage = RuntimeError("Garmin VO2 max outage")
+        latest = {"mostRecentVO2Max": {"generic": {"vo2MaxValue": 50.0}}}
+        left_out, null = "left out", None
+        for name, garmin, earlier_days, today in (
+            ("both fail", _SyncGarmin(max_metrics=outage, training_status=outage), left_out, left_out),
+            ("today's fallback fails", _SyncGarmin(training_status=outage), null, left_out),
+            ("today's fallback is empty", _SyncGarmin(max_metrics=outage), left_out, left_out),
+            (
+                "today's fallback has it",
+                _SyncGarmin(max_metrics=outage, training_status=latest),
+                left_out,
+                50.0,
+            ),
+        ):
+            with self.subTest(name):
+                supabase = _SyncSupabase()
+                code, err = self._sync(garmin, supabase)
+
+                self.assertEqual(code, 0)
+                self.assertIn("Garmin VO2 max outage", err)
+                self.assertEqual(
+                    [row.get("vo2_max", left_out) for row in supabase.daily_rows],
+                    [earlier_days] * 6 + [today],
+                )
+
+    def test_a_day_garmin_has_no_vo2_max_for_is_stored_as_null(self) -> None:
+        # Today's value is the latest one carried forward. Once the day is over, an
+        # empty answer is the real one and has to replace it.
+        supabase = _SyncSupabase()
+        code, _ = self._sync(_SyncGarmin(), supabase)
+
+        self.assertEqual(code, 0)
+        self.assertEqual([row["vo2_max"] for row in supabase.daily_rows], [None] * 7)
 
 
 if __name__ == "__main__":

@@ -10,6 +10,9 @@ instead — see [LOCAL_DEV.md](LOCAL_DEV.md). For the design/architecture
 Local flow last confirmed working: 2026-09-06 — account created, login reached the app,
 the session persisted across a hard refresh, and the disposable user was removed.
 
+Hosted sign-in last confirmed working: 2026-12-26, by the owner on the deployed site at
+its public domain. The steps below cover the local flow only.
+
 ## Prerequisites
 
 - Docker Desktop running
