@@ -308,8 +308,6 @@ def normalize_activities(
             "anaerobic_training_effect": _number_non_negative(
                 item.get("anaerobicTrainingEffect")
             ),
-            "training_load": _number_non_negative(item.get("activityTrainingLoad")),
-            "training_effect_label": _text(item.get("trainingEffectLabel")),
             "total_sets": _whole_non_negative(item.get("totalSets")),
             "active_sets": _whole_non_negative(item.get("activeSets")),
             "total_reps": _whole_non_negative(item.get("totalReps")),
@@ -786,6 +784,7 @@ def normalize_daily_health(
             "calorie_goal_kcal": calorie_goal,
             "resting_heart_rate_bpm": resting_heart_rate,
             "vo2_max": vo2_max,
+            # The Device sync. Garmin sends it for the current day only.
             "source_synced_at": _provider_utc_timestamp(
                 item.get("lastSyncTimestampGMT")
             ),
