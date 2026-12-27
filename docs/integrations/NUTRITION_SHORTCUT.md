@@ -65,7 +65,7 @@ Add these four actions:
 
    Replace `DATE` with the variable **Repeat Item**, then tap it and choose **Start Date**,
    Date Format **Custom**, and the format `yyyy-MM-dd`. Replace `VALUE` with a second **Repeat
-   Item**, and leave that one on **Value**. Leave no spaces.
+   Item**, tap it and choose **Value**. Leave no spaces.
 
 4. **Add to Variable**, _below_ End Repeat. Add **Repeat Results** to a variable named
    `Lines`.
@@ -81,7 +81,8 @@ the Health Samples just above it, and that Add to Variable uses the Repeat Resul
 
 Then add **Combine Text**: combine `Lines` with **New Lines**.
 
-**Check:** tap ▶ and allow Shortcuts to read each type when asked. The result is a list like
+**Check:** add **Show Result** with `[Combined Text]` at the end for now, tap ▶, and allow
+Shortcuts to read each type when asked. You see a list like
 this, with one line for each day and type, and your own numbers:
 
 ```text
@@ -89,6 +90,8 @@ this, with one line for each day and type, and your own numbers:
 2026-01-31,"calories_kcal":2000.25
 2026-01-30,"protein_g":120.4
 ```
+
+Compare it with MyFitnessPal, then delete the Show Result.
 
 It searches 14 days, not 3, on purpose: a Health search that finds nothing stops the whole
 Shortcut with "No Samples Found". The next part picks out the 3 days.
@@ -230,8 +233,8 @@ otherwise stop a run that nobody is watching.
 5. Put the right token back, tap ▶, and see `stored` again.
 6. Delete the Show Result and tap ▶ once more. Nothing appears. That is success.
 
-Send only real figures to the live site. The earliest day it receives becomes the first day it
-trusts the phone over Garmin.
+Send only real figures to the live site. The earliest day it receives will become the first day
+it trusts the phone over Garmin (#239).
 
 ## 4. Make the automation
 
@@ -257,7 +260,9 @@ others' write-ups, not from the owner's phone:
 
 1. Open **Send nutrition**, tap **Edit**, then **Automation**, and choose **App**.
 2. Choose **MyFitnessPal** and **Is Closed**.
-3. Tap the arrow beside the trigger. Turn **Automation** on and **Notify** off.
+3. Tap the arrow beside the trigger. Turn **Automation** on, which makes it run without asking,
+   and **Notify** off. If there is a choice between running immediately and after confirmation,
+   choose immediately.
 
 ### Check it
 
@@ -276,19 +281,19 @@ The next close makes up for it, because every run sends 3 days.
 
 "Nutrition not sent" is followed by the site's own words:
 
-| It says                                             | What it means                                                                                   | What to do                                                                                          |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| The token is wrong…                                 | It was mistyped, or a newer one was made                                                        | [Replace the token](#replacing-the-token)                                                           |
-| No token was sent.                                  | The header is missing, or the word `Bearer` is                                                  | Check the header in 2d                                                                              |
-| The request is not JSON with a list of days.        | The text is broken: curly quotes, a missing bracket, or a decimal comma from the phone's region | Show the text as in 2c and compare it                                                               |
-| fat_g for 2026-01-31 is missing or is not a number. | Health has calories for that day but none of that nutrient, or the name is misspelt in 2a       | If the name is right, log the day's other food and close the app again. If it lasts, open an issue  |
-| … is not between 0 and …                            | A figure is too large to be a real day                                                          | Correct the entry in MyFitnessPal, and check the units in 2a                                        |
-| … is not a date written as YYYY-MM-DD.              | A date is in another format                                                                     | Set the format to `yyyy-MM-dd` in 2b, step 3                                                        |
-| … is more than 7 days old, or is in the future.     | The phone's date is wrong, or step 1 or 2 of 2b is                                              | Check both                                                                                          |
-| … was sent twice.                                   | The three dates in 2b are not different                                                         | Check that 2b subtracts the Calculation Result                                                      |
-| No days were sent, or Too many days were sent.      | The brackets or the repeat count are wrong                                                      | Check 2c, and that 2b repeats 3 times                                                               |
-| The site had a problem…                             | The database could not be reached, or the migration is not applied                              | Close MyFitnessPal again later. If it lasts, see [NUTRITION.md](NUTRITION.md#owner-steps-on-hosted) |
-| Nothing after the colon                             | Something other than the endpoint answered                                                      | Check the address in 2d, and that the site opens in Safari                                          |
+| It says                                                                       | What it means                                                                                                                       | What to do                                                                                          |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| The token is wrong…                                                           | It was mistyped, or a newer one was made                                                                                            | [Replace the token](#replacing-the-token)                                                           |
+| No token was sent.                                                            | The header is missing, or the word `Bearer` is                                                                                      | Check the header in 2d                                                                              |
+| The request is not JSON with a list of days.                                  | The text is broken: curly quotes, a missing bracket, a blank value or one with its unit, or a decimal comma from the phone's region | Show the text as in 2c and compare it                                                               |
+| fat_g for 2026-01-31 is missing or is not a number.                           | Health has calories for that day but none of that nutrient, or the name is misspelt in 2a                                           | If the name is right, log the day's other food and close the app again. If it lasts, open an issue  |
+| … is not between 0 and …                                                      | A figure is too large to be a real day                                                                                              | Correct the entry in MyFitnessPal, and check the units in 2a                                        |
+| … is not a date written as YYYY-MM-DD.                                        | The dates in 2a and 2b share the same wrong format                                                                                  | Set both to `yyyy-MM-dd`                                                                            |
+| … is more than 7 days old, or is in the future.                               | The phone's date is wrong, or step 1 or 2 of 2b is                                                                                  | Check both                                                                                          |
+| … was sent twice.                                                             | The three dates in 2b are not different                                                                                             | Check that 2b subtracts the Calculation Result                                                      |
+| No days were sent, Too many days were sent, or Each day must be a dictionary. | The brackets or the repeat count are wrong                                                                                          | Check 2c, and that 2b repeats 3 times                                                               |
+| The site had a problem…                                                       | The database could not be reached, or the migration is not applied                                                                  | Close MyFitnessPal again later. If it lasts, see [NUTRITION.md](NUTRITION.md#owner-steps-on-hosted) |
+| Nothing after the colon, or an iOS error about a dictionary                   | Something other than the endpoint answered                                                                                          | Check the address in 2d, and that the site opens in Safari                                          |
 
 One refused day stops the whole request, and nothing from it is stored.
 
@@ -301,8 +306,14 @@ run the Shortcut by hand to see the full error:
   Health → Data Access & Devices → Shortcuts_. After 14 days without logging, it is expected.
 - **A connection error:** the phone was offline. The next close sends the same days.
 
-**No notification does not prove that it ran.** If the automation is off or never starts,
-nothing can tell you.
+**No notification does not prove that anything was sent.** Nothing tells you when:
+
+- the automation is off or never starts
+- there is no food in the last 3 days, so there is nothing to send
+- the date formats in 2a and 2b differ, so no day is ever found. Both must be `yyyy-MM-dd`.
+
+To find out, add **Show Result** with `[Contents of URL]` just after Get Contents of URL, and tap ▶
+on a day with food logged. If no result appears, nothing was sent.
 
 ## Replacing the token
 
@@ -312,7 +323,8 @@ Do this if the token may have leaked, or if you lost it:
    stops working at once.
 2. On the phone, open **Send nutrition** for editing and find **Get Contents of URL**.
 3. In Headers, replace everything after `Bearer ` with the new token. Keep the one space.
-4. Tap ▶. No notification means that it worked.
+4. Add **Show Result** with `[Contents of URL]` just after it and tap ▶, on a day with food
+   logged. You see `stored`. Then delete the Show Result.
 
 The automation needs no change, because it runs the same Shortcut. Runs between steps 1 and 3
 fail with "The token is wrong", and the next good run sends those days again.

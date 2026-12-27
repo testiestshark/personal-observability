@@ -59,8 +59,9 @@ worker on Railway ([GARMIN.md](GARMIN.md), [RAILWAY.md](RAILWAY.md)).
    nutrients to Health Connect (Android) or Apple Health (iOS). The owner has an iPhone, so
    a Shortcuts automation reads Apple Health and POSTs daily totals to an endpoint that
    writes them to Supabase. This is the only automatic route for macros that uses MFP's own
-   supported data sharing and does not break MFP's Terms of Service. It was proven on the
-   owner's phone on 2026-12-27 and needs no phone app
+   supported data sharing and does not break MFP's Terms of Service. The automation and
+   the reading were proven on the owner's phone on 2026-12-27; sending is still to be tried
+   there (#242)
    ([what was proven](NUTRITION_SHORTCUT.md#what-was-proven)).
 
 Scraping MFP with a browser cookie (python-myfitnesspal and newer forks) is the only way
@@ -193,11 +194,11 @@ already pins `curl-cffi` ([`scripts/garmin/requirements.txt`](../../scripts/garm
 
 ## 4. Phone health-platform bridges (MFP-supported sharing)
 
-MFP writes nutrition to the phone's health platform itself. A second app then forwards
-it to an HTTPS endpoint. None of this reads MFP directly.
+MFP writes nutrition to the phone's health platform itself. Something else on the phone, a
+Shortcut or a second app, then forwards it to an HTTPS endpoint. None of this reads MFP directly.
 
 ```text
-MFP app -> Health Connect / Apple Health -> forwarding app on phone -> HTTPS endpoint -> Supabase
+MFP app -> Health Connect / Apple Health -> Shortcut or app on phone -> HTTPS endpoint -> Supabase
 ```
 
 What MFP writes, per platform:
@@ -249,9 +250,9 @@ Assessment:
 - **Free-account viability:** Yes. Linking partner apps is on the free tier.
 - **Reliability:** Medium. The MFP-to-platform leg is supported by MFP. The phone leg
   depends on OS background limits (iOS: only while unlocked). Data arrives as meal
-  summaries, so the worker must sum them per day and treat each day as mutable. Apple
+  summaries, so the Shortcut sums them per day, and each day sent replaces the last. Apple
   Health gets no timestamps, so day assignment has to be checked, especially around
-  midnight and BST. The 7-day re-fetch pattern from [GARMIN.md](GARMIN.md) applies.
+  midnight and BST. Every run sends the last 3 days, so a missed run fills in.
 - **ToS risk:** Low. This is MFP's documented sharing.
 - **Effort:** Medium. The ingestion endpoint and its table are built (#238). A secret token
   checked in the database lets the phone in, with no service-role key
@@ -289,7 +290,9 @@ Nutrition feature is active"
 ([Garmin Support: Connect+ Nutrition](https://support.garmin.com/en-US/?faq=yve3hAUsxU1IEzbzo91Gt6)).
 If the owner turns on Connect+ Nutrition, the calories-in route below stops.
 
-### What this repo fetches today
+### What this repo fetched when this was researched
+
+This was the state on 2026-09-23, before #24, #31 and #238 added intake.
 
 - [`scripts/garmin/requirements.txt`](../../scripts/garmin/requirements.txt) pins
   `garminconnect==0.3.11`.
