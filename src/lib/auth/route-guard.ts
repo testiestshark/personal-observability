@@ -1,7 +1,7 @@
 // Which pages open without a session. An allowlist, so a page is private unless
 // it is listed here: a new or mistyped path fails closed. Matching on a "/me"
 // prefix instead would not, because the router ignores case ("/ME/weight").
-const PUBLIC_SITE_PATHS: ReadonlySet<string> = new Set(["/", "/runs", "/workouts"]);
+const PUBLIC_SITE_PATHS: ReadonlySet<string> = new Set(["/", "/reading", "/runs", "/workouts"]);
 // One run's or workout's page: exactly one segment below the list, and nothing deeper.
 const PUBLIC_RECORD_PATH = /^\/(runs|workouts)\/[^/]+$/;
 

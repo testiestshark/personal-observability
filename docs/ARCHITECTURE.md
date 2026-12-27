@@ -29,7 +29,7 @@ The intended responsibilities are:
 - **Hevy:** detailed strength workouts, exercises, sets, repetitions, and weight,
   read directly from Hevy's public API.
 - **GitHub:** development and productivity activity.
-- **Goodreads:** the books the owner is reading, from the public shelf widget.
+- **Goodreads:** the books the owner is reading and has finished, from the public shelf widget.
 - **Personal Observability database:** canonical aggregation layer and long-term
   source of truth.
 
@@ -101,6 +101,9 @@ only from views in the `published` schema:
 - `published.currently_reading` (#222): title, author, cover address and position of each
   book being read. Goodreads' ids are private, except that a cover's address holds the
   book's. Unpublished days do not apply to it.
+- `published.finished_books` (#223): Finish date, title, author, cover address, rating and
+  Goodreads' book id of each Read-through. The review id, which leads to the owner's profile,
+  is private. Unpublished days do not apply to it.
 
 How it works:
 
@@ -196,6 +199,10 @@ For the reading migration (#222), repeat steps 1 and 2, and also run
 `scripts/verify-reading-rls.sql`. Until it is applied, `/` says that the books being read
 can't be shown, and is sent with `no-store`.
 
+For the finished books migration (#223), do the same. It replaces the function the worker
+calls, so the worker must be built from the same commit or later. Until it is applied, `/` and
+`/reading` say that finished books can't be shown.
+
 Until step 3, `/` says that each section can't be shown; between steps 3 and 4 it says
 nothing is published yet.
 
@@ -248,7 +255,7 @@ Supabase Auth with email + password. The session lives in **cookies**, not `loca
 - `src/lib/auth/auth.functions.ts` — `getCurrentUser`, `signIn`, `submitSignInCode`, `signUp`, `signOut` and the authenticator setup as server functions. Follows the repo convention that `*.functions.ts` ships RPC stubs to the client, so it imports the `.server.ts` module dynamically inside each handler.
 - `src/lib/auth/sign-in-state.ts` — `readSignInState()`, which tells signed out, password only and fully signed in apart. `requireUser()` and `getCurrentUser` both rest on it.
 - `src/lib/auth/authenticator.ts` — sets up an authenticator and checks its codes.
-- `src/routes/__root.tsx` — `beforeLoad` resolves the user and puts it in router context (except on the public site, whose pages are cached for everyone), then applies `src/lib/auth/route-guard.ts`: signed out, every page redirects to `/login` unless it is in the `isPublicPath` allowlist (`/`, `/runs`, one run's page, and `/login`); signed in, `/login` redirects to `/me`. The private app lives under `src/routes/me/`. The guard only protects pages: every server function behind them checks the user itself, with `requireUser()`.
+- `src/routes/__root.tsx` — `beforeLoad` resolves the user and puts it in router context (except on the public site, whose pages are cached for everyone), then applies `src/lib/auth/route-guard.ts`: signed out, every page redirects to `/login` unless it is in the `isPublicPath` allowlist (`/`, `/reading`, `/runs`, `/workouts`, one run's or workout's page, and `/login`); signed in, `/login` redirects to `/me`. The private app lives under `src/routes/me/`. The guard only protects pages: every server function behind them checks the user itself, with `requireUser()`.
 - `src/routes/login.tsx` — sign in / sign up form and the code step, rendered without the app shell.
 
 **Why cookies rather than `localStorage`:** the server can read cookies. This is what lets SSR loaders know who the user is on first paint, and it is a hard requirement for provider callbacks (see [integrations/GITHUB.md](integrations/GITHUB.md)) — a top-level browser navigation back from GitHub carries cookies but no `Authorization` header.

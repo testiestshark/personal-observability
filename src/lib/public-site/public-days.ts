@@ -4,6 +4,7 @@ import { shiftDay } from "@/lib/weight/units";
 import type { PublishedCaloriesDay } from "./published-calories";
 import type { PublishedGithubAccount, PublishedGithubDay } from "./published-github";
 import type { PublishedHealthDay } from "./published-health";
+import type { FinishedBook } from "./published-reading";
 import type { PublishedRunSummary } from "./published-runs";
 import type { PublishedStepsDay } from "./published-steps";
 
@@ -18,6 +19,7 @@ export type PublicSources = {
   github: PublishedGithubDay[] | null;
   runs: PublishedRunSummary[] | null;
   workouts: PublishedWorkoutSummary[] | null;
+  finishedBooks: FinishedBook[] | null;
 };
 
 export type PublicSource = keyof PublicSources;
@@ -37,6 +39,8 @@ export type PublicDay = {
   runs: PublishedRunSummary[];
   /** Earliest first. */
   workouts: PublishedWorkoutSummary[];
+  /** The books whose Finish date this is. An Unpublished day still has them. */
+  finishedBooks: FinishedBook[];
 };
 
 export type PublicLog = {
@@ -57,6 +61,7 @@ export function publicLog(sources: PublicSources): PublicLog {
   const github = new Map((sources.github ?? []).map((row) => [row.day, row.accounts]));
   const runs = sources.runs ?? [];
   const workouts = sources.workouts ?? [];
+  const finishedBooks = sources.finishedBooks ?? [];
 
   const dated = [
     ...steps.keys(),
@@ -65,6 +70,7 @@ export function publicLog(sources: PublicSources): PublicLog {
     ...github.keys(),
     ...runs.map((run) => run.localDay),
     ...workouts.map((workout) => workout.localDay),
+    ...finishedBooks.flatMap(({ finishedOn }) => finishedOn ?? []),
   ];
   const unavailable = (Object.keys(sources) as PublicSource[]).filter(
     (source) => sources[source] === null,
@@ -82,6 +88,7 @@ export function publicLog(sources: PublicSources): PublicLog {
       github: github.get(day) ?? [],
       runs: runs.filter((run) => run.localDay === day).sort(byStart),
       workouts: workouts.filter((workout) => workout.localDay === day).sort(byStart),
+      finishedBooks: finishedBooks.filter(({ finishedOn }) => finishedOn === day),
     };
   });
   return { days, unavailable };
@@ -95,7 +102,8 @@ export function isEmptyDay(day: PublicDay): boolean {
     day.calories === null &&
     day.github.length === 0 &&
     day.runs.length === 0 &&
-    day.workouts.length === 0
+    day.workouts.length === 0 &&
+    day.finishedBooks.length === 0
   );
 }
 

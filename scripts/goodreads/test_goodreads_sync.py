@@ -15,6 +15,7 @@ from goodreads_sync import (
     SyncError,
     configuration,
     goodreads_profile_id,
+    local_day,
     parse_shelf,
     run_sync,
     session_for_sync,
@@ -29,8 +30,21 @@ COVER = "https://i.gr-assets.com/images/S/compressed.photo.goodreads.com/books/1
 NO_PHOTO = "https://s.gr-assets.com/assets/nophoto/book/111x148-abc.png"
 
 
-def book(review="900", title="The Tin Lighthouse", author="Ada Example", cover=COVER.format(4242)):
+UNRATED = ("inactive",) * 5
+
+
+def book(
+    review="900",
+    title="The Tin Lighthouse",
+    author="Ada Example",
+    cover=COVER.format(4242),
+    stars=UNRATED,
+):
     """One book of a widget, laid out as Goodreads sends it."""
+    images = "".join(
+        f'<img alt="" src="https://s.gr-assets.com/images/layout/gr_flat_red_star_{star}.png" />'
+        for star in stars
+    )
     link = f"https://www.goodreads.com/review/show/{review}?utm_medium=api&amp;utm_source=custom_widget"
     return f"""
       <div class="gr_custom_each_container_{WIDGET}">
@@ -38,7 +52,7 @@ def book(review="900", title="The Tin Lighthouse", author="Ada Example", cover=C
             <a title="{title}" rel="nofollow" href="{link}"><img alt="{title}" border="0" src="{cover}" /></a>
           </div>
           <div class="gr_custom_rating_{WIDGET}">
-            <span class=" staticStars notranslate"><img alt="" src="https://s.gr-assets.com/images/layout/gr_flat_red_star_inactive.png" /></span>
+            <span class=" staticStars notranslate">{images}</span>
           </div>
           <div class="gr_custom_title_{WIDGET}">
             <a rel="nofollow" href="{link}">{title}</a>
@@ -95,6 +109,7 @@ class ParseShelfTests(unittest.TestCase):
                     "title": "The Tin Lighthouse",
                     "author": "Ada Example",
                     "cover_url": COVER.format(4242).replace("._SX98_", ""),
+                    "rating": None,
                 },
                 {
                     "goodreads_review_id": "901",
@@ -102,6 +117,7 @@ class ParseShelfTests(unittest.TestCase):
                     "title": "Salt Roads",
                     "author": "Bo Sample",
                     "cover_url": COVER.format(77).replace("._SX98_", ""),
+                    "rating": None,
                 },
             ],
         )
@@ -112,6 +128,23 @@ class ParseShelfTests(unittest.TestCase):
         )
         self.assertEqual(found["title"], "Ada's & Bo's \\ \"Night\" <3")
         self.assertEqual(found["author"], "Zoë O'Sample")
+
+    def test_reads_the_rating_in_quarter_stars(self) -> None:
+        for stars, rating in (
+            (("active",) * 5, 5),
+            (("active",) * 4 + ("inactive",), 4),
+            (("active",) * 4 + ("25pct",), 4.25),
+            (("active",) * 3 + ("50pct", "inactive"), 3.5),
+            (("active",) * 4 + ("75pct",), 4.75),
+            (UNRATED, None),
+        ):
+            with self.subTest(stars=stars):
+                self.assertEqual(parse(widget(book(stars=stars)))[0]["rating"], rating)
+
+    def test_a_rating_it_does_not_know_fails_rather_than_reading_as_unrated(self) -> None:
+        for stars in ((), ("active",) * 4, ("active",) * 4 + ("10pct",)):
+            with self.subTest(stars=stars), self.assertRaisesRegex(SyncError, "rating"):
+                parse(widget(book(stars=stars)))
 
     def test_an_empty_shelf_has_no_books(self) -> None:
         self.assertEqual(parse(widget()), [])
@@ -239,6 +272,17 @@ class GoodreadsClientTests(unittest.TestCase):
         self.assertEqual(query["num_books"], ["100"])
         self.assertEqual(query["show_review"], ["0"])
 
+    def test_asks_for_the_most_recently_finished_first(self) -> None:
+        """A shelf of over 100 books is cut short, and a new finish must not be cut off."""
+        queries = []
+
+        def open_url(request, timeout):
+            queries.append(parse_qs(urlsplit(request.full_url).query))
+            return answer(request, widget(shelf="read"))
+
+        GoodreadsClient(PROFILE, open_url=open_url).shelf("read")
+        self.assertEqual((queries[0]["sort"], queries[0]["order"]), (["date_read"], ["d"]))
+
     def test_a_book_that_leaves_the_shelf_is_gone_on_the_next_read(self) -> None:
         """Goodreads keeps the list it first sent for a widget id, and sends it again."""
         saved = {}
@@ -291,51 +335,78 @@ class RunSyncTests(unittest.TestCase):
             self.error = error
             self.calls = []
 
-        def replace_shelf(self, shelf, books, session) -> None:
-            self.calls.append(("shelf", shelf, [item["title"] for item in books]))
+        def sync_shelves(self, shelves, day, session) -> None:
+            titles = {shelf: [item["title"] for item in books] for shelf, books in shelves.items()}
+            self.calls.append(("shelves", titles, day))
             if self.error:
                 raise self.error
 
         def record_sync_run(self, succeeded_at, session) -> None:
             self.calls.append(("heartbeat", succeeded_at))
 
-    def sync(self, supabase, response):
-        client = GoodreadsClient(
-            PROFILE, open_url=lambda request, timeout: answer(request, response)
-        )
+    def sync(self, supabase, current, read, now=NOW):
+        def open_url(request, timeout):
+            [shelf] = parse_qs(urlsplit(request.full_url).query)["shelf"]
+            return answer(request, {"currently-reading": current, "read": read}[shelf])
+
         output = io.StringIO()
         with redirect_stdout(output):
-            run_sync(supabase, client, self.SESSION, self.NOW)
+            run_sync(supabase, GoodreadsClient(PROFILE, open_url=open_url), self.SESSION, now)
         return output.getvalue()
 
-    def test_stores_the_shelf_and_then_records_the_run(self) -> None:
+    def test_stores_both_shelves_at_once_and_then_records_the_run(self) -> None:
         supabase = self.FakeSupabase()
-        output = self.sync(supabase, widget(book()))
+        output = self.sync(
+            supabase, widget(book()), widget(book("901", "Salt Roads"), shelf="read")
+        )
 
         self.assertEqual(
             supabase.calls,
-            [("shelf", SHELF, ["The Tin Lighthouse"]), ("heartbeat", self.NOW.isoformat())],
+            [
+                (
+                    "shelves",
+                    {"currently-reading": ["The Tin Lighthouse"], "read": ["Salt Roads"]},
+                    "2026-12-27",
+                ),
+                ("heartbeat", self.NOW.isoformat()),
+            ],
         )
         self.assertNotIn(PROFILE, output)
 
-    def test_an_empty_shelf_is_stored_as_empty(self) -> None:
+    def test_an_empty_shelf_is_passed_on_as_empty(self) -> None:
+        """Whether an empty `read` is believable depends on what is stored: the database decides."""
         supabase = self.FakeSupabase()
-        self.sync(supabase, widget())
-        self.assertEqual(supabase.calls[0], ("shelf", SHELF, []))
+        self.sync(supabase, widget(), widget(shelf="read"))
+        self.assertEqual(supabase.calls[0][1], {"currently-reading": [], "read": []})
         self.assertEqual(supabase.calls[1][0], "heartbeat")
 
-    def test_an_unreadable_or_wrong_shelf_changes_nothing(self) -> None:
-        for response in ("", widget(book(), shelf="read"), widget(shelf="read")):
+    def test_one_unreadable_or_wrong_shelf_changes_nothing_on_either(self) -> None:
+        current, read = widget(book()), widget(book("901"), shelf="read")
+        for responses in (("", read), (current, ""), (read, read), (current, current)):
             supabase = self.FakeSupabase()
             with self.subTest(), self.assertRaises(SyncError):
-                self.sync(supabase, response)
+                self.sync(supabase, *responses)
             self.assertEqual(supabase.calls, [])
 
     def test_a_failed_write_does_not_record_the_run(self) -> None:
         supabase = self.FakeSupabase(error=SyncError("no"))
         with self.assertRaises(SyncError):
-            self.sync(supabase, widget(book()))
-        self.assertEqual([call[0] for call in supabase.calls], ["shelf"])
+            self.sync(supabase, widget(book()), widget(shelf="read"))
+        self.assertEqual([call[0] for call in supabase.calls], ["shelves"])
+
+    def test_the_finish_date_is_the_london_day_of_the_sync(self) -> None:
+        for name, now, day in (
+            ("just before midnight in BST", datetime(2026, 7, 14, 22, 59, 59), "2026-07-14"),
+            ("just after midnight in BST", datetime(2026, 7, 14, 23, 0, 0), "2026-07-15"),
+            ("just before midnight in GMT", datetime(2026, 12, 31, 23, 59, 59), "2026-12-31"),
+            ("just after midnight in GMT", datetime(2027, 1, 1, 0, 0, 0), "2027-01-01"),
+        ):
+            supabase = self.FakeSupabase()
+            with self.subTest(name):
+                now = now.replace(tzinfo=timezone.utc)
+                self.assertEqual(local_day(now), day)
+                self.sync(supabase, widget(), widget(shelf="read"), now)
+                self.assertEqual(supabase.calls[0][2], day)
 
 
 class SupabaseWriteTests(unittest.TestCase):
@@ -349,14 +420,15 @@ class SupabaseWriteTests(unittest.TestCase):
         self.requests.append(request)
         return FakeResponse(b"")
 
-    def test_replaces_the_shelf_through_the_database_function(self) -> None:
+    def test_stores_the_shelves_through_the_database_function(self) -> None:
+        shelves = {"currently-reading": [], "read": [{"title": "T", "rating": 4.25}]}
         with patch("goodreads_sync.urlopen", self.open_url):
-            self.supabase.replace_shelf(SHELF, [{"title": "T"}], self.SESSION)
+            self.supabase.sync_shelves(shelves, "2026-07-15", self.SESSION)
 
         [request] = self.requests
-        self.assertEqual(urlsplit(request.full_url).path, "/rest/v1/rpc/replace_reading_shelf")
+        self.assertEqual(urlsplit(request.full_url).path, "/rest/v1/rpc/sync_reading_shelves")
         self.assertEqual(
-            json.loads(request.data), {"p_shelf": SHELF, "p_books": [{"title": "T"}]}
+            json.loads(request.data), {"p_shelves": shelves, "p_day": "2026-07-15"}
         )
         self.assertEqual(request.get_header("Authorization"), "Bearer tok")
 
@@ -388,12 +460,12 @@ class SupabaseWriteTests(unittest.TestCase):
             raise HTTPError(request.full_url, 400, "Bad", {}, io.BytesIO(b"{}"))
 
         with patch("goodreads_sync.time.sleep"), patch("goodreads_sync.urlopen", dropped):
-            self.supabase.replace_shelf(SHELF, [], self.SESSION)
+            self.supabase.sync_shelves({}, "2026-07-15", self.SESSION)
         self.assertEqual(len(self.requests), 3)
 
         self.requests.clear()
         with patch("goodreads_sync.urlopen", refused), self.assertRaises(SyncError):
-            self.supabase.replace_shelf(SHELF, [], self.SESSION)
+            self.supabase.sync_shelves({}, "2026-07-15", self.SESSION)
         self.assertEqual(len(self.requests), 1)
 
 

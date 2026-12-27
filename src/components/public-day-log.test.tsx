@@ -104,6 +104,16 @@ const SOURCES: PublicSources = {
       totalVolumeKg: 5_200,
     },
   ],
+  finishedBooks: [
+    {
+      title: "Salt Roads",
+      author: "Bo Sample",
+      coverUrl: null,
+      rating: null,
+      finishedOn: "2026-10-24",
+      goodreadsUrl: null,
+    },
+  ],
 };
 
 function show(sources: PublicSources, wanted?: string) {
@@ -236,6 +246,20 @@ describe("PublicDayLog", () => {
     expect(training.getByRole("link", { name: "All runs" })).toHaveAttribute("href", "/runs");
   });
 
+  it("shows a book on the day it was finished, and on no other", () => {
+    show(SOURCES, "2026-10-24");
+    expect(screen.getByText("Salt Roads").closest("li")).toHaveTextContent("Finished Salt Roads");
+    expect(screen.getByRole("link", { name: "Salt Roads" })).toHaveAttribute("href", "/reading");
+
+    show(SOURCES, "2026-10-25");
+    expect(screen.getAllByText("Salt Roads")).toHaveLength(1);
+  });
+
+  it("says finished books are unavailable when they could not be read", () => {
+    show({ ...SOURCES, finishedBooks: null });
+    expect(screen.getByText("Finished books can't be shown right now.")).toBeInTheDocument();
+  });
+
   it("says a day had no training, and that a day has nothing published", () => {
     show(SOURCES, "2026-10-20");
 
@@ -254,14 +278,30 @@ describe("PublicDayLog", () => {
   });
 
   it("says nothing is published when no source has a day", () => {
-    show({ steps: [], health: [], calories: [], github: [], runs: [], workouts: [] });
+    show({
+      steps: [],
+      health: [],
+      calories: [],
+      github: [],
+      runs: [],
+      workouts: [],
+      finishedBooks: [],
+    });
 
     expect(screen.getByText(/nothing is published yet/i)).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Days" })).not.toBeInTheDocument();
   });
 
   it("says the log is unavailable when nothing could be read", () => {
-    show({ steps: null, health: null, calories: null, github: null, runs: null, workouts: null });
+    show({
+      steps: null,
+      health: null,
+      calories: null,
+      github: null,
+      runs: null,
+      workouts: null,
+      finishedBooks: null,
+    });
 
     expect(screen.getByText(/can't be shown right now/i)).toBeInTheDocument();
     expect(screen.queryByText(/nothing is published yet/i)).not.toBeInTheDocument();

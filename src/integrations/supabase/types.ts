@@ -17,6 +17,7 @@ export type Database = {
           goodreads_review_id: string;
           id: string;
           position: number;
+          rating: number | null;
           shelf: string;
           synced_at: string;
           title: string;
@@ -30,6 +31,7 @@ export type Database = {
           goodreads_review_id: string;
           id?: string;
           position: number;
+          rating?: number | null;
           shelf: string;
           synced_at?: string;
           title: string;
@@ -43,6 +45,7 @@ export type Database = {
           goodreads_review_id?: string;
           id?: string;
           position?: number;
+          rating?: number | null;
           shelf?: string;
           synced_at?: string;
           title?: string;
@@ -485,6 +488,38 @@ export type Database = {
         };
         Relationships: [];
       };
+      read_throughs: {
+        Row: {
+          book_id: string;
+          created_at: string;
+          finished_on: string | null;
+          id: string;
+          user_id: string;
+        };
+        Insert: {
+          book_id: string;
+          created_at?: string;
+          finished_on?: string | null;
+          id?: string;
+          user_id?: string;
+        };
+        Update: {
+          book_id?: string;
+          created_at?: string;
+          finished_on?: string | null;
+          id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "read_throughs_book_id_fkey";
+            columns: ["book_id"];
+            isOneToOne: false;
+            referencedRelation: "books";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       sync_runs: {
         Row: {
           last_succeeded_at: string;
@@ -558,9 +593,9 @@ export type Database = {
         Returns: number;
       };
       replace_fitness_workout: { Args: { payload: Json }; Returns: string };
-      replace_reading_shelf: {
-        Args: { p_books: Json; p_shelf: string };
-        Returns: number;
+      sync_reading_shelves: {
+        Args: { p_day: string; p_shelves: Json };
+        Returns: undefined;
       };
     };
     Enums: {

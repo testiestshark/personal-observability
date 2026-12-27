@@ -24,11 +24,14 @@ from typing import Any, Callable
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
+from zoneinfo import ZoneInfo
 
 
+LONDON = ZoneInfo("Europe/London")
 SOURCE = "goodreads"
 WIDGET_URL = "https://www.goodreads.com/review/custom_widget"
 WIDGET_SETTINGS = {
+    # The most Goodreads sends. `widget_limit` in sync_reading_shelves must match.
     "num_books": "100",
     "cover_size": "medium",
     "show_author": "1",
@@ -38,6 +41,10 @@ WIDGET_SETTINGS = {
     "show_tags": "0",
     "show_title": "1",
 }
+CURRENTLY_READING = "currently-reading"
+READ = "read"
+# The most recently finished first, so on a shelf of over 100 books a new finish is among those sent.
+SHELF_ORDER = {READ: {"sort": "date_read", "order": "d"}}
 COVER_HOSTS = (".gr-assets.com", ".goodreads.com", ".media-amazon.com")
 CONNECTION_ATTEMPTS = 4
 CONNECTION_BACKOFF_SECONDS = 1
@@ -62,6 +69,9 @@ def docker_host_url(value: str, in_docker: bool) -> str:
     ).rstrip("/")
 
 
+# A book as the database function takes it.
+Book = dict[str, str | float | None]
+
 WIDGET_CODE = re.compile(r"var widget_code = '((?:[^'\\]|\\.)*)'\s*var widget_div\b", re.DOTALL)
 JS_ESCAPE = re.compile(r"\\(.)", re.DOTALL)
 JS_ESCAPED = {"n": "\n", "r": "\r", "\\": "\\", "/": "/", '"': '"', "'": "'", "`": "`", "$": "$"}
@@ -71,6 +81,8 @@ CONTENT_SECTIONS = {"header", "book_container", "rating", "title", "author", "re
 WRAPPER_SECTIONS = {"container", "each_container"}
 REVIEW_PATH = re.compile(r"/review/show/(\d+)")
 LIST_PATH = re.compile(r"/review/list/(\d+)(?:-|$)")
+STAR = re.compile(r"/gr_flat_red_star_(active|75pct|50pct|25pct|inactive)\.png$")
+STAR_VALUE = {"active": 1.0, "75pct": 0.75, "50pct": 0.5, "25pct": 0.25, "inactive": 0.0}
 COVER_BOOK_ID = re.compile(r"/books/\d+[a-z]*/(\d+)\.")
 # "._SX98_" asks the image server for a cover 98 pixels wide. Without it, it sends full size.
 COVER_SIZE = re.compile(r"\._S[A-Z]\d+_(?=\.\w+$)")
@@ -107,6 +119,14 @@ def _cover(address: str) -> tuple[str | None, str | None]:
     return COVER_SIZE.sub("", address), book_id[1] if book_id else None
 
 
+def _rating(stars: list[str]) -> float | None:
+    """The owner's stars, in quarters, from the five images. None at all is unrated."""
+    found = [STAR.search(star) for star in stars]
+    if len(found) != 5 or not all(found):
+        raise _unreadable("a rating is not five known stars")
+    return sum(STAR_VALUE[star[1]] for star in found if star) or None
+
+
 class _WidgetParser(HTMLParser):
     """Collects a widget's shelf address and its books, by the class of each <div>."""
 
@@ -115,6 +135,8 @@ class _WidgetParser(HTMLParser):
         self.widget_id: str | None = None
         self.shelf_address = ""
         self.books: list[dict[str, str]] = []
+        # The star images of each book, in step with `books`.
+        self.stars: list[list[str]] = []
         # Every review linked to, in or out of a book the parser recognised.
         self.review_ids: set[str] = set()
         # Whether the widget held anything outside the parts and footer Goodreads is known to send.
@@ -138,6 +160,7 @@ class _WidgetParser(HTMLParser):
                 self.widget_id = match[2]
             elif self._section == "each_container":
                 self.books.append({"id": "", "title": "", "author": "", "cover": ""})
+                self.stars.append([])
             elif self._section in ("title", "author") and self.books:
                 # A second one would belong to a book whose start was not recognised.
                 self.unrecognised |= bool(self.books[-1][self._section])
@@ -155,6 +178,8 @@ class _WidgetParser(HTMLParser):
                     self.books[-1]["id"] = review[1]
         elif tag == "img" and self.books and self._section == "book_container":
             self.books[-1]["cover"] = values.get("src", "")
+        elif tag == "img" and self.stars and self._section == "rating":
+            self.stars[-1].append(values.get("src", ""))
 
     def handle_endtag(self, tag: str) -> None:
         if tag == "a":
@@ -171,7 +196,7 @@ class _WidgetParser(HTMLParser):
 
 def parse_shelf(
     response: str, shelf: str, profile_id: str, widget_id: str
-) -> list[dict[str, str | None]]:
+) -> list[Book]:
     """The books of a widget response, in Goodreads' order. An empty shelf is a real answer.
 
     Storing a shelf deletes the books missing from it, so anything short of a full reading
@@ -194,8 +219,8 @@ def parse_shelf(
     if widget.unrecognised:
         raise _unreadable("the widget holds something unrecognised, so its format has changed")
 
-    books: list[dict[str, str | None]] = []
-    for number, found in enumerate(widget.books, start=1):
+    books: list[Book] = []
+    for number, (found, stars) in enumerate(zip(widget.books, widget.stars), start=1):
         title, author = (" ".join(found[name].split()) for name in ("title", "author"))
         if not (found["id"] and title and author):
             raise _unreadable(f"book {number} has no id, title or author")
@@ -206,6 +231,7 @@ def parse_shelf(
             "title": title,
             "author": author,
             "cover_url": cover_url,
+            "rating": _rating(stars),
         })
     if len(books) != len(widget.review_ids):
         raise _unreadable("the books found do not match the books linked to")
@@ -228,9 +254,10 @@ class GoodreadsClient:
         self._profile_id = profile_id
         self._open_url = open_url
 
-    def shelf(self, shelf: str) -> list[dict[str, str | None]]:
+    def shelf(self, shelf: str) -> list[Book]:
         widget_id = new_widget_id()
-        query = urlencode({"shelf": shelf, **WIDGET_SETTINGS, "widget_id": widget_id})
+        settings = {**WIDGET_SETTINGS, **SHELF_ORDER.get(shelf, {})}
+        query = urlencode({"shelf": shelf, **settings, "widget_id": widget_id})
         request = Request(f"{WIDGET_URL}/{self._profile_id}?{query}", method="GET")
         # The address holds the profile id and an error can quote it, so neither is passed on.
         try:
@@ -393,14 +420,14 @@ class SupabaseSession:
             extra_headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
         )
 
-    def replace_shelf(
-        self, shelf: str, books: list[dict[str, str | None]], session: dict[str, Any]
+    def sync_shelves(
+        self, shelves: dict[str, list[Book]], day: str, session: dict[str, Any]
     ) -> None:
-        """Make the stored shelf match `books`, in a single transaction."""
+        """Store every shelf in a single transaction. `day` is the Local day of the run."""
         self._request(
             "POST",
-            "/rest/v1/rpc/replace_reading_shelf",
-            {"p_shelf": shelf, "p_books": books},
+            "/rest/v1/rpc/sync_reading_shelves",
+            {"p_shelves": shelves, "p_day": day},
             access_token=self._access_token(session),
         )
 
@@ -448,19 +475,25 @@ def setup() -> None:
     print(f"Goodreads profile id: {state}.")
 
 
+def local_day(now: datetime) -> str:
+    """The London date at `now`, which a book first seen on `read` was finished on."""
+    return now.astimezone(LONDON).date().isoformat()
+
+
 def run_sync(
     supabase: Any, goodreads: GoodreadsClient, session: dict[str, Any], now: datetime
 ) -> None:
-    """Store the shelf, then stamp the heartbeat.
+    """Store the shelves, then stamp the heartbeat.
 
-    The shelf is read in full before anything is written, so one that cannot be read
-    changes nothing and leaves the heartbeat to go Stale.
+    Every shelf is read in full before anything is written, so one that cannot be read
+    changes nothing and leaves the heartbeat to go Stale. `read` is read last: a book
+    finished between the two requests is then on both, and not on neither.
     """
-    shelf = "currently-reading"
-    books = goodreads.shelf(shelf)
-    supabase.replace_shelf(shelf, books, session)
+    shelves = {shelf: goodreads.shelf(shelf) for shelf in (CURRENTLY_READING, READ)}
+    supabase.sync_shelves(shelves, local_day(now), session)
     supabase.record_sync_run(now.isoformat(), session)
-    print(f"Synced {len(books)} book(s) on {shelf}.")
+    for shelf, books in shelves.items():
+        print(f"Synced {len(books)} book(s) on {shelf}.")
 
 
 def sync() -> None:
@@ -476,7 +509,7 @@ def main() -> int:
     )
     subcommands = parser.add_subparsers(dest="command", required=True)
     subcommands.add_parser("setup", help="Sign in once to the app and store its session.")
-    subcommands.add_parser("sync", help="Replace the stored currently-reading shelf.")
+    subcommands.add_parser("sync", help="Store the currently-reading and read shelves.")
     subcommands.add_parser("test", help="Run the worker unit tests.")
     args = parser.parse_args()
 

@@ -19,6 +19,7 @@ const PRIVATE_PATHS = [
 
 const PUBLIC_SITE_PATHS = [
   "/",
+  "/reading",
   "/runs",
   "/runs/00000000-0000-4000-8000-000000000000",
   "/workouts",
@@ -58,6 +59,8 @@ describe("guardRedirect", () => {
     "/runs//me",
     "/me/runs/one",
     "/runsother",
+    "/reading/one",
+    "/me/reading",
     "/workouts/",
     "/workouts/one/edit",
     "/workouts//me",

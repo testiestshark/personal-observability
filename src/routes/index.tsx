@@ -8,7 +8,10 @@ import { dayFromSearch, publicLog } from "@/lib/public-site/public-days";
 import { getPublishedCalories } from "@/lib/public-site/published-calories.functions";
 import { getPublishedGithub } from "@/lib/public-site/published-github.functions";
 import { getPublishedHealth } from "@/lib/public-site/published-health.functions";
-import { getCurrentlyReading } from "@/lib/public-site/published-reading.functions";
+import {
+  getCurrentlyReading,
+  getFinishedBooks,
+} from "@/lib/public-site/published-reading.functions";
 import { getPublishedRuns } from "@/lib/public-site/published-runs.functions";
 import { getPublishedSteps } from "@/lib/public-site/published-steps.functions";
 import { getPublishedWorkouts } from "@/lib/public-site/published-workouts.functions";
@@ -24,15 +27,17 @@ export const Route = createFileRoute("/")({
   }),
   // The day is not a loader dependency: every day the page covers is loaded at once.
   loader: async () => {
-    const [steps, health, calories, github, runs, workouts, reading] = await Promise.all([
-      getPublishedSteps(),
-      getPublishedHealth(),
-      getPublishedCalories(),
-      getPublishedGithub(),
-      getPublishedRuns(),
-      getPublishedWorkouts({ data: { page: 1 } }),
-      getCurrentlyReading(),
-    ]);
+    const [steps, health, calories, github, runs, workouts, reading, finishedBooks] =
+      await Promise.all([
+        getPublishedSteps(),
+        getPublishedHealth(),
+        getPublishedCalories(),
+        getPublishedGithub(),
+        getPublishedRuns(),
+        getPublishedWorkouts({ data: { page: 1 } }),
+        getCurrentlyReading(),
+        getFinishedBooks(),
+      ]);
     // Built here, so the page is sent its days and not every run there has ever been.
     const log = publicLog({
       steps,
@@ -41,6 +46,7 @@ export const Route = createFileRoute("/")({
       github,
       runs,
       workouts: workouts?.workouts ?? null,
+      finishedBooks,
     });
     return { log, reading };
   },
@@ -69,6 +75,9 @@ function PublicHome() {
           </Link>
           <Link to="/workouts" className={sectionLinkClass}>
             Workouts
+          </Link>
+          <Link to="/reading" className={sectionLinkClass}>
+            Reading
           </Link>
         </nav>
       </header>
