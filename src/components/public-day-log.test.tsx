@@ -51,6 +51,9 @@ const SOURCES: PublicSources = {
       caloriesExpendedKcal: 2980,
       calorieGoalKcal: 2000,
       untrackedFoodDay: false,
+      proteinEatenG: 155,
+      carbohydratesEatenG: 1205,
+      fatEatenG: 0,
     },
     {
       day: "2026-10-24",
@@ -58,6 +61,9 @@ const SOURCES: PublicSources = {
       caloriesExpendedKcal: 2500,
       calorieGoalKcal: 2000,
       untrackedFoodDay: true,
+      proteinEatenG: null,
+      carbohydratesEatenG: null,
+      fatEatenG: null,
     },
     {
       day: "2026-10-23",
@@ -65,6 +71,9 @@ const SOURCES: PublicSources = {
       caloriesExpendedKcal: 2400,
       calorieGoalKcal: 2000,
       untrackedFoodDay: false,
+      proteinEatenG: null,
+      carbohydratesEatenG: null,
+      fatEatenG: null,
     },
   ],
   github: [
@@ -194,6 +203,21 @@ describe("PublicDayLog", () => {
     expect(valueOf(calories, "Expended")).toBe("2,980 kcal");
     expect(valueOf(calories, "Goal")).toBe("2,000 kcal");
     expect(within(calories).queryByText(LAZY_LINE)).not.toBeInTheDocument();
+  });
+
+  it("shows the day's Macros in grams, a 0 included", () => {
+    show(SOURCES);
+
+    const calories = card("Calories");
+    expect(valueOf(calories, "Protein")).toBe("155 g");
+    expect(valueOf(calories, "Carbohydrates")).toBe("1,205 g");
+    expect(valueOf(calories, "Fat")).toBe("0 g");
+  });
+
+  it.each(["2026-10-24", "2026-10-23"])("shows no Macros on %s, which has none", (day) => {
+    show(SOURCES, day);
+
+    expect(card("Calories")).not.toHaveTextContent(/protein|carbohydrates|fat/i);
   });
 
   it("shows the line only on an untracked food day", () => {

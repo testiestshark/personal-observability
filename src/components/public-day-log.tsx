@@ -472,6 +472,11 @@ function ReadingCard({
 function CaloriesCard({ day, context }: { day: PublicDay; context: Context }) {
   const calories = day.calories;
   const progress = goalProgress(calories?.caloriesEatenKcal, calories?.calorieGoalKcal);
+  const macros = [
+    { name: "Protein", grams: calories?.proteinEatenG },
+    { name: "Carbohydrates", grams: calories?.carbohydratesEatenG },
+    { name: "Fat", grams: calories?.fatEatenG },
+  ].flatMap(({ name, grams }) => (grams == null ? [] : { name, grams }));
 
   return (
     <Card title="Calories" icon={Flame} className="col-span-2 lg:col-span-5">
@@ -501,6 +506,16 @@ function CaloriesCard({ day, context }: { day: PublicDay; context: Context }) {
                   />
                 </div>
               )}
+              {macros.length > 0 ? (
+                <dl className="mt-4 grid grid-cols-3 gap-4 text-sm">
+                  {macros.map(({ name, grams }) => (
+                    <div key={name} className="min-w-0">
+                      <dt className="text-muted-foreground">{name}</dt>
+                      <dd className="mt-0.5 font-medium tabular-nums">{formatCount(grams)} g</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : null}
             </>
           )}
           {calories ? (
