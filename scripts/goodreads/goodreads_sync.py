@@ -681,7 +681,7 @@ def main() -> int:
     )
     subcommands = parser.add_subparsers(dest="command", required=True)
     subcommands.add_parser("setup", help="Sign in once to the app and store its session.")
-    subcommands.add_parser("sync", help="Store the currently-reading and read shelves.")
+    subcommands.add_parser("sync", help="Store the to-read, currently-reading and read shelves.")
     importer = subcommands.add_parser(
         "import", help="Take the Finish dates of past books from a Goodreads CSV export."
     )
