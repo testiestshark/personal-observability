@@ -452,6 +452,14 @@ begin
   perform pg_temp.expect('past the end, then missed twice',
     (select count(*) || ' to ' || max(title) from public.books), '99 to 199');
   delete from public.books;
+  -- One that a whole list has missed is still removed when the next list is full again.
+  perform pg_temp.sync(none, pg_temp.books(101, 200), '2026-09-05', pg_temp.books(301, 400));
+  perform pg_temp.sync(none, pg_temp.books(102, 200), '2026-09-05', pg_temp.books(302, 400));
+  perform pg_temp.sync(none, pg_temp.books(102, 201), '2026-09-05', pg_temp.books(302, 401));
+  perform pg_temp.expect('missed twice, the second time by a full list',
+    (select count(*) || ' from ' || min(title) || ', ' || count(*) filter (where title = '301')
+     from public.books), '200 from 102, 0');
+  delete from public.books;
 
   perform pg_temp.sign_in('test.owner_id');
   perform pg_temp.expect('owner after the second user', pg_temp.shelf() || ' / ' || pg_temp.finished(),

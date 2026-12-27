@@ -62,18 +62,19 @@ and then records its time in `sync_runs`.
 - A book is on one shelf. If two lists hold it, the one further along wins: `read`, then
   `currently-reading`, then `to-read`.
 - A book on no shelf is removed only at the second sync in a row that misses it (#236). The
-  first one leaves it as it is, on the shelf it was on (`missing_at_last_sync`), in case
+  first one leaves it on the shelf it was on (`missing_at_last_sync`), a wanted one last, in case
   Goodreads takes a book off one shelf before showing it on another. That has not been seen to
   happen, but a deleted Finish date is hard to get back. So a removed book shows for about an
   hour longer. Failed runs do not count, and two runs started close together do.
 - A book missing from `currently-reading` that was never finished is then deleted.
 - A book missing from `to-read` is deleted too, but only when Goodreads sent fewer than 100. A
   list of 100 may be cut short, so a stored book missing from it is kept, after the others,
-  until it is started, finished or the list is shorter again.
+  until it is started, finished or the list is shorter again. One that a shorter list has already
+  missed does not get this protection, and neither does one missing from `read`.
 - A finished book put back on `to-read` is shown there, and keeps its Read-throughs.
 - A book on `read` with no Read-through gets one. `p_day`, the Local day of the run, is its
   Finish date.
-- A book the last sync saw being read, and that is now on `read`, gets a new Read-through even
+- A book that was being read when last seen, and that is now on `read`, gets a new Read-through even
   if it has one already. The earlier one keeps its date. One that comes straight from `to-read`
   gets no second one, because it may only have been put back.
 - A finished book that goes back to `currently-reading` within 7 days of its latest Finish date
@@ -89,7 +90,7 @@ and then records its time in `sync_runs`.
 
 Some limits. A re-read that is given up and put back on `read` looks the same as one that was
 finished, so it gets a second Read-through. A finished book moved to another
-exclusive shelf is on no shelf the worker reads, so it is deleted. So is a book put back on a
+exclusive shelf is on no shelf the worker reads, so it is deleted after two syncs. So is a book put back on a
 `to-read` shelf of 100 or more, if Goodreads leaves it out of the 100 it sends. If the very first sync finds `read` empty, the next one still counts as the first,
 so a book then finished without ever being seen on `currently-reading` has an unknown date. On
 a shelf of over 100, the order relies on Goodreads' own read dates: a book finished without one
@@ -98,7 +99,7 @@ may not be sent at all, and an old book newly given a recent one is dated by the
 A book moved between two requests could be on no list. The worker therefore reads
 `to-read` and `currently-reading` again at the end, and the run fails if their books have changed.
 
-Because a short list deletes books or misses them, anything less than a full reading of the
+Because short lists delete books or miss them, anything less than a full reading of the
 right shelves fails the run and changes nothing:
 
 - a response that is not a complete widget;

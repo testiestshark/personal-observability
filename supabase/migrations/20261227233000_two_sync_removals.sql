@@ -6,7 +6,7 @@ alter table public.books
   add column missing_at_last_sync boolean not null default false;
 
 comment on column public.books.missing_at_last_sync is
-  'The last sync found the book on no shelf. The next one that does removes it.';
+  'The last sync found the book on no shelf. If the next one does too, it is removed from the shelf it was on.';
 
 -- As in 20261227230000, except for the books on no shelf. The grants on it are unchanged.
 create or replace function public.sync_reading_shelves(p_shelves jsonb, p_day date)
@@ -122,7 +122,7 @@ begin
       where later.book_id = book.id and later.created_at > read_through.created_at
     );
 
-  -- A book that was being read at the last sync was finished today, and so gets a Read-through
+  -- A book that was being read when last seen was finished today, and so gets a Read-through
   -- even if it has one from before. Any other book on `read` gets one only if it has none. It
   -- was finished today too, unless it may have been there all along: at the first sync, or at
   -- the end of a list that may be cut short, where an older book moves up when another leaves.
@@ -146,39 +146,41 @@ begin
 
   -- A stored book on no list is missing, unless it may only have dropped off the end of its
   -- shelf's full one. The first sync that misses it leaves it as it is, because Goodreads may be
-  -- moving it to another shelf: the next sync then sees where from. The second in a row acts.
+  -- moving it to another shelf: the next sync then sees where from. The second in a row acts,
+  -- even if the list is full by then.
   missing := array(
     select book.goodreads_review_id
     from public.books as book
     where book.user_id = owner_id
       and book.goodreads_review_id <> all (listed_current || listed_read || listed_wanted)
-      and (book.shelf <> 'to-read' or jsonb_array_length(wanted_books) < widget_limit)
-      and (book.shelf <> 'read' or jsonb_array_length(read_books) < widget_limit)
+      and (
+        book.missing_at_last_sync
+        or case book.shelf
+          when 'to-read' then jsonb_array_length(wanted_books) < widget_limit
+          when 'read' then jsonb_array_length(read_books) < widget_limit
+          else true
+        end
+      )
   );
 
-  -- It is deleted, with its Read-throughs, unless it is a finished one that may be past the end
-  -- of a full `read`. That one is only no longer being read, or wanted.
+  -- It is deleted, with its Read-throughs, unless it is a finished one that left another shelf
+  -- and may be past the end of a full `read`. That one is only no longer being read, or wanted.
   delete from public.books as book
   where book.user_id = owner_id
     and book.goodreads_review_id = any (missing)
     and book.missing_at_last_sync
     and (
-      jsonb_array_length(read_books) < widget_limit
+      book.shelf = 'read'
+      or jsonb_array_length(read_books) < widget_limit
       or not exists (select 1 from public.read_throughs where book_id = book.id)
     );
 
+  -- Those left are missed for the first time, or are such a finished one.
   update public.books
   set shelf = case when missing_at_last_sync then 'read' else shelf end,
       missing_at_last_sync = not missing_at_last_sync
   where user_id = owner_id
     and goodreads_review_id = any (missing);
-
-  -- One past the end of a full list is not missing, so the count starts again.
-  update public.books
-  set missing_at_last_sync = false
-  where user_id = owner_id
-    and missing_at_last_sync
-    and goodreads_review_id <> all (missing);
 
   -- The wanted ones kept although the list left them out go after those on it: past the
   -- end of a full list, they were added earlier. The ones that dropped off last still have the

@@ -86,7 +86,7 @@ One title on the owner's Goodreads shelves. Reading includes audiobooks, which a
 _Avoid_: Title (for the whole book), audiobook (as a separate thing)
 
 **Currently reading**:
-The books on the owner's Goodreads `currently-reading` shelf as of the last good **Worker run**. A book that leaves the shelf stops being one, whether or not it was finished; if it is then on no shelf, only once two runs in a row have missed it. A finished book can be one again while it is being re-read.
+The books on the owner's Goodreads `currently-reading` shelf as of the last good **Worker run**. A book that leaves the shelf stops being one, whether or not it was finished. If it is then on no shelf, it stops only once two runs in a row have missed it. A finished book can be one again while it is being re-read.
 _Avoid_: In progress, active
 
 **Read-through**:
@@ -98,7 +98,7 @@ The **Local day** a **Read-through** ended: the day the book was first seen on t
 _Avoid_: Date read, completed date, date added
 
 **Want to read**:
-The books on the owner's Goodreads `to-read` shelf: not being read, and no promise that they will be. One finished before can be wanted again, and keeps its **Read-throughs**.
+The books on the owner's Goodreads `to-read` shelf: not being read, and no promise that they will be. One finished before can be wanted again, and keeps its **Read-throughs**. One taken off every shelf goes once two runs in a row have missed it.
 _Avoid_: To-read (outside the shelf's name), wishlist, backlog
 
 ### Sync
