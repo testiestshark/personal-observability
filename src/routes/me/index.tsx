@@ -66,7 +66,7 @@ export const Route = createFileRoute("/me/")({
   }).parse,
   loaderDeps: ({ search: { day } }) => ({ day: day ?? currentLondonDay() }),
   loader: async ({ deps: { day } }) => {
-    const [health, activities, making, published, garminRun, githubRun, hevyRun] =
+    const [health, activities, making, published, garminRun, githubRun, hevyRun, goodreadsRun] =
       await Promise.all([
         getDailyHealth({ data: { day } }),
         getFitnessActivitiesForDay({ data: { day } }),
@@ -75,8 +75,19 @@ export const Route = createFileRoute("/me/")({
         getWorkerRun({ data: { source: "garmin" } }),
         getWorkerRun({ data: { source: "github" } }),
         getWorkerRun({ data: { source: "hevy" } }),
+        getWorkerRun({ data: { source: "goodreads" } }),
       ]);
-    return { day, health, activities, making, published, garminRun, githubRun, hevyRun };
+    return {
+      day,
+      health,
+      activities,
+      making,
+      published,
+      garminRun,
+      githubRun,
+      hevyRun,
+      goodreadsRun,
+    };
   },
   component: Today,
 });
@@ -90,6 +101,7 @@ function Today() {
     garminRun,
     githubRun,
     hevyRun,
+    goodreadsRun,
     day: viewedDay,
   } = Route.useLoaderData();
   const router = useRouter();
@@ -122,7 +134,10 @@ function Today() {
       />
 
       <StaleStrip
-        sources={staleWorkers({ garmin: garminRun, hevy: hevyRun, github: githubRun }, now)}
+        sources={staleWorkers(
+          { garmin: garminRun, hevy: hevyRun, github: githubRun, goodreads: goodreadsRun },
+          now,
+        )}
       />
 
       <DayNavigator day={viewedDay} isToday={isToday} />

@@ -1,5 +1,8 @@
 # Reading integration: Kindle, Audible, Spotify audiobooks
 
+**Superseded for the first version: reading comes from Goodreads, see
+[GOODREADS.md](GOODREADS.md) (#165). The research below is kept for reference.**
+
 **Status: Researched on 2026-10-14 from primary sources only (documentation and
 source code). Nothing was run against any account, and no private API was called.
 Not designed and not built. Replaces the first pass in #112, which was written from

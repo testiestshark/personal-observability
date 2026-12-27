@@ -91,21 +91,23 @@ describe("staleWorkers", () => {
   const old = hoursAgo(5);
 
   it("is empty when every worker ran recently", () => {
-    expect(staleWorkers({ garmin: recent, hevy: recent, github: recent }, now)).toEqual([]);
+    expect(
+      staleWorkers({ garmin: recent, hevy: recent, github: recent, goodreads: recent }, now),
+    ).toEqual([]);
   });
 
   it("names each stale worker, in a fixed order", () => {
-    expect(staleWorkers({ garmin: old, hevy: recent, github: null }, now)).toEqual([
-      "Garmin",
-      "GitHub",
-    ]);
+    expect(
+      staleWorkers({ garmin: old, hevy: recent, github: null, goodreads: recent }, now),
+    ).toEqual(["Garmin", "GitHub"]);
   });
 
-  it("lists all three when all are stale", () => {
-    expect(staleWorkers({ garmin: old, hevy: old, github: old }, now)).toEqual([
+  it("lists all of them when all are stale", () => {
+    expect(staleWorkers({ garmin: old, hevy: old, github: old, goodreads: old }, now)).toEqual([
       "Garmin",
       "Hevy",
       "GitHub",
+      "Goodreads",
     ]);
   });
 });

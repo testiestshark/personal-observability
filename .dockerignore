@@ -3,6 +3,7 @@
 .garmin-sync
 .hevy-sync
 .github-sync
+.goodreads-sync
 .env
 .env.*
 node_modules

@@ -375,7 +375,7 @@ export const getLatestGarminDay = createServerFn({ method: "GET" }).handler(
 
 /** When a source's latest Worker run succeeded, or null if it has never recorded one. */
 export const getWorkerRun = createServerFn({ method: "GET" })
-  .inputValidator(z.object({ source: z.enum(["garmin", "hevy", "github"]) }).parse)
+  .inputValidator(z.object({ source: z.enum(["garmin", "hevy", "github", "goodreads"]) }).parse)
   .handler(async ({ data }): Promise<string | null> => {
     const { requireUser } = await import("@/lib/auth/require-user.server");
     const { supabase, userId } = await requireUser();

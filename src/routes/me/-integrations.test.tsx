@@ -112,6 +112,17 @@ describe("Sources page", () => {
     expect(rowFor("Hevy workouts")).toHaveTextContent("Stale · last ran 2d ago");
   });
 
+  it("shows when Goodreads last synced, or that it is Stale past 3 hours (#222)", async () => {
+    tables["sync_runs"] = [run("goodreads", "2026-12-26T14:27:00Z")];
+    await renderPage();
+    expect(rowFor("Goodreads reading")).toHaveTextContent(/Last synced .*14:27/);
+
+    cleanup();
+    tables["sync_runs"] = [run("goodreads", "2026-12-26T11:27:00Z")];
+    await renderPage();
+    expect(rowFor("Goodreads reading")).toHaveTextContent("Stale · last ran 3h ago");
+  });
+
   it("does not ask for setup when Garmin has stored days but every run Failed", async () => {
     tables["daily_health_metrics"] = [garminDay("2026-12-26", "2026-12-26T14:08:00Z")];
 

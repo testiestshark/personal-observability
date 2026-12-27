@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 
+import { CurrentlyReading } from "@/components/currently-reading";
 import { PublicDayLog } from "@/components/public-day-log";
 import { publicHead, SITE_NAME, SITE_TAGLINE } from "@/lib/public-site/brand";
 import { PUBLIC_PAGE_MAX_AGE_SECONDS, publicPageHeaders } from "@/lib/public-site/cache";
@@ -7,6 +8,7 @@ import { dayFromSearch, publicLog } from "@/lib/public-site/public-days";
 import { getPublishedCalories } from "@/lib/public-site/published-calories.functions";
 import { getPublishedGithub } from "@/lib/public-site/published-github.functions";
 import { getPublishedHealth } from "@/lib/public-site/published-health.functions";
+import { getCurrentlyReading } from "@/lib/public-site/published-reading.functions";
 import { getPublishedRuns } from "@/lib/public-site/published-runs.functions";
 import { getPublishedSteps } from "@/lib/public-site/published-steps.functions";
 import { getPublishedWorkouts } from "@/lib/public-site/published-workouts.functions";
@@ -22,16 +24,17 @@ export const Route = createFileRoute("/")({
   }),
   // The day is not a loader dependency: every day the page covers is loaded at once.
   loader: async () => {
-    const [steps, health, calories, github, runs, workouts] = await Promise.all([
+    const [steps, health, calories, github, runs, workouts, reading] = await Promise.all([
       getPublishedSteps(),
       getPublishedHealth(),
       getPublishedCalories(),
       getPublishedGithub(),
       getPublishedRuns(),
       getPublishedWorkouts({ data: { page: 1 } }),
+      getCurrentlyReading(),
     ]);
     // Built here, so the page is sent its days and not every run there has ever been.
-    return publicLog({
+    const log = publicLog({
       steps,
       health,
       calories,
@@ -39,9 +42,11 @@ export const Route = createFileRoute("/")({
       runs,
       workouts: workouts?.workouts ?? null,
     });
+    return { log, reading };
   },
   staleTime: FRESH_FOR_MS,
-  headers: ({ loaderData }) => publicPageHeaders(loaderData?.unavailable.length === 0),
+  headers: ({ loaderData }) =>
+    publicPageHeaders(loaderData?.log.unavailable.length === 0 && loaderData.reading !== null),
   head: () => publicHead("A daily log of Rhys Frampton's training, health and code."),
   component: PublicHome,
 });
@@ -51,7 +56,7 @@ const sectionLinkClass =
 
 /** The public site. Anyone can open it, so it loads only from published views. */
 function PublicHome() {
-  const log = Route.useLoaderData();
+  const { log, reading } = Route.useLoaderData();
   const { day } = Route.useSearch();
 
   return (
@@ -70,9 +75,10 @@ function PublicHome() {
           </Link>
         </nav>
       </header>
+      <CurrentlyReading books={reading} />
       <PublicDayLog log={log} wanted={day} />
       <footer className="mx-auto mt-12 w-full max-w-5xl px-5 text-sm text-muted-foreground">
-        Recorded by a Garmin watch, Hevy and GitHub. A day is a London date.
+        Recorded by a Garmin watch, Hevy, GitHub and Goodreads. A day is a London date.
       </footer>
     </main>
   );

@@ -22,19 +22,20 @@ export const Route = createFileRoute("/me/integrations")({
     ],
   }),
   loader: async () => {
-    const [garminRun, latestGarminDay, hevyRun, github] = await Promise.all([
+    const [garminRun, latestGarminDay, hevyRun, goodreadsRun, github] = await Promise.all([
       getWorkerRun({ data: { source: "garmin" } }),
       getLatestGarminDay(),
       getWorkerRun({ data: { source: "hevy" } }),
+      getWorkerRun({ data: { source: "goodreads" } }),
       getGithubStatus(),
     ]);
-    return { garminRun, latestGarminDay, hevyRun, github };
+    return { garminRun, latestGarminDay, hevyRun, goodreadsRun, github };
   },
   component: Integrations,
 });
 
 function Integrations() {
-  const { garminRun, latestGarminDay, hevyRun, github } = Route.useLoaderData();
+  const { garminRun, latestGarminDay, hevyRun, goodreadsRun, github } = Route.useLoaderData();
   const now = new Date();
   const githubAccounts = github.accounts.map((account) =>
     accountStatus(account, github.contributions, now),
@@ -79,6 +80,10 @@ function Integrations() {
             <PlaceholderRow
               label="Garmin health & activities"
               value={formatWorkerStatus(garminRun, now)}
+            />
+            <PlaceholderRow
+              label="Goodreads reading"
+              value={formatWorkerStatus(goodreadsRun, now)}
             />
             <PlaceholderRow label="Weight" value="Manual entry" />
             <PlaceholderRow label="Computer activity" value="Not connected" />
