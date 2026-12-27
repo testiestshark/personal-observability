@@ -1,8 +1,8 @@
 # Goodreads reading integration
 
-**Status: `currently-reading` (#222), `read` (#223) and the CSV import (#224) built on
-2026-12-27, local only. Re-reads and removals, the `to-read` shelf and going live are #225 to
-#227.**
+**Status: `currently-reading` (#222), `read` (#223), the CSV import (#224), and re-reads and
+removals (#225) built on 2026-12-27, local only. The `to-read` shelf and going live are #226
+and #227.**
 
 Goodreads is the source of truth for what the owner reads. Terms follow
 [CONTEXT.md](../../CONTEXT.md).
@@ -62,17 +62,28 @@ and then records its time in `sync_runs`.
 - A book that has left `currently-reading` unfinished is deleted, so it stops showing.
 - A book on `read` with no Read-through gets one. `p_day`, the Local day of the run, is its
   Finish date.
+- A book the last sync saw being read, and that is now on `read`, gets a new Read-through even
+  if it has one already. The earlier one keeps its date.
+- A finished book that goes back to `currently-reading` within 7 days of its latest Finish date
+  loses that Read-through, as a finish marked by mistake. The 7th day counts. Only a date the
+  sync recorded (`dated_by_sync`) can be undone, never an unknown one or one from an export.
 - The date is left unknown when the book may have been there all along, unless the last sync
-  saw it being read. That is at the first sync, which is the one with no stored book on
-  `read`, and, once the shelf has reached 100 books, at the end of the list after every book
+  saw it being read. That is at the first sync, which is the one with no stored Read-through,
+  and, once the shelf has reached 100 books, at the end of the list after every book
   already known. There, an older book moves up when another leaves.
-- Nothing is removed for leaving `read`, however long the shelf is. #225 adds removals, and a
-  second Read-through for a book read again. Until then a book read again keeps its first one.
+- A finished book on neither shelf is deleted with its Read-throughs while Goodreads lists
+  fewer than 100 books on `read`. At 100 it is kept, because it may only have dropped off the
+  end of the list. This includes a book taken off `currently-reading` during a second reading.
 
-Two limits. If the very first sync finds `read` empty, the next one still counts as the first,
+Some limits. A re-read that is given up and put back on `read` looks the same as one that was
+finished, so it gets a second Read-through. A finished book moved to `to-read`, or to another
+exclusive shelf, is on neither shelf the worker reads, so it is deleted. If the very first sync finds `read` empty, the next one still counts as the first,
 so a book then finished without ever being seen on `currently-reading` has an unknown date. On
 a shelf of over 100, the order relies on Goodreads' own read dates: a book finished without one
 may not be sent at all, and an old book newly given a recent one is dated by the sync.
+
+A book moved between two requests could be on neither list. The worker therefore reads
+`currently-reading` again at the end, and the run fails if its books have changed.
 
 Because a short list deletes books or misses them, anything less than a full reading of the
 right shelves fails the run and changes nothing:
@@ -80,7 +91,7 @@ right shelves fails the run and changes nothing:
 - a response that is not a complete widget;
 - a widget for another shelf, profile or `widget_id`;
 - a book with no id, title or author;
-- an empty `read` shelf when finished books are stored;
+- an empty `read` shelf when finished books are stored, unless all of them are being read again;
 - anything in the widget the parser does not recognise: another part, a link or text outside
   the known parts, or a link to a book it did not find. Otherwise an error message or renamed
   markup could look like an empty shelf.
@@ -124,7 +135,8 @@ command says which database it writes to, taken from the address it uses.
   ratings, reviews and private notes in the file are never stored or printed.
 - A book is matched by its book id. One left over is matched by title and author, ignoring the
   series the export adds to a title, and only if exactly one book fits.
-- The date replaces the Finish date of the latest Read-through. A blank date changes nothing.
+- The date replaces the Finish date of the latest Read-through, and the sync then never undoes
+  it. A blank date, or the one already stored, changes nothing.
 - A book is never added. One in the export that is not stored as finished is listed; the sync
   adds it, and a second import then dates it.
 - The command ends with the finished books that still have no date.

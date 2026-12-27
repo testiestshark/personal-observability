@@ -1,8 +1,9 @@
 \set ON_ERROR_STOP on
 
--- Verifies public.books, public.read_throughs and sync_reading_shelves (#222, #223): only the
--- owner can read or change their books, the shelves are stored whole or not at all, and a
--- Finish date is recorded only when it is known. What is published is checked by
+-- Verifies public.books, public.read_throughs and sync_reading_shelves (#222, #223, #225): only
+-- the owner can read or change their books, the shelves are stored whole or not at all, a
+-- Finish date is recorded only when it is known, and re-reads, undone finishes and removals
+-- follow the rules in docs/integrations/GOODREADS.md. What is published is checked by
 -- scripts/verify-published-views.sql.
 -- Run against a Supabase database, local or hosted:
 --   psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f scripts/verify-reading-rls.sql
@@ -57,9 +58,11 @@ create function pg_temp.book(review text, title text) returns jsonb language sql
     'title', title, 'author', 'Ada Example', 'cover_url', null)
 $$;
 
--- Runs a sync of the two shelves.
+-- Runs a sync of the two shelves. Everything here is one transaction, so earlier
+-- Read-throughs are first made older, as they would be in real use.
 create function pg_temp.sync(current_books jsonb, read_books jsonb, day date)
 returns void language sql as $$
+  update public.read_throughs set created_at = created_at - interval '1 hour';
   select public.sync_reading_shelves(
     jsonb_build_object('currently-reading', current_books, 'read', read_books), day)
 $$;
@@ -80,6 +83,13 @@ create function pg_temp.finished() returns text language sql as $$
   select coalesce(string_agg(format('%s=%s', b.title, coalesce(r.finished_on::text, 'unknown')),
                              ', ' order by b.title, r.finished_on), 'none')
   from public.read_throughs r join public.books b on b.id = r.book_id
+$$;
+
+-- The Read-throughs with a Finish date, as "title=date".
+create function pg_temp.dated() returns text language sql as $$
+  select coalesce(string_agg(b.title || '=' || r.finished_on, ', ' order by b.title, r.finished_on), 'none')
+  from public.read_throughs r join public.books b on b.id = r.book_id
+  where r.finished_on is not null
 $$;
 
 create function pg_temp.expect(what text, actual text, expected text) returns void
@@ -136,18 +146,14 @@ begin
     raise exception 'a finished book is not the same row, on read';
   end if;
 
-  -- A finished book being read again keeps its Read-through, and so does one then taken off
-  -- `currently-reading`, which stops being shown as being read.
-  perform pg_temp.sync(
-    jsonb_build_array(pg_temp.book('3', 'three'), pg_temp.book('4', 'four')),
-    jsonb_build_array(pg_temp.book('10', 'old')), '2026-07-16');
-  perform pg_temp.expect('reading again', pg_temp.shelf(), 'three, four');
+  -- A book that leaves `read` for no other shelf is removed, with its Read-throughs.
   perform pg_temp.sync(
     jsonb_build_array(pg_temp.book('3', 'three')),
-    jsonb_build_array(pg_temp.book('10', 'old')), '2026-07-17');
-  perform pg_temp.expect('stopped reading again', pg_temp.shelf(), 'three');
-  perform pg_temp.expect('finished after reading again', pg_temp.finished(),
-    'four=2026-07-14, old=unknown, two again=2026-07-15');
+    jsonb_build_array(pg_temp.book('2', 'two again'), pg_temp.book('10', 'old')), '2026-07-16');
+  perform pg_temp.expect('left read', pg_temp.finished(), 'old=unknown, two again=2026-07-15');
+  if exists (select 1 from public.books where title = 'four') then
+    raise exception 'a book on no shelf was kept';
+  end if;
 
   -- Anything that cannot be stored in full changes nothing, on either shelf.
   foreach bad in array array[
@@ -172,7 +178,7 @@ begin
       when others then null;
     end;
     perform pg_temp.expect('after bad shelves', pg_temp.shelf() || ' / ' || pg_temp.finished(),
-      'three / four=2026-07-14, old=unknown, two again=2026-07-15');
+      'three / old=unknown, two again=2026-07-15');
   end loop;
   begin
     perform pg_temp.sync(none, pg_temp.books(10, 10), null);
@@ -233,36 +239,83 @@ begin
   perform pg_temp.expect('first finish', pg_temp.finished(), 'mine=2026-07-02');
   delete from public.books;
 
-  -- A full shelf of 100. A finished book that drops off its end stays. A book new to the
-  -- list is dated only ahead of one already known: at the end, it may be an old book that
-  -- moved up into the space.
+  -- Read twice: going back to `currently-reading` 8 days after the finish keeps it, and the
+  -- next finish is a second Read-through. Syncs in between change nothing.
+  perform pg_temp.sync(none, pg_temp.books(1, 1), '2026-07-01');
+  perform pg_temp.sync(none, pg_temp.books(1, 2), '2026-07-02');
+  perform pg_temp.sync(pg_temp.books(2, 2), pg_temp.books(1, 1), '2026-07-10');
+  perform pg_temp.expect('8 days after', pg_temp.shelf() || ' / ' || pg_temp.finished(),
+    '2 / 1=unknown, 2=2026-07-02');
+  perform pg_temp.sync(pg_temp.books(2, 2), pg_temp.books(1, 1), '2026-07-11');
+  perform pg_temp.sync(none, pg_temp.books(1, 2), '2026-07-20');
+  perform pg_temp.sync(none, pg_temp.books(1, 2), '2026-07-21');
+  perform pg_temp.expect('finished twice', pg_temp.shelf() || ' / ' || pg_temp.finished(),
+    'empty / 1=unknown, 2=2026-07-02, 2=2026-07-20');
+
+  -- Going back 7 days after the finish undoes that finish only, once, and the book can then
+  -- be finished again.
+  perform pg_temp.sync(pg_temp.books(2, 2), pg_temp.books(1, 1), '2026-07-27');
+  perform pg_temp.sync(pg_temp.books(2, 2), pg_temp.books(1, 1), '2026-07-27');
+  perform pg_temp.expect('7 days after', pg_temp.shelf() || ' / ' || pg_temp.finished(),
+    '2 / 1=unknown, 2=2026-07-02');
+  perform pg_temp.sync(none, pg_temp.books(1, 2), '2026-07-28');
+  perform pg_temp.expect('finished after an undo', pg_temp.finished(),
+    '1=unknown, 2=2026-07-02, 2=2026-07-28');
+
+  -- A finish with no date is never undone, and nor is one the export dated.
+  update public.read_throughs set finished_on = '2026-07-27', dated_by_sync = false
+  where finished_on = '2026-07-28';
+  perform pg_temp.sync(pg_temp.books(1, 2), pg_temp.books(3, 3), '2026-07-29');
+  perform pg_temp.expect('neither is undone', pg_temp.shelf() || ' / ' || pg_temp.finished(),
+    '1, 2 / 1=unknown, 2=2026-07-02, 2=2026-07-27, 3=2026-07-29');
+
+  -- A finished book that is read again and then taken off every shelf is removed too.
+  perform pg_temp.sync(pg_temp.books(1, 1), pg_temp.books(3, 3), '2026-07-30');
+  perform pg_temp.expect('stopped reading again', pg_temp.shelf() || ' / ' || pg_temp.finished(),
+    '1 / 1=unknown, 3=2026-07-29');
+
+  -- When every finished book is being read again, `read` really is empty. It is not when one
+  -- of them is on neither shelf.
+  begin
+    perform pg_temp.sync(pg_temp.books(1, 1), none, '2026-07-30');
+    raise exception using errcode = 'P0002', message = 'accepted an empty read shelf';
+  exception
+    when no_data_found then raise;
+    when others then null;
+  end;
+  perform pg_temp.sync(pg_temp.books(1, 1) || pg_temp.books(3, 3), none, '2026-07-30');
+  perform pg_temp.expect('every finished book being read', pg_temp.shelf() || ' / ' || pg_temp.finished(),
+    '1, 3 / 1=unknown');
+  delete from public.books;
+
+  -- A full shelf of 100. A finished book that drops off its end stays, and so does one read
+  -- again and then on neither list. A book new to the list is dated only ahead of one already
+  -- known: at the end, it may be an old book that moved up into the space.
   perform pg_temp.sync(none, pg_temp.books(101, 200), '2026-07-01');
   perform pg_temp.sync(none, pg_temp.books(100, 199), '2026-07-02');
+  perform pg_temp.sync(pg_temp.books(101, 101), pg_temp.books(102, 201), '2026-07-03');
   perform pg_temp.sync(none, pg_temp.books(102, 201), '2026-07-03');
-  perform pg_temp.expect('books after a full shelf', (select count(*) from public.books)::text, '102');
-  perform pg_temp.expect('dates after a full shelf',
-    (select string_agg(b.title || '=' || r.finished_on, ', ')
-       from public.read_throughs r join public.books b on b.id = r.book_id
-       where r.finished_on is not null),
-    '100=2026-07-02');
-  -- Nor when the list then falls below 100: 202 may be an old book that was never sent.
+  perform pg_temp.expect('books after a full shelf',
+    (select count(*) || ' ' || count(*) filter (where shelf = 'read') from public.books), '102 102');
+  perform pg_temp.expect('dates after a full shelf', pg_temp.dated(), '100=2026-07-02');
+  -- At 99, the list is the whole shelf, so 100 to 103 have left it. 202 may still be an old
+  -- book that was never sent.
   perform pg_temp.sync(none, pg_temp.books(104, 202), '2026-07-04');
-  perform pg_temp.expect('dates once a full shelf has shrunk',
-    (select string_agg(b.title || '=' || r.finished_on, ', ')
-       from public.read_throughs r join public.books b on b.id = r.book_id
-       where r.finished_on is not null),
-    '100=2026-07-02');
-  -- A book that was being read is dated wherever it lands.
-  perform pg_temp.sync(pg_temp.books(300, 300), pg_temp.books(104, 202), '2026-07-05');
-  perform pg_temp.sync(none, pg_temp.books(104, 202) || pg_temp.books(300, 300), '2026-07-06');
-  perform pg_temp.expect('a book that was being read, at the end of the list',
-    (select r.finished_on::text from public.read_throughs r join public.books b on b.id = r.book_id
-       where b.title = '300'),
-    '2026-07-06');
+  perform pg_temp.expect('books once a full shelf has shrunk',
+    (select count(*) || ' from ' || min(title) from public.books), '99 from 104');
+  perform pg_temp.expect('dates once a full shelf has shrunk', pg_temp.dated(), 'none');
+  -- A book that was being read is dated wherever it lands, and its place dates no other: 202
+  -- may be an old book.
+  delete from public.books;
+  perform pg_temp.sync(none, pg_temp.books(101, 200), '2026-07-01');
+  perform pg_temp.sync(pg_temp.books(101, 101), pg_temp.books(102, 201), '2026-07-02');
+  perform pg_temp.sync(none, pg_temp.books(103, 202) || pg_temp.books(101, 101), '2026-07-03');
+  perform pg_temp.expect('a book read again, at the end of the list', pg_temp.dated(),
+    '101=2026-07-03');
 
   perform pg_temp.sign_in('test.owner_id');
   perform pg_temp.expect('owner after the second user', pg_temp.shelf() || ' / ' || pg_temp.finished(),
-    'three / four=2026-07-14, old=unknown, two again=2026-07-15');
+    'three / old=unknown, two again=2026-07-15');
 
   -- A session with no user cannot write.
   perform set_config('request.jwt.claims', '{"role":"authenticated"}', true);

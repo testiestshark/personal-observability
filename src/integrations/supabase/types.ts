@@ -489,6 +489,7 @@ export type Database = {
         Row: {
           book_id: string;
           created_at: string;
+          dated_by_sync: boolean;
           finished_on: string | null;
           id: string;
           user_id: string;
@@ -496,6 +497,7 @@ export type Database = {
         Insert: {
           book_id: string;
           created_at?: string;
+          dated_by_sync?: boolean;
           finished_on?: string | null;
           id?: string;
           user_id?: string;
@@ -503,6 +505,7 @@ export type Database = {
         Update: {
           book_id?: string;
           created_at?: string;
+          dated_by_sync?: boolean;
           finished_on?: string | null;
           id?: string;
           user_id?: string;

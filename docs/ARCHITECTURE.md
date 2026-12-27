@@ -199,7 +199,7 @@ For the reading migration (#222), repeat steps 1 and 2, and also run
 `scripts/verify-reading-rls.sql`. Until it is applied, `/` says that the books being read
 can't be shown, and is sent with `no-store`.
 
-For the finished books migrations (#223, and the one after it that drops ratings), do the
+For the finished books migrations (#223, the one after it that drops ratings, and #225), do the
 same. They replace the function the worker
 calls, so the worker must be built from the same commit or later. Until it is applied, `/` and
 `/reading` say that finished books can't be shown.

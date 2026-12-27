@@ -28,6 +28,16 @@ describe("FinishedBooks", () => {
     expect(year.getByText(formatShortDay("2026-07-14"))).toHaveAttribute("datetime", "2026-07-14");
   });
 
+  it("shows each Read-through of a book read twice, with its own Finish date", () => {
+    render(<FinishedBooks books={[book(), book({ finishedOn: "2024-02-03" })]} />);
+
+    for (const day of ["2026-07-14", "2024-02-03"]) {
+      const year = within(screen.getByRole("region", { name: day.slice(0, 4) }));
+      expect(year.getByRole("link", { name: "The Tin Lighthouse" })).toBeInTheDocument();
+      expect(year.getByText(formatShortDay(day))).toHaveAttribute("datetime", day);
+    }
+  });
+
   it("shows no link without an address, and no guessed date", () => {
     render(<FinishedBooks books={[book({ goodreadsUrl: null, finishedOn: null })]} />);
 

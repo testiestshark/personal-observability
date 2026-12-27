@@ -425,10 +425,11 @@ class SupabaseSession:
         )
 
     def set_finish_date(self, read_through_id: str, day: str, session: dict[str, Any]) -> None:
+        """Store a date from an export, which the sync must then never undo."""
         self._request(
             "PATCH",
             "/rest/v1/read_throughs?" + urlencode({"id": f"eq.{read_through_id}"}),
-            {"finished_on": day},
+            {"finished_on": day, "dated_by_sync": False},
             access_token=self._access_token(session),
         )
 
@@ -498,10 +499,17 @@ def run_sync(
     """Store the shelves, then stamp the heartbeat.
 
     Every shelf is read in full before anything is written, so one that cannot be read
-    changes nothing and leaves the heartbeat to go Stale. `read` is read last: a book
-    finished between the two requests is then on both, and not on neither.
+    changes nothing and leaves the heartbeat to go Stale. A book on neither shelf is
+    deleted, and one moved between two requests can look like that. So `currently-reading`
+    is read again at the end, and must hold the same books.
     """
     shelves = {shelf: goodreads.shelf(shelf) for shelf in (CURRENTLY_READING, READ)}
+    before, after = (
+        {book["goodreads_review_id"] for book in books}
+        for books in (shelves[CURRENTLY_READING], goodreads.shelf(CURRENTLY_READING))
+    )
+    if before != after:
+        raise SyncError("A book moved while the shelves were being read. Nothing was changed.")
     supabase.sync_shelves(shelves, local_day(now), session)
     supabase.record_sync_run(now.isoformat(), session)
     for shelf, books in shelves.items():

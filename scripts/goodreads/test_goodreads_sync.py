@@ -366,6 +366,23 @@ class RunSyncTests(unittest.TestCase):
                 self.sync(supabase, *responses)
             self.assertEqual(supabase.calls, [])
 
+    def test_a_book_that_moves_during_the_run_changes_nothing(self) -> None:
+        """Going from `read` to `currently-reading` between two requests, it is on neither list."""
+        kept = book("901", "Salt Roads")
+        lists = {
+            "currently-reading": iter((widget(kept), widget(kept, book()))),
+            "read": iter((widget(shelf="read"),)),
+        }
+
+        def open_url(request, timeout):
+            [shelf] = parse_qs(urlsplit(request.full_url).query)["shelf"]
+            return answer(request, next(lists[shelf]))
+
+        supabase = self.FakeSupabase()
+        with self.assertRaisesRegex(SyncError, "Nothing was changed"):
+            run_sync(supabase, GoodreadsClient(PROFILE, open_url=open_url), self.SESSION, self.NOW)
+        self.assertEqual(supabase.calls, [])
+
     def test_a_failed_write_does_not_record_the_run(self) -> None:
         supabase = self.FakeSupabase(error=SyncError("no"))
         with self.assertRaises(SyncError):
@@ -595,7 +612,13 @@ class RunImportTests(unittest.TestCase):
         books = [stored(), stored("2", "Undated")]
         first = self.run_import(export({}), books)
         self.assertEqual(
-            self.writes, [("PATCH", "/rest/v1/read_throughs", {"finished_on": "2026-03-09"})]
+            self.writes,
+            [(
+                "PATCH",
+                "/rest/v1/read_throughs",
+                # No longer the sync's own date, so the sync may not undo it.
+                {"finished_on": "2026-03-09", "dated_by_sync": False},
+            )],
         )
         self.assertIn("Undated", first)
         self.assertNotIn("SECRET", first)
