@@ -44,7 +44,7 @@ export function WorkoutBody({ workout }: { workout: WorkoutDetail }) {
           Exercises
         </h2>
         {blocks.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-muted/30 px-4 py-8 text-center text-xs text-muted-foreground">
+          <div className="rounded-2xl border border-dashed border-border bg-muted/30 px-4 py-8 text-center text-xs text-muted-foreground">
             No exercises recorded for this workout
           </div>
         ) : (

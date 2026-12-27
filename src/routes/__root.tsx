@@ -114,7 +114,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "robots", content: "noindex" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "theme-color", content: "#0b1220" },
+      // The page background, so the browser's own bars match it in either scheme.
+      { name: "theme-color", content: "#f5f6f8", media: "(prefers-color-scheme: light)" },
+      { name: "theme-color", content: "#070709", media: "(prefers-color-scheme: dark)" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-title", content: SITE_NAME },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },

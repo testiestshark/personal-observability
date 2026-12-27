@@ -62,7 +62,7 @@ export function MakingCard({
       aside={pillLabel ? <SyncPill label={pillLabel} stale={stale} /> : null}
     >
       {accounts.length === 0 ? (
-        <div className="mt-4 rounded-xl border border-dashed border-border bg-muted/30 px-4 py-8 text-center text-xs text-muted-foreground">
+        <div className="mt-4 rounded-2xl border border-dashed border-border bg-muted/30 px-4 py-8 text-center text-xs text-muted-foreground">
           No GitHub account connected yet.
         </div>
       ) : (
@@ -171,7 +171,7 @@ function AccountBlock({
           className="h-2.5 w-2.5 shrink-0 rounded-full"
           style={{ backgroundColor: colour }}
         />
-        <h3 className="text-sm font-medium text-foreground">{account.label}</h3>
+        <h4 className="text-sm font-medium text-foreground">{account.label}</h4>
         {hasDetail ? (
           <ChevronRight className="ml-auto h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
         ) : null}

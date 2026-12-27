@@ -89,7 +89,7 @@ function UnsupportedActivity({ activity }: { activity: FitnessActivityDetail }) 
   return (
     <>
       <BackToDay day={activity.localDay} />
-      <div className="rounded-xl border border-dashed border-border bg-muted/30 px-4 py-8 text-center text-xs text-muted-foreground">
+      <div className="rounded-2xl border border-dashed border-border bg-muted/30 px-4 py-8 text-center text-xs text-muted-foreground">
         No detail view for this kind of activity yet
       </div>
     </>
