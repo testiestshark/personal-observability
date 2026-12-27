@@ -109,8 +109,9 @@ code, not in the UI. Conventions, and what jsdom cannot do, are in
 
 **Current status (2026-12-26): hosted login works.** The owner confirmed that email and
 password sign-in works on the deployed site at its public domain. It had been parked as
-broken since 2026-09-06; that no longer applies. There is no second factor yet: that and
-the rest of the owner sign-in work are #164.
+broken since 2026-09-06; that no longer applies. An authenticator code is an optional second
+factor, which the database also enforces on weight entries and unpublished days (#213); what
+is left of the owner sign-in work is in #164.
 
 Cookie-based Supabase Auth (email + password) lives in `src/lib/auth/`. All auth runs through server functions; there is no Supabase client in the browser. Route protection is the `beforeLoad` in `src/routes/__root.tsx`.
 
