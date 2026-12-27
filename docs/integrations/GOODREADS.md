@@ -1,7 +1,7 @@
 # Goodreads reading integration
 
-**Status: `currently-reading` (#222), `read` (#223), the CSV import (#224), re-reads and
-removals (#225), `to-read` (#226) and removal after two syncs (#236) built on 2026-12-27, local only. Going live is #227.**
+**Status: live since 2026-12-27 (#227), with an hourly worker on Railway. Built in #222 to #226
+and #236.**
 
 Goodreads is the source of truth for what the owner reads. Terms follow
 [CONTEXT.md](../../CONTEXT.md).
@@ -147,7 +147,7 @@ bun run goodreads:import <path to the .csv>
 ```
 
 Run the sync first, so the books are stored. Add `--live` to write to the hosted database, after
-`bun run goodreads:setup:live` once and after the reading tables exist there (#227). The
+`bun run goodreads:setup:live` once. The
 command says which database it writes to, taken from the address it uses.
 
 - Only finished books are read, and only their book id, title, author and `Date Read`. The
@@ -193,11 +193,9 @@ The `goodreads-sync` service runs `sync` at 35 minutes past each hour (UTC). Its
 volume are in `.railway/railway.ts`; change them as described in
 [RAILWAY.md](RAILWAY.md#settings-kept-in-the-repo).
 
-The reading migrations are on hosted since 2026-12-27. The first run waits for the owner to enter the
-app login and profile id (#227); until then every run fails and stores nothing.
-
 Variables are set in Railway, from `scripts/goodreads/railway.env.example`. Enter the app password
-and the profile id directly in its Variables editor. The worker signs in afresh on each run, so there is no session
+and the profile id directly in its Variables editor. Without the app login or the profile id, every
+run fails and stores nothing. The worker signs in afresh on each run, so there is no session
 to upload.
 
 To check a run, read `railway logs --service goodreads-sync --lines 50`, then the "Last synced" time
