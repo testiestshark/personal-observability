@@ -602,8 +602,7 @@ def sync_account(
     result = AccountResult()
     reads_commits = COMMITS_QUERY in allowed
     if reads_commits:
-        # First, so that nothing below can fail before it. published.daily_github takes
-        # last_synced_at, stamped at the end, as proof that this ran.
+        # First, so that nothing below can fail before it.
         _refresh_repositories(supabase, github, session, account["id"])
     else:
         # The insert policy stops new commit rows for this account; only the worker can

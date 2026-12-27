@@ -142,8 +142,7 @@ begin
      'daily_calories.day, daily_calories.calories_eaten_kcal, '
      'daily_calories.calories_expended_kcal, daily_calories.calorie_goal_kcal, '
      'daily_calories.untracked_food_day, '
-     'daily_github.day, daily_github.detail, daily_github.commits, daily_github.pull_requests, '
-     'daily_github.reviews, daily_github.issues, daily_github.unsplit, daily_github.repositories, '
+     'daily_github.day, daily_github.detail, daily_github.contributions, '
      'daily_health.day, daily_health.weight_kg, daily_health.total_sleep_seconds, '
      'daily_health.resting_heart_rate_bpm, daily_health.vo2_max, '
      'daily_steps.day, daily_steps.steps, '
@@ -817,12 +816,9 @@ where user_id = current_setting('test.owner_id')::uuid;
 delete from public.unpublished_days
 where user_id in (current_setting('test.owner_id')::uuid, current_setting('test.other_id')::uuid);
 
--- The columns are commits, pull requests, reviews, issues and unsplit, in that order.
+-- One number per account and day: every kind of contribution summed (#245).
 create function pg_temp.published_github() returns text language sql as $$
-  select string_agg(
-    format('%s %s=%s/%s/%s/%s/%s[%s]', day, detail, commits, pull_requests, reviews, issues,
-           unsplit, array_to_string(repositories, ',')),
-    ', ' order by day, detail)
+  select string_agg(format('%s %s=%s', day, detail, contributions), ', ' order by day, detail)
   from published.daily_github
 $$;
 
@@ -847,43 +843,31 @@ join (values
 ) as counts (who, detail, day, kind, count)
   on accounts.user_id = current_setting(counts.who)::uuid and accounts.detail = counts.detail;
 
--- Commits in public and private repositories. The counts-only account's should never be
--- stored; one is here to show that the view would not name it. The other user's is public.
+-- A commit in a public repository, which the view must not let change anything: it once
+-- named such repositories.
 insert into public.github_commits
   (user_id, account_id, repo_node_id, repo_name_with_owner, repo_is_private, oid,
    message_headline, authored_at, local_day)
-select accounts.user_id, accounts.id, commits.repo, commits.repo, commits.private, commits.oid,
-       'test headline', commits.day::timestamptz, commits.day::date
-from public.github_accounts as accounts
-join (values
-  ('test.owner_id', 'full', '1900-03-01', 'o/public-b', false, 'a'),
-  ('test.owner_id', 'full', '1900-03-01', 'o/public-a', false, 'b'),
-  ('test.owner_id', 'full', '1900-03-01', 'o/public-a', false, 'c'),
-  ('test.owner_id', 'full', '1900-03-01', 'o/private', true, 'd'),
-  ('test.owner_id', 'full', '1900-03-02', 'o/public-a', false, 'e'),
-  ('test.owner_id', 'counts_only', '1900-03-01', 'o/counts-only', false, 'f'),
-  ('test.other_id', 'full', '1900-03-01', 'x/other-user', false, 'g')
-) as commits (who, detail, day, repo, private, oid)
-  on accounts.user_id = current_setting(commits.who)::uuid and accounts.detail = commits.detail;
+select user_id, id, 'o/public-a', 'o/public-a', false, 'a', 'test headline',
+       '1900-03-01'::timestamptz, '1900-03-01'::date
+from public.github_accounts
+where user_id = current_setting('test.owner_id')::uuid and detail = 'full';
 
 set local role anon;
 do $$
 begin
   if pg_temp.published_github() is distinct from
-     '1900-03-01 counts_only=6/0/7/0/0[], 1900-03-01 full=1/2/3/4/5[o/public-a,o/public-b], '
-     '1900-03-02 counts_only=9/0/0/0/0[], 1900-03-02 full=8/0/0/0/0[o/public-a], '
-     '1900-03-03 full=0/0/0/0/0[]' then
+     '1900-03-01 counts_only=13, 1900-03-01 full=15, '
+     '1900-03-02 counts_only=9, 1900-03-02 full=8, '
+     '1900-03-03 full=0' then
     raise exception 'GitHub contributions are not as expected: %', pg_temp.published_github();
   end if;
 end
 $$;
 set local role postgres;
 
--- A repository made private stops being named on the next read. The owner hides 2 March,
--- which goes for both accounts; the other user hides 1 March, which must change nothing.
-update public.github_commits set repo_is_private = true
-where user_id = current_setting('test.owner_id')::uuid and repo_name_with_owner = 'o/public-a';
-
+-- The owner hides 2 March, which goes for both accounts; the other user hides 1 March,
+-- which must change nothing.
 insert into public.unpublished_days (user_id, day)
 values
   (current_setting('test.owner_id')::uuid, '1900-03-02'),
@@ -893,9 +877,8 @@ set local role anon;
 do $$
 begin
   if pg_temp.published_github() is distinct from
-     '1900-03-01 counts_only=6/0/7/0/0[], 1900-03-01 full=1/2/3/4/5[o/public-b], '
-     '1900-03-03 full=0/0/0/0/0[]' then
-    raise exception 'a private repository or a hidden GitHub day is still published: %',
+     '1900-03-01 counts_only=13, 1900-03-01 full=15, 1900-03-03 full=0' then
+    raise exception 'a hidden GitHub day is still published: %',
       pg_temp.published_github();
   end if;
 end
@@ -909,33 +892,13 @@ do $$
 begin
   if not exists (
     select 1 from published.daily_github
-    where day = '1900-03-02' and detail = 'full' and commits = 8
+    where day = '1900-03-02' and detail = 'full' and contributions = 8
   ) then
     raise exception 'a republished GitHub day did not come back';
   end if;
 end
 $$;
 set local role postgres;
-
--- Names need a recent check of what is public: an old one, or none, leaves only counts.
-do $$
-declare
-  checked timestamptz;
-begin
-  foreach checked in array array[now() - interval '3 hours', null]
-  loop
-    update public.github_accounts set last_synced_at = checked
-    where user_id = current_setting('test.owner_id')::uuid and detail = 'full';
-
-    if exists (select 1 from published.daily_github where cardinality(repositories) > 0) then
-      raise exception 'repositories are named though last checked at %', checked;
-    end if;
-    if not exists (select 1 from published.daily_github where detail = 'full' and commits = 1) then
-      raise exception 'counts are missing when repositories were last checked at %', checked;
-    end if;
-  end loop;
-end
-$$;
 
 -- Reading (#222, #223, #226): the books the owner is reading and wants to read, in shelf
 -- order, and has finished, and nobody else's. The owner has hidden today, the day the books were stored and one was

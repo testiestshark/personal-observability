@@ -15,7 +15,7 @@ export const getPublishedGithub = createServerFn({ method: "GET" }).handler(
     const { createPublishedClient } = await import("./published-client.server");
     const { data, error } = await createPublishedClient()
       .from("daily_github")
-      .select("day, detail, commits, pull_requests, reviews, issues, unsplit, repositories")
+      .select("day, detail, contributions")
       .order("day", { ascending: false })
       .limit(PUBLISHED_GITHUB_ROWS);
 
