@@ -61,8 +61,9 @@ railway status --json
 ```
 
 In it, each service's latest deployment has `meta.commitHash` and `meta.reason`; the
-hash should match `git log -1 origin/main`, or for `garmin-sync` the last merge that changed
-its files: `git log -1 --first-parent origin/main -- scripts/garmin`. An empty hash means the service has no
+hash should match `git log -1 origin/main`, or for `garmin-sync` and `goodreads-sync` the last merge
+that changed its files: `git log -1 --first-parent origin/main -- scripts/garmin` (or
+`scripts/goodreads`). An empty hash means the service has no
 repository connection (this is how `garmin-sync` was deployed until 2026-10-11, when a
 dashboard **Redeploy** quietly rebuilt the previous upload and shipped none of the new
 worker code).
@@ -98,7 +99,7 @@ railway config apply
 
 - **Read the plan first.** It should list only the change you made. Anything else means a setting was
   edited in the dashboard: copy it into the file, or let the apply undo it. Never apply a plan that
-  deletes or detaches the volume, which holds the Garmin session
+  deletes or detaches the Garmin volume, which holds the Garmin session
   (the Goodreads volume holds nothing that cannot be made again).
 - **Only `garmin-sync` and `goodreads-sync` are covered.** The file is a named partial, so it cannot
   change or delete `github-sync` or `hevy-sync`. To cover them too, add them to this same file.

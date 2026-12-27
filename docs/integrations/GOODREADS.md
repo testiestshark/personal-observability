@@ -193,9 +193,11 @@ The `goodreads-sync` service runs `sync` at 35 minutes past each hour (UTC). Its
 volume are in `.railway/railway.ts`; change them as described in
 [RAILWAY.md](RAILWAY.md#settings-kept-in-the-repo).
 
+The reading migrations are on hosted since 2026-12-27. The first run waits for the owner to enter the
+app login and profile id (#227); until then every run fails and stores nothing.
+
 Variables are set in Railway, from `scripts/goodreads/railway.env.example`. Enter the app password
-and the profile id directly in its Variables editor. Until the app login and profile id are there,
-every run fails and stores nothing. The worker signs in afresh on each run, so there is no session
+and the profile id directly in its Variables editor. The worker signs in afresh on each run, so there is no session
 to upload.
 
 To check a run, read `railway logs --service goodreads-sync --lines 50`, then the "Last synced" time
