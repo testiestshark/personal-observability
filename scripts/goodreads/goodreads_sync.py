@@ -49,8 +49,13 @@ WIDGET_SETTINGS = {
 }
 CURRENTLY_READING = "currently-reading"
 READ = "read"
-# The most recently finished first, so on a shelf of over 100 books a new finish is among those sent.
-SHELF_ORDER = {READ: {"sort": "date_read", "order": "d"}}
+TO_READ = "to-read"
+# The latest first, so on a shelf of over 100 books a new finish or addition is among those sent.
+# `to-read` is also shown in this order.
+SHELF_ORDER = {
+    READ: {"sort": "date_read", "order": "d"},
+    TO_READ: {"sort": "date_added", "order": "d"},
+}
 COVER_HOSTS = (".gr-assets.com", ".goodreads.com", ".media-amazon.com")
 LOCAL_HOSTS = {"127.0.0.1", "localhost"}
 DOCKER_HOST = "host.docker.internal"
@@ -498,10 +503,11 @@ def run_sync(
     """Store the shelves, then stamp the heartbeat.
 
     Every shelf is read in full before anything is written, so one that cannot be read
-    changes nothing and leaves the heartbeat to go Stale. `read` is read last: a book
-    finished between the two requests is then on both, and not on neither.
+    changes nothing and leaves the heartbeat to go Stale. They are read in
+    the order a book moves through them: one that moves on between two requests is then on
+    both, and not on neither.
     """
-    shelves = {shelf: goodreads.shelf(shelf) for shelf in (CURRENTLY_READING, READ)}
+    shelves = {shelf: goodreads.shelf(shelf) for shelf in (TO_READ, CURRENTLY_READING, READ)}
     supabase.sync_shelves(shelves, local_day(now), session)
     supabase.record_sync_run(now.isoformat(), session)
     for shelf, books in shelves.items():

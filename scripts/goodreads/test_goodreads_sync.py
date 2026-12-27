@@ -250,16 +250,18 @@ class GoodreadsClientTests(unittest.TestCase):
         self.assertEqual(query["show_review"], ["0"])
         self.assertEqual(query["show_rating"], ["0"])
 
-    def test_asks_for_the_most_recently_finished_first(self) -> None:
-        """A shelf of over 100 books is cut short, and a new finish must not be cut off."""
-        queries = []
+    def test_asks_for_the_most_recently_finished_or_added_first(self) -> None:
+        """A shelf of over 100 books is cut short, and a new one must not be cut off."""
+        for shelf, sort in (("read", "date_read"), ("to-read", "date_added")):
+            queries = []
 
-        def open_url(request, timeout):
-            queries.append(parse_qs(urlsplit(request.full_url).query))
-            return answer(request, widget(shelf="read"))
+            def open_url(request, timeout):
+                queries.append(parse_qs(urlsplit(request.full_url).query))
+                return answer(request, widget(shelf=shelf))
 
-        GoodreadsClient(PROFILE, open_url=open_url).shelf("read")
-        self.assertEqual((queries[0]["sort"], queries[0]["order"]), (["date_read"], ["d"]))
+            with self.subTest(shelf):
+                GoodreadsClient(PROFILE, open_url=open_url).shelf(shelf)
+                self.assertEqual((queries[0]["sort"], queries[0]["order"]), ([sort], ["d"]))
 
     def test_a_book_that_leaves_the_shelf_is_gone_on_the_next_read(self) -> None:
         """Goodreads keeps the list it first sent for a widget id, and sends it again."""
@@ -322,20 +324,27 @@ class RunSyncTests(unittest.TestCase):
         def record_sync_run(self, succeeded_at, session) -> None:
             self.calls.append(("heartbeat", succeeded_at))
 
-    def sync(self, supabase, current, read, now=NOW):
+    def sync(self, supabase, current, read, now=NOW, wanted=widget(shelf="to-read")):
+        self.asked = []
+
         def open_url(request, timeout):
             [shelf] = parse_qs(urlsplit(request.full_url).query)["shelf"]
-            return answer(request, {"currently-reading": current, "read": read}[shelf])
+            self.asked.append(shelf)
+            responses = {"to-read": wanted, "currently-reading": current, "read": read}
+            return answer(request, responses[shelf])
 
         output = io.StringIO()
         with redirect_stdout(output):
             run_sync(supabase, GoodreadsClient(PROFILE, open_url=open_url), self.SESSION, now)
         return output.getvalue()
 
-    def test_stores_both_shelves_at_once_and_then_records_the_run(self) -> None:
+    def test_stores_every_shelf_at_once_and_then_records_the_run(self) -> None:
         supabase = self.FakeSupabase()
         output = self.sync(
-            supabase, widget(book()), widget(book("901", "Salt Roads"), shelf="read")
+            supabase,
+            widget(book()),
+            widget(book("901", "Salt Roads"), shelf="read"),
+            wanted=widget(book("902", "Paper Moons", cover=NO_PHOTO), shelf="to-read"),
         )
 
         self.assertEqual(
@@ -343,7 +352,11 @@ class RunSyncTests(unittest.TestCase):
             [
                 (
                     "shelves",
-                    {"currently-reading": ["The Tin Lighthouse"], "read": ["Salt Roads"]},
+                    {
+                        "to-read": ["Paper Moons"],
+                        "currently-reading": ["The Tin Lighthouse"],
+                        "read": ["Salt Roads"],
+                    },
                     "2026-12-27",
                 ),
                 ("heartbeat", self.NOW.isoformat()),
@@ -351,19 +364,28 @@ class RunSyncTests(unittest.TestCase):
         )
         self.assertNotIn(PROFILE, output)
 
+    def test_reads_the_shelves_in_the_order_a_book_moves_through_them(self) -> None:
+        """So one that moves on between two requests is on both lists, and not on neither."""
+        self.sync(self.FakeSupabase(), widget(), widget(shelf="read"))
+        self.assertEqual(self.asked, ["to-read", "currently-reading", "read"])
+
     def test_an_empty_shelf_is_passed_on_as_empty(self) -> None:
         """Whether an empty `read` is believable depends on what is stored: the database decides."""
         supabase = self.FakeSupabase()
         self.sync(supabase, widget(), widget(shelf="read"))
-        self.assertEqual(supabase.calls[0][1], {"currently-reading": [], "read": []})
+        self.assertEqual(supabase.calls[0][1], {"to-read": [], "currently-reading": [], "read": []})
         self.assertEqual(supabase.calls[1][0], "heartbeat")
 
-    def test_one_unreadable_or_wrong_shelf_changes_nothing_on_either(self) -> None:
+    def test_one_unreadable_or_wrong_shelf_changes_nothing_on_any(self) -> None:
         current, read = widget(book()), widget(book("901"), shelf="read")
-        for responses in (("", read), (current, ""), (read, read), (current, current)):
+        wanted = widget(book("902"), shelf="to-read")
+        for responses in (
+            ("", read, wanted), (current, "", wanted), (current, read, ""),
+            (read, read, wanted), (current, current, wanted), (current, read, read),
+        ):
             supabase = self.FakeSupabase()
             with self.subTest(), self.assertRaises(SyncError):
-                self.sync(supabase, *responses)
+                self.sync(supabase, *responses[:2], wanted=responses[2])
             self.assertEqual(supabase.calls, [])
 
     def test_a_failed_write_does_not_record_the_run(self) -> None:

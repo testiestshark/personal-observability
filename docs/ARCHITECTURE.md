@@ -29,7 +29,7 @@ The intended responsibilities are:
 - **Hevy:** detailed strength workouts, exercises, sets, repetitions, and weight,
   read directly from Hevy's public API.
 - **GitHub:** development and productivity activity.
-- **Goodreads:** the books the owner is reading and has finished, from the public shelf widget.
+- **Goodreads:** the books the owner is reading, has finished and wants to read, from the public shelf widget.
 - **Personal Observability database:** canonical aggregation layer and long-term
   source of truth.
 
@@ -104,6 +104,8 @@ only from views in the `published` schema:
 - `published.finished_books` (#223): Finish date, title, author, cover address and
   Goodreads' book id of each Read-through. The review id, which leads to the owner's profile,
   is private. Unpublished days do not apply to it.
+- `published.want_to_read` (#226): title, author, cover address, Goodreads' book id and
+  position of each book the owner wants to read. Unpublished days do not apply to it.
 
 How it works:
 
@@ -203,6 +205,10 @@ For the finished books migrations (#223, and the one after it that drops ratings
 same. They replace the function the worker
 calls, so the worker must be built from the same commit or later. Until it is applied, `/` and
 `/reading` say that finished books can't be shown.
+
+For the want-to-read migration (#226), do the same. It replaces that function again, and the
+new one refuses an older worker's two shelves. Until it is applied, `/reading` says that this
+section can't be shown.
 
 Until step 3, `/` says that each section can't be shown; between steps 3 and 4 it says
 nothing is published yet.

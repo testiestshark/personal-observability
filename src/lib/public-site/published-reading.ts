@@ -13,37 +13,49 @@ export function toCurrentBook(row: CurrentlyReadingRow): CurrentBook {
   return { title: row.title, author: row.author, coverUrl: row.cover_url };
 }
 
-/** A row of `published.finished_books`: one Read-through. */
-export type FinishedBookRow = {
-  finished_on: string | null;
+/** What both views behind /reading say about a book. */
+type LinkedBookRow = {
   title: string;
   author: string;
   cover_url: string | null;
   goodreads_book_id: string | null;
 };
 
-/** A finished book, as anyone may see it. */
-export type FinishedBook = {
+/** A row of `published.want_to_read`. */
+export type WantToReadRow = LinkedBookRow & { position: number };
+
+/** A row of `published.finished_books`: one Read-through. */
+export type FinishedBookRow = LinkedBookRow & { finished_on: string | null };
+
+/** A book the owner wants to read, as anyone may see it. */
+export type WantedBook = {
   title: string;
   author: string;
   coverUrl: string | null;
-  /** The Finish date, a Local day. Null is unknown. */
-  finishedOn: string | null;
   /** The book's own page on Goodreads, never the owner's copy of it. */
   goodreadsUrl: string | null;
 };
 
-export function toFinishedBook(row: FinishedBookRow): FinishedBook {
+/** A finished book, as anyone may see it. */
+export type FinishedBook = WantedBook & {
+  /** The Finish date, a Local day. Null is unknown. */
+  finishedOn: string | null;
+};
+
+export function toWantedBook(row: LinkedBookRow): WantedBook {
   return {
     title: row.title,
     author: row.author,
     coverUrl: row.cover_url,
-    finishedOn: row.finished_on,
     goodreadsUrl:
       row.goodreads_book_id === null
         ? null
         : `https://www.goodreads.com/book/show/${encodeURIComponent(row.goodreads_book_id)}`,
   };
+}
+
+export function toFinishedBook(row: FinishedBookRow): FinishedBook {
+  return { ...toWantedBook(row), finishedOn: row.finished_on };
 }
 
 /**
