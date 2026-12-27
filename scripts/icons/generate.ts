@@ -7,8 +7,9 @@
  *   bun add --no-save @resvg/resvg-js
  *   bun scripts/icons/generate.ts
  *
- * The letters in the SVG are outlines of "rf" in Newsreader Italic (weight 500,
- * optical size 12), centred on their bounding box, so no font is needed to draw them.
+ * The mark in the SVG is the outline of "f(r)" in STIX Two Text Italic (weight 500),
+ * with a twentieth of an em added after the f to keep it off the bracket, centred on
+ * its bounding box. It is one path, so no font is needed to draw it.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 
