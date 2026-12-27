@@ -37,12 +37,12 @@ signed-in user, and what a leaked token can do, is in
 
 Always JSON. `ok` says whether it worked, and `error` why not, in words fit for a notification.
 
-| Status | Body                                                  | When                                                                                     |
-| ------ | ----------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| 200    | `{"ok": true, "stored": 1}`                           | Every day was stored                                                                     |
-| 401    | `{"ok": false, "error": "The token is wrong. ..."}`   | The token is wrong, replaced or missing                                                  |
-| 400    | `{"ok": false, "error": "2026-01-31 is ..."}`         | No days, a day more than 7 days old, in the future or sent twice, or a value not allowed |
-| 503    | `{"ok": false, "error": "The site had a problem..."}` | The database could not be reached                                                        |
+| Status | Body                                                  | When                                                                                                                           |
+| ------ | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| 200    | `{"ok": true, "stored": 1}`                           | Every day was stored                                                                                                           |
+| 401    | `{"ok": false, "error": "The token is wrong. ..."}`   | The token is wrong or replaced. A missing one says so                                                                          |
+| 400    | `{"ok": false, "error": "2026-01-31 is ..."}`         | The body is not JSON, no days or more than 10, a day more than 7 days old, in the future or sent twice, or a value not allowed |
+| 503    | `{"ok": false, "error": "The site had a problem..."}` | The database could not be reached or had an error, as it does before the migration is applied                                  |
 
 The largest values let in are 15,000 kcal, 1,000 g of protein, 2,000 g of carbohydrates and
 1,000 g of fat. An empty list of days is refused, so the Shortcut should not send one.

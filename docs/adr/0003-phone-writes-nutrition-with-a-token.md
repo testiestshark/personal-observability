@@ -21,8 +21,8 @@ which can only insert or replace nutrition totals for the token's owner. `POST
 
 ## What a leaked token can do
 
-It **can** replace the nutrition totals of the days let in at that moment, the last 7 days up
-to today, with other plausible numbers, for as long as it is valid. Nutrition can be
+It **can** replace the nutrition totals of the days let in at that moment, from 7 days
+ago to the latest date anywhere on Earth, with other plausible numbers, for as long as it is valid. Nutrition can be
 published, so false numbers could show on the public site. The next run of the Shortcut puts
 the last 3 days right.
 
@@ -40,9 +40,14 @@ make another token. Making a new token (`bun run nutrition:token --live`) shuts 
 - **Only a hash is stored**, in the `ingestion` schema, which no API role can use. It is a plain
   SHA-256, because 256 random bits cannot be guessed. There is no limit on attempts for the
   same reason.
-- **The function answers a refusal instead of raising an error**, so that Postgres never logs
-  the call as a failed one. The route logs only an error code.
+- **The token is kept out of the logs in two places.** The function answers a refusal instead
+  of raising an error, so Postgres does not log it. Text that Postgres cannot read as JSON fails
+  before the function runs, and that log line can quote the token, so the route passes on only
+  dates and numbers. Someone calling the function directly can still cause such a line, but only
+  with a token they already hold. The route logs only an error code.
 - **"In the future" means not yet begun anywhere on Earth.** The phone's own date is trusted
   when the owner is abroad, and east of London it can be London's tomorrow. From late morning
   in London, tomorrow's date is therefore let in.
 - **This is not a general way in.** Another source needs its own function, token and decision.
+  The sync workers keep signing in as the owner: a narrower login for them was turned down in
+  #79 ([NON_GOALS.md](../NON_GOALS.md)), and that stands.

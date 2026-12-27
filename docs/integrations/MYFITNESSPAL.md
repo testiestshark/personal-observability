@@ -4,7 +4,8 @@
 calorie route confirmed live on 2026-09-28, and the owner confirmed on 2026-09-29 that
 Garmin's value matches the MFP diary total. Calories are stored as
 `daily_health_metrics.consumed_calories_kcal` by the Garmin sync (#24), and the daily
-MFP calorie goal as `calorie_goal_kcal` (#31). Macros are tracked in #25.**
+MFP calorie goal as `calorie_goal_kcal` (#31). Macros are tracked in #25;
+the way in for them is built, see [NUTRITION.md](NUTRITION.md).**
 
 The goal is to get daily calories, carbohydrates, protein and fat from the owner's
 **free** MyFitnessPal (MFP) account into Supabase automatically. The owner logs food

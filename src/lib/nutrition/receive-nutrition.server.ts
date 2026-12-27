@@ -10,7 +10,9 @@ type Stored = { data: Json; error: { code?: string } | null };
 type StoreNutrition = (token: string, days: Json) => PromiseLike<Stored>;
 
 /** What the database answers; see the migration that creates `receive_nutrition`. */
-type Verdict = { ok: true; stored: number } | { ok: false; reason: string; message: string };
+type Verdict =
+  | { ok: true; stored: number }
+  | { ok: false; reason: "token" | "days" | "day" | "value"; message: string };
 
 /** Calls the database as `anon`: no password, no session and no service-role key. */
 export const storeNutrition: StoreNutrition = (token, days) => {
@@ -34,6 +36,28 @@ async function readDays(request: Request): Promise<Json | undefined> {
   }
 }
 
+const VALUES = ["calories_kcal", "protein_g", "carbohydrates_g", "fat_g"] as const;
+
+/**
+ * `days` with only dates and numbers left in it; anything else becomes null, which the
+ * database refuses. Some text, such as "\u0000", makes Postgres fail before the function runs
+ * and log the request around it, and the token is beside it.
+ */
+function onlyDatesAndNumbers(days: Json): Json {
+  if (!Array.isArray(days)) return null;
+  // The database takes 10 at most, so 11 is enough for it to refuse a longer list.
+  return days.slice(0, 11).map((entry) => {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) return null;
+    const { day } = entry;
+    return {
+      day: typeof day === "string" && /^[\d-]{10}$/.test(day) ? day : null,
+      ...Object.fromEntries(
+        VALUES.map((name) => [name, typeof entry[name] === "number" ? entry[name] : null]),
+      ),
+    };
+  });
+}
+
 export async function receiveNutrition(
   request: Request,
   store: StoreNutrition = storeNutrition,
@@ -49,7 +73,7 @@ export async function receiveNutrition(
   let verdict: Verdict | null = null;
   let failure = "no answer";
   try {
-    const { data, error } = await store(token, days);
+    const { data, error } = await store(token, onlyDatesAndNumbers(days));
     verdict = data as Verdict | null;
     if (error) failure = `error ${error.code || "without a code"}`;
   } catch {

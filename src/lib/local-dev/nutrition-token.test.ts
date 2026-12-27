@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import { describe, expect, it } from "vitest";
 
-import { createNutritionToken, isLiveRequest, replaceTokenSql } from "./nutrition-token";
+import { createNutritionToken, parseLiveFlag, replaceTokenSql } from "./nutrition-token";
 
 describe("createNutritionToken", () => {
   it("makes a new 256-bit token each time, safe to paste into a header", () => {
@@ -33,11 +33,11 @@ describe("replaceTokenSql", () => {
   });
 });
 
-describe("isLiveRequest", () => {
+describe("parseLiveFlag", () => {
   it("is local unless --live is given, and refuses anything else", () => {
-    expect(isLiveRequest([])).toBe(false);
-    expect(isLiveRequest(["--live"])).toBe(true);
-    expect(isLiveRequest(["--Live"])).toBeNull();
-    expect(isLiveRequest(["--live", "x"])).toBeNull();
+    expect(parseLiveFlag([])).toBe(false);
+    expect(parseLiveFlag(["--live"])).toBe(true);
+    expect(parseLiveFlag(["--Live"])).toBeNull();
+    expect(parseLiveFlag(["--live", "x"])).toBeNull();
   });
 });

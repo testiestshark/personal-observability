@@ -3,13 +3,13 @@
 // database holds only its hash. See docs/integrations/NUTRITION.md.
 import {
   createNutritionToken,
-  isLiveRequest,
+  parseLiveFlag,
   replaceTokenSql,
 } from "../src/lib/local-dev/nutrition-token";
 import { LocalError, runDatabaseSql } from "./local/steps";
 
 function main() {
-  const live = isLiveRequest(process.argv.slice(2));
+  const live = parseLiveFlag(process.argv.slice(2));
   if (live === null) throw new LocalError("Usage: bun run nutrition:token [--live]");
 
   const { token, hash } = createNutritionToken();

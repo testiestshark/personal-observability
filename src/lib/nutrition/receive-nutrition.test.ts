@@ -45,6 +45,25 @@ describe("receiveNutrition", () => {
     expect(store).toHaveBeenCalledWith(TOKEN, DAYS);
   });
 
+  // Postgres cannot read "\u0000" or half a surrogate pair, and logs the text around it when it
+  // fails: the token is next to the days, so they must never reach it.
+  it.each([
+    ["days that are text", "\u0000", null],
+    ["a day", [{ ...DAYS[0], day: "\u0000" }], [{ ...DAYS[0], day: null }]],
+    ["a value", [{ ...DAYS[0], fat_g: "\ud800" }], [{ ...DAYS[0], fat_g: null }]],
+    ["another field", [{ ...DAYS[0], "\u0000": "\u0000" }], DAYS],
+    ["an entry that is text", ["\u0000"], [null]],
+    ["a list too long to let in", Array(5000).fill(DAYS[0]), Array(11).fill(DAYS[0])],
+  ])("passes on nothing but dates and numbers from %s", async (_, days, passedOn) => {
+    const store = vi
+      .fn()
+      .mockResolvedValue({ data: { ok: false, reason: "day", message: "No." }, error: null });
+
+    await answer(post(JSON.stringify({ days })), store);
+
+    expect(store).toHaveBeenCalledWith(TOKEN, passedOn);
+  });
+
   it.each([null, "", "Bearer", "Bearer ", TOKEN, `Basic ${TOKEN}`])(
     "refuses the Authorization header %j without asking the database",
     async (authorization) => {

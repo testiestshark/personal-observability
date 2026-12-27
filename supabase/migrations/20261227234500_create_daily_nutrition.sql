@@ -72,7 +72,9 @@ revoke all on ingestion.nutrition_token from public, anon, authenticated;
 -- {"day": "YYYY-MM-DD", "calories_kcal": n, "protein_g": n, "carbohydrates_g": n, "fat_g": n}.
 --
 -- It answers {"ok": true, "stored": n} or {"ok": false, "reason": ..., "message": ...}. A
--- refusal is an answer and not an exception, so that the call is never logged as an error.
+-- refusal is an answer and not an exception, so that it is not logged as an error. Text that
+-- is not valid jsonb fails before this runs, and the log can then quote the token beside it:
+-- src/lib/nutrition/receive-nutrition.server.ts never sends any.
 --
 -- Security definer because `anon` runs it and holds nothing on either table. It can only
 -- insert or replace rows in daily_nutrition, for one user, within the days let in here.
