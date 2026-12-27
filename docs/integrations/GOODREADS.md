@@ -53,10 +53,12 @@ fails the run and changes nothing:
 - a response that is not a complete widget;
 - a widget for another shelf, profile or `widget_id`;
 - a book with no id, title or author;
-- a link to a book the parser did not recognise, which is how renamed markup shows itself.
-  Without this check it would look like an empty shelf.
+- anything in the widget the parser does not recognise: another part, a link or text outside
+  the known parts, or a link to a book it did not find. Otherwise an error message or renamed
+  markup could look like an empty shelf.
 
-An empty `currently-reading` shelf is valid. A missing cover never fails a run.
+An empty `currently-reading` shelf is valid. A shelf of over 100 books would show only the
+first 100, which is all the widget sends; nobody reads that many at once. A missing cover never fails a run.
 
 A failed run exits non-zero and leaves `sync_runs` alone. After 3 hours Goodreads is Stale
 on Today and on the Sources page, and the public site keeps the last known books.

@@ -15,11 +15,11 @@ boundaries into its own database:
                      Personal Observability
                             Database
                                ^
-                   +-----------+-----------+
-                   |           |           |
-             Garmin bridge   Hevy API    GitHub
-                   ^           ^           ^
-                 Garmin      Hevy app    GitHub
+                   +-----------+-----------+-------------+
+                   |           |           |             |
+             Garmin bridge   Hevy API    GitHub   Goodreads widget
+                   ^           ^           ^             ^
+                 Garmin      Hevy app    GitHub      Goodreads
 ```
 
 The intended responsibilities are:
@@ -194,7 +194,7 @@ straight away. Until it is applied, `/workouts` says that workouts can't be show
 
 For the reading migration (#222), repeat steps 1 and 2, and also run
 `scripts/verify-reading-rls.sql`. Until it is applied, `/` says that the books being read
-can't be shown.
+can't be shown, and is sent with `no-store`.
 
 Until step 3, `/` says that each section can't be shown; between steps 3 and 4 it says
 nothing is published yet.

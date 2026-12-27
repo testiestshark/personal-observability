@@ -172,6 +172,25 @@ class ParseShelfTests(unittest.TestCase):
         with self.assertRaisesRegex(SyncError, "could not be read"):
             parse(widget(book()).replace("gr_custom_each_container", "gr_custom_item"))
 
+    def test_anything_unrecognised_in_the_widget_fails(self) -> None:
+        """Each of these once read as an empty or shorter shelf, which deletes books."""
+        def changed(item):
+            return item.replace("/review/show/", "/book/show/")
+
+        renamed = changed(book("901")).replace("each_container", "item")
+        for name, text in {
+            "an error message in place of the books": widget("<div>Something went wrong</div>"),
+            "a link in place of the books": widget('<a href="/x"><img src="y" /></a>'),
+            "every book renamed": widget(renamed),
+            "the second book renamed": widget(book(), renamed),
+            "plain class names": widget(book(), changed(book("901")).replace("gr_custom_", "x_")),
+            "a second title in one book": widget(
+                book(), changed(book("901")).replace(f'<div class="gr_custom_each_container_{WIDGET}">', "<div>")
+            ),
+        }.items():
+            with self.subTest(name), self.assertRaises(SyncError):
+                parse(text)
+
     def test_the_same_book_twice_fails(self) -> None:
         with self.assertRaises(SyncError):
             parse(widget(book(), book()))

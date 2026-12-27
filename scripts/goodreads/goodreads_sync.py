@@ -69,6 +69,9 @@ WIDGET_CODE = re.compile(r"var widget_code = '((?:[^'\\]|\\.)*)'\s*var widget_di
 JS_ESCAPE = re.compile(r"\\(.)", re.DOTALL)
 JS_ESCAPED = {"n": "\n", "r": "\r", "\\": "\\", "/": "/", '"': '"', "'": "'", "`": "`", "$": "$"}
 WIDGET_CLASS = re.compile(r"gr_custom_([a-z_]+)_(\d+)")
+# The parts of a widget that hold content, and the two that only hold other parts.
+CONTENT_SECTIONS = {"header", "book_container", "rating", "title", "author", "review", "tags"}
+WRAPPER_SECTIONS = {"container", "each_container"}
 REVIEW_PATH = re.compile(r"/review/show/(\d+)")
 LIST_PATH = re.compile(r"/review/list/(\d+)(?:-|$)")
 COVER_BOOK_ID = re.compile(r"/books/\d+[a-z]*/(\d+)\.")
@@ -117,19 +120,35 @@ class _WidgetParser(HTMLParser):
         self.books: list[dict[str, str]] = []
         # Every review linked to, in or out of a book the parser recognised.
         self.review_ids: set[str] = set()
+        # Whether the widget held anything outside the parts and footer Goodreads is known to send.
+        self.unrecognised = False
         self._section: str | None = None
         self._in_link = False
+        self._in_footer = False
+
+    def _check_place(self) -> None:
+        """Note content that is in no known part, such as an error message."""
+        if self._section not in CONTENT_SECTIONS and not self._in_footer:
+            self.unrecognised = True
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         values = {name: value or "" for name, value in attrs}
         if match := WIDGET_CLASS.fullmatch(values.get("class", "")):
             self._section = match[1]
-            if self._section == "container":
+            if self._section not in CONTENT_SECTIONS | WRAPPER_SECTIONS:
+                self.unrecognised = True
+            elif self._section == "container":
                 self.widget_id = match[2]
             elif self._section == "each_container":
                 self.books.append({"id": "", "title": "", "author": "", "cover": ""})
+            elif self._section in ("title", "author") and self.books:
+                # A second one would belong to a book whose start was not recognised.
+                self.unrecognised |= bool(self.books[-1][self._section])
+        elif tag == "center":
+            self._in_footer = True
         elif tag == "a":
             self._in_link = True
+            self._check_place()
             address = values.get("href", "")
             if self._section == "header":
                 self.shelf_address = address
@@ -147,6 +166,8 @@ class _WidgetParser(HTMLParser):
             self._section = None
 
     def handle_data(self, data: str) -> None:
+        if data.strip():
+            self._check_place()
         if self.books and self._in_link and self._section in ("title", "author"):
             self.books[-1][self._section] += data
 
@@ -155,8 +176,8 @@ def parse_shelf(response: str, shelf: str, profile_id: str) -> list[dict[str, st
     """The books of a widget response, in Goodreads' order. An empty shelf is a real answer.
 
     Storing a shelf deletes the books missing from it, so anything short of a full reading
-    of the right shelf is an error: a book that cannot be read, a link to a book the parser
-    did not recognise, or a widget for another shelf or profile.
+    of the right shelf is an error: a book that cannot be read, anything in the widget the
+    parser does not recognise, or a widget for another shelf or profile.
     """
     widget = _WidgetParser()
     widget.feed(_widget_html(response))
@@ -170,6 +191,9 @@ def parse_shelf(response: str, shelf: str, profile_id: str) -> list[dict[str, st
         raise _unreadable("the response is for a different widget or profile")
     if parse_qs(address.query).get("shelf") != [shelf]:
         raise _unreadable(f"the response is for a different shelf than {shelf}")
+
+    if widget.unrecognised:
+        raise _unreadable("the widget holds something unrecognised, so its format has changed")
 
     books: list[dict[str, str | None]] = []
     for number, found in enumerate(widget.books, start=1):
