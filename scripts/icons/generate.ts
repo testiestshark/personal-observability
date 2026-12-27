@@ -1,23 +1,27 @@
 /**
- * Draws every icon file from `public/favicon.svg`, the one source image (#219).
+ * Draws every icon file from the two source images (#219).
+ *
+ * - `public/icon.svg` is the mark as the phone shows it: "f(r)" in STIX Two Text Italic
+ *   (weight 500), with a twentieth of an em added after the f to keep it off the bracket.
+ * - `public/favicon.svg` is a heavier cut for the browser tab, where the first one is
+ *   too faint at 16px: the same setting at weight 700, and larger on its tile.
+ *
+ * Each is one path centred on its bounding box, so no font is needed to draw it.
  *
  * The rasteriser is a dev dependency: the app itself never loads it. To redraw the
- * icons after changing the SVG:
+ * icons after changing either SVG:
  *
  *   bun scripts/icons/generate.ts
- *
- * The mark in the SVG is the outline of "f(r)" in STIX Two Text Italic (weight 500),
- * with a twentieth of an em added after the f to keep it off the bracket, centred on
- * its bounding box. It is one path, so no font is needed to draw it.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 
 import { Resvg } from "@resvg/resvg-js";
 
-const source = readFileSync("public/favicon.svg", "utf8");
+const source = readFileSync("public/icon.svg", "utf8");
+const tabSource = readFileSync("public/favicon.svg", "utf8");
 const mark = /<path[^>]*\/>/.exec(source)?.[0];
 const background = /<rect[^>]*fill="([^"]+)"/.exec(source)?.[1];
-if (!mark || !background) throw new Error("public/favicon.svg has no mark or background");
+if (!mark || !background) throw new Error("public/icon.svg has no mark or background");
 
 /**
  * The mark on a square that reaches every edge, for platforms that cut their own shape
@@ -32,8 +36,9 @@ function fullBleed(scale: number) {
 }
 
 const files: Array<[name: string, size: number, svg: string]> = [
+  // The tab's fallback for browsers that do not take an SVG icon.
+  ["favicon.png", 64, tabSource],
   // Drawn with their own rounded corners, as the SVG is.
-  ["favicon.png", 64, source],
   ["icon-192.png", 192, source],
   ["icon-512.png", 512, source],
   // iOS rounds the corners itself, and paints transparent ones black.
