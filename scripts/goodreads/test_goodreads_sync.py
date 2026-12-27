@@ -1,0 +1,459 @@
+import io
+import json
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from datetime import datetime, timezone
+from pathlib import Path
+from unittest.mock import patch
+from urllib.error import HTTPError, URLError
+from urllib.parse import parse_qs, urlsplit
+
+import goodreads_sync
+from goodreads_sync import (
+    GoodreadsClient,
+    SupabaseSession,
+    SyncError,
+    configuration,
+    goodreads_profile_id,
+    parse_shelf,
+    run_sync,
+    session_for_sync,
+    validate_railway_volume,
+)
+
+# Everything below is invented: the profile, the review ids and the books.
+PROFILE = "1234567"
+SHELF = "currently-reading"
+WIDGET = "1500000001"
+COVER = "https://i.gr-assets.com/images/S/compressed.photo.goodreads.com/books/1500000000l/{}._SX98_.jpg"
+NO_PHOTO = "https://s.gr-assets.com/assets/nophoto/book/111x148-abc.png"
+
+
+def book(review="900", title="The Tin Lighthouse", author="Ada Example", cover=COVER.format(4242)):
+    """One book of a widget, laid out as Goodreads sends it."""
+    link = f"https://www.goodreads.com/review/show/{review}?utm_medium=api&amp;utm_source=custom_widget"
+    return f"""
+      <div class="gr_custom_each_container_{WIDGET}">
+          <div class="gr_custom_book_container_{WIDGET}">
+            <a title="{title}" rel="nofollow" href="{link}"><img alt="{title}" border="0" src="{cover}" /></a>
+          </div>
+          <div class="gr_custom_rating_{WIDGET}">
+            <span class=" staticStars notranslate"><img alt="" src="https://s.gr-assets.com/images/layout/gr_flat_red_star_inactive.png" /></span>
+          </div>
+          <div class="gr_custom_title_{WIDGET}">
+            <a rel="nofollow" href="{link}">{title}</a>
+          </div>
+          <div class="gr_custom_author_{WIDGET}">
+            by <a rel="nofollow" href="https://www.goodreads.com/author/show/7.Ada">{author}</a>
+          </div>
+      </div>"""
+
+
+def widget(*books, shelf=SHELF, profile=PROFILE, widget_id=WIDGET):
+    html = f"""  <div class="gr_custom_container_{widget_id}">
+    <h2 class="gr_custom_header_{widget_id}">
+    <a style="text-decoration: none;" rel="nofollow" href="https://www.goodreads.com/review/list/{profile}-ada?shelf={shelf}&amp;utm_medium=api&amp;utm_source=custom_widget">Ada&#39;s books</a>
+    </h2>{''.join(books)}
+  <br style="clear: both"/>
+  <center>
+    <a rel="nofollow" href="https://www.goodreads.com/"><img alt="goodreads.com" src="https://s.gr-assets.com/images/widget/widget_logo.gif" /></a>
+  </center>
+  <noscript>
+    Share <a rel="nofollow" href="https://www.goodreads.com/">book reviews</a> with Ada
+  </noscript>
+  </div>
+"""
+    return script(html)
+
+
+def script(html):
+    """The JavaScript Goodreads wraps the widget's HTML in, escaped as it escapes it."""
+    escaped = html.replace("\\", "\\\\").replace("</", "<\\/").replace('"', '\\"')
+    escaped = escaped.replace("'", "\\'").replace("\n", "\\n")
+    return (
+        f"  var widget_code = '{escaped}'\n"
+        f"  var widget_div = document.getElementById('gr_custom_widget_{WIDGET}')\n"
+        "  if (widget_div) {\n    widget_div.innerHTML = widget_code\n  }\n"
+        "  else {\n    document.write(widget_code)\n  }\n"
+    )
+
+
+def parse(text):
+    return parse_shelf(text, SHELF, PROFILE, WIDGET)
+
+
+class ParseShelfTests(unittest.TestCase):
+    def test_reads_each_book_in_goodreads_order(self) -> None:
+        books = parse(widget(book(), book("901", "Salt Roads", "Bo Sample", COVER.format(77))))
+
+        self.assertEqual(
+            books,
+            [
+                {
+                    "goodreads_review_id": "900",
+                    "goodreads_book_id": "4242",
+                    "title": "The Tin Lighthouse",
+                    "author": "Ada Example",
+                    "cover_url": COVER.format(4242).replace("._SX98_", ""),
+                },
+                {
+                    "goodreads_review_id": "901",
+                    "goodreads_book_id": "77",
+                    "title": "Salt Roads",
+                    "author": "Bo Sample",
+                    "cover_url": COVER.format(77).replace("._SX98_", ""),
+                },
+            ],
+        )
+
+    def test_undoes_the_javascript_and_html_escaping_of_text(self) -> None:
+        [found] = parse(
+            widget(book(title="Ada&#39;s &amp; Bo's \\ \"Night\" &lt;3", author="Zoë  O'Sample"))
+        )
+        self.assertEqual(found["title"], "Ada's & Bo's \\ \"Night\" <3")
+        self.assertEqual(found["author"], "Zoë O'Sample")
+
+    def test_an_empty_shelf_has_no_books(self) -> None:
+        self.assertEqual(parse(widget()), [])
+
+    def test_a_book_without_a_cover_is_kept_with_no_cover_or_book_id(self) -> None:
+        [found] = parse(widget(book(cover=NO_PHOTO)))
+        self.assertIsNone(found["cover_url"])
+        self.assertIsNone(found["goodreads_book_id"])
+        self.assertEqual(found["title"], "The Tin Lighthouse")
+
+    def test_never_takes_a_cover_from_an_address_that_is_not_goodreads(self) -> None:
+        for cover in (
+            "http://i.gr-assets.com/books/1l/1.jpg",
+            "https://example.com/books/1l/1.jpg",
+            "https://gr-assets.com.example.com/books/1l/1.jpg",
+            "javascript:alert(1)",
+        ):
+            with self.subTest(cover=cover):
+                self.assertIsNone(parse(widget(book(cover=cover)))[0]["cover_url"])
+
+    def test_a_response_for_another_shelf_fails(self) -> None:
+        with self.assertRaisesRegex(SyncError, "different shelf"):
+            parse(widget(book(), shelf="read"))
+
+    def test_an_empty_response_for_another_shelf_fails(self) -> None:
+        with self.assertRaisesRegex(SyncError, "different shelf"):
+            parse(widget(shelf="to-read"))
+
+    def test_a_response_for_another_profile_or_widget_fails(self) -> None:
+        for text in (widget(book(), profile="7654321"), widget(widget_id="1")):
+            with self.subTest(), self.assertRaises(SyncError):
+                parse(text)
+
+    def test_an_unreadable_response_fails(self) -> None:
+        whole = widget(book())
+        cases = {
+            "nothing": "",
+            "a web page": "<html><body>Sign in</body></html>",
+            "an unknown or private profile": script("  This widget is not correct.\n"),
+            "cut off inside the widget": whole[: len(whole) // 2],
+            "an escape Goodreads does not use": whole.replace("Tin", "\\u0054in"),
+        }
+        for name, text in cases.items():
+            with self.subTest(name), self.assertRaises(SyncError):
+                parse(text)
+
+    def test_a_book_missing_its_title_author_or_id_fails_the_whole_shelf(self) -> None:
+        for name, broken in {
+            "title": book("901", title=""),
+            "author": book("901", author=" "),
+            "id": book("901").replace("/review/show/901", "/book/show/901"),
+        }.items():
+            with self.subTest(name), self.assertRaises(SyncError):
+                parse(widget(book(), broken))
+
+    def test_renamed_markup_is_a_failure_and_not_an_empty_shelf(self) -> None:
+        with self.assertRaisesRegex(SyncError, "could not be read"):
+            parse(widget(book()).replace("gr_custom_each_container", "gr_custom_item"))
+
+    def test_anything_unrecognised_in_the_widget_fails(self) -> None:
+        """Each of these once read as an empty or shorter shelf, which deletes books."""
+        def changed(item):
+            return item.replace("/review/show/", "/book/show/")
+
+        renamed = changed(book("901")).replace("each_container", "item")
+        for name, text in {
+            "an error message in place of the books": widget("<div>Something went wrong</div>"),
+            "a link in place of the books": widget('<a href="/x"><img src="y" /></a>'),
+            "every book renamed": widget(renamed),
+            "the second book renamed": widget(book(), renamed),
+            "plain class names": widget(book(), changed(book("901")).replace("gr_custom_", "x_")),
+            "a second title in one book": widget(
+                book(), changed(book("901")).replace(f'<div class="gr_custom_each_container_{WIDGET}">', "<div>")
+            ),
+        }.items():
+            with self.subTest(name), self.assertRaises(SyncError):
+                parse(text)
+
+    def test_the_same_book_twice_fails(self) -> None:
+        with self.assertRaises(SyncError):
+            parse(widget(book(), book()))
+
+    def test_no_error_repeats_the_profile_id_or_what_goodreads_sent(self) -> None:
+        for text in (
+            widget(book(), shelf="read"),
+            widget(book(), profile="7654321"),
+            widget(book(title="")),
+            script(f"profile {PROFILE}"),
+        ):
+            with self.subTest(), self.assertRaises(SyncError) as raised:
+                parse(text)
+            for private in (PROFILE, "7654321", "Ada", "Tin"):
+                self.assertNotIn(private, str(raised.exception))
+
+
+class FakeResponse(io.BytesIO):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
+
+def answer(request, text):
+    """`text` as the response to `request`, under the widget id it asked for."""
+    [widget_id] = parse_qs(urlsplit(request.full_url).query)["widget_id"]
+    return FakeResponse(text.replace(WIDGET, widget_id).encode())
+
+
+class GoodreadsClientTests(unittest.TestCase):
+    def test_asks_for_the_shelf_and_no_review_text(self) -> None:
+        requests = []
+
+        def open_url(request, timeout):
+            requests.append(request)
+            return answer(request, widget(book()))
+
+        self.assertEqual(len(GoodreadsClient(PROFILE, open_url=open_url).shelf(SHELF)), 1)
+
+        url = urlsplit(requests[0].full_url)
+        self.assertEqual(url.netloc, "www.goodreads.com")
+        self.assertEqual(url.path, f"/review/custom_widget/{PROFILE}")
+        query = parse_qs(url.query)
+        self.assertEqual(query["shelf"], [SHELF])
+        self.assertEqual(query["num_books"], ["100"])
+        self.assertEqual(query["show_review"], ["0"])
+
+    def test_a_book_that_leaves_the_shelf_is_gone_on_the_next_read(self) -> None:
+        """Goodreads keeps the list it first sent for a widget id, and sends it again."""
+        saved = {}
+        on_shelf = [book(), book("901", "Salt Roads")]
+
+        def open_url(request, timeout):
+            [widget_id] = parse_qs(urlsplit(request.full_url).query)["widget_id"]
+            return answer(request, saved.setdefault(widget_id, widget(*on_shelf)))
+
+        client = GoodreadsClient(PROFILE, open_url=open_url)
+        self.assertEqual(len(client.shelf(SHELF)), 2)
+        on_shelf.pop()
+        self.assertEqual([found["title"] for found in client.shelf(SHELF)], ["The Tin Lighthouse"])
+
+    def test_a_response_for_a_widget_it_did_not_ask_for_fails(self) -> None:
+        def open_url(request, timeout):
+            return FakeResponse(widget(book(), widget_id="1").encode())
+
+        with self.assertRaisesRegex(SyncError, "different widget"):
+            GoodreadsClient(PROFILE, open_url=open_url).shelf(SHELF)
+
+    def test_a_failed_request_does_not_repeat_the_profile_id(self) -> None:
+        url = f"https://www.goodreads.com/review/custom_widget/{PROFILE}"
+        for error in (
+            HTTPError(url, 503, f"Busy {PROFILE}", {}, io.BytesIO(PROFILE.encode())),
+            URLError(f"no route to {url}"),
+            TimeoutError(url),
+        ):
+            def open_url(request, timeout, error=error):
+                raise error
+
+            with self.subTest(type(error).__name__), self.assertRaises(SyncError) as raised:
+                GoodreadsClient(PROFILE, open_url=open_url).shelf(SHELF)
+            self.assertNotIn(PROFILE, str(raised.exception))
+
+    def test_a_response_that_is_not_text_fails(self) -> None:
+        def open_url(request, timeout):
+            return FakeResponse(b"\xff\xfe\x00")
+
+        with self.assertRaises(SyncError):
+            GoodreadsClient(PROFILE, open_url=open_url).shelf(SHELF)
+
+
+class RunSyncTests(unittest.TestCase):
+    NOW = datetime(2026, 12, 27, 12, 0, tzinfo=timezone.utc)
+    SESSION = {"access_token": "tok", "user": {"id": "user-1"}}
+
+    class FakeSupabase:
+        def __init__(self, error=None) -> None:
+            self.error = error
+            self.calls = []
+
+        def replace_shelf(self, shelf, books, session) -> None:
+            self.calls.append(("shelf", shelf, [item["title"] for item in books]))
+            if self.error:
+                raise self.error
+
+        def record_sync_run(self, succeeded_at, session) -> None:
+            self.calls.append(("heartbeat", succeeded_at))
+
+    def sync(self, supabase, response):
+        client = GoodreadsClient(
+            PROFILE, open_url=lambda request, timeout: answer(request, response)
+        )
+        output = io.StringIO()
+        with redirect_stdout(output):
+            run_sync(supabase, client, self.SESSION, self.NOW)
+        return output.getvalue()
+
+    def test_stores_the_shelf_and_then_records_the_run(self) -> None:
+        supabase = self.FakeSupabase()
+        output = self.sync(supabase, widget(book()))
+
+        self.assertEqual(
+            supabase.calls,
+            [("shelf", SHELF, ["The Tin Lighthouse"]), ("heartbeat", self.NOW.isoformat())],
+        )
+        self.assertNotIn(PROFILE, output)
+
+    def test_an_empty_shelf_is_stored_as_empty(self) -> None:
+        supabase = self.FakeSupabase()
+        self.sync(supabase, widget())
+        self.assertEqual(supabase.calls[0], ("shelf", SHELF, []))
+        self.assertEqual(supabase.calls[1][0], "heartbeat")
+
+    def test_an_unreadable_or_wrong_shelf_changes_nothing(self) -> None:
+        for response in ("", widget(book(), shelf="read"), widget(shelf="read")):
+            supabase = self.FakeSupabase()
+            with self.subTest(), self.assertRaises(SyncError):
+                self.sync(supabase, response)
+            self.assertEqual(supabase.calls, [])
+
+    def test_a_failed_write_does_not_record_the_run(self) -> None:
+        supabase = self.FakeSupabase(error=SyncError("no"))
+        with self.assertRaises(SyncError):
+            self.sync(supabase, widget(book()))
+        self.assertEqual([call[0] for call in supabase.calls], ["shelf"])
+
+
+class SupabaseWriteTests(unittest.TestCase):
+    SESSION = {"access_token": "tok", "user": {"id": "user-1"}}
+
+    def setUp(self) -> None:
+        self.requests = []
+        self.supabase = SupabaseSession("http://db", "pub", Path("session.json"))
+
+    def open_url(self, request, timeout):
+        self.requests.append(request)
+        return FakeResponse(b"")
+
+    def test_replaces_the_shelf_through_the_database_function(self) -> None:
+        with patch("goodreads_sync.urlopen", self.open_url):
+            self.supabase.replace_shelf(SHELF, [{"title": "T"}], self.SESSION)
+
+        [request] = self.requests
+        self.assertEqual(urlsplit(request.full_url).path, "/rest/v1/rpc/replace_reading_shelf")
+        self.assertEqual(
+            json.loads(request.data), {"p_shelf": SHELF, "p_books": [{"title": "T"}]}
+        )
+        self.assertEqual(request.get_header("Authorization"), "Bearer tok")
+
+    def test_records_the_goodreads_heartbeat(self) -> None:
+        with patch("goodreads_sync.urlopen", self.open_url):
+            self.supabase.record_sync_run("2026-12-27T12:00:00+00:00", self.SESSION)
+
+        [request] = self.requests
+        self.assertEqual(urlsplit(request.full_url).path, "/rest/v1/sync_runs")
+        self.assertEqual(
+            json.loads(request.data),
+            {
+                "user_id": "user-1",
+                "source": "goodreads",
+                "last_succeeded_at": "2026-12-27T12:00:00+00:00",
+            },
+        )
+        self.assertIn("merge-duplicates", request.get_header("Prefer"))
+
+    def test_retries_a_dropped_connection_but_not_a_refusal(self) -> None:
+        def dropped(request, timeout):
+            self.requests.append(request)
+            if len(self.requests) < 3:
+                raise URLError(OSError(101, "Network is unreachable"))
+            return FakeResponse(b"1")
+
+        def refused(request, timeout):
+            self.requests.append(request)
+            raise HTTPError(request.full_url, 400, "Bad", {}, io.BytesIO(b"{}"))
+
+        with patch("goodreads_sync.time.sleep"), patch("goodreads_sync.urlopen", dropped):
+            self.supabase.replace_shelf(SHELF, [], self.SESSION)
+        self.assertEqual(len(self.requests), 3)
+
+        self.requests.clear()
+        with patch("goodreads_sync.urlopen", refused), self.assertRaises(SyncError):
+            self.supabase.replace_shelf(SHELF, [], self.SESSION)
+        self.assertEqual(len(self.requests), 1)
+
+
+class ConfigurationTests(unittest.TestCase):
+    def environment(self, **values):
+        return patch.dict("os.environ", values, clear=True)
+
+    def test_the_profile_id_is_required(self) -> None:
+        with self.environment(), self.assertRaisesRegex(SyncError, "GOODREADS_PROFILE_ID"):
+            goodreads_profile_id()
+
+    def test_the_profile_id_is_a_number_and_a_bad_one_is_not_repeated(self) -> None:
+        with self.environment(GOODREADS_PROFILE_ID=f" {PROFILE}\n"):
+            self.assertEqual(goodreads_profile_id(), PROFILE)
+        with self.environment(GOODREADS_PROFILE_ID="7654321-ada/../x"):
+            with self.assertRaises(SyncError) as raised:
+                goodreads_profile_id()
+            self.assertNotIn("7654321", str(raised.exception))
+
+    def test_requires_the_supabase_url_and_key(self) -> None:
+        with self.environment(), self.assertRaisesRegex(SyncError, "SUPABASE_URL"):
+            configuration()
+
+    def test_rewrites_localhost_inside_docker(self) -> None:
+        with self.environment(
+            SUPABASE_URL="http://127.0.0.1:54321",
+            SUPABASE_PUBLISHABLE_KEY="publishable",
+            GOODREADS_SYNC_IN_DOCKER="true",
+        ):
+            self.assertEqual(configuration().base_url, "http://host.docker.internal:54321")
+
+    def test_railway_needs_the_session_on_its_volume(self) -> None:
+        with self.environment(RAILWAY_ENVIRONMENT_NAME="production"):
+            with self.assertRaisesRegex(SyncError, "persistent volume"):
+                validate_railway_volume(Path("/data/session.json"))
+        with self.environment(
+            RAILWAY_ENVIRONMENT_NAME="production", RAILWAY_VOLUME_MOUNT_PATH="/data"
+        ):
+            validate_railway_volume(Path("/data/session.json"))
+            with self.assertRaisesRegex(SyncError, "SUPABASE_SESSION_FILE"):
+                validate_railway_volume(Path("/tmp/session.json"))
+
+    def test_app_credentials_must_come_together(self) -> None:
+        with self.environment(PERSONAL_OBSERVABILITY_APP_EMAIL="person@example.com"):
+            with self.assertRaisesRegex(SyncError, "must be configured together"):
+                session_for_sync(SupabaseSession("http://db", "pub", Path("session.json")))
+
+
+class MainTests(unittest.TestCase):
+    def test_an_unexpected_error_fails_the_run_without_its_message(self) -> None:
+        errors = io.StringIO()
+        with (
+            patch.object(goodreads_sync, "sync", side_effect=ValueError(PROFILE)),
+            patch("sys.argv", ["goodreads_sync.py", "sync"]),
+            redirect_stderr(errors),
+        ):
+            self.assertEqual(goodreads_sync.main(), 1)
+        self.assertIn("ValueError", errors.getvalue())
+        self.assertNotIn(PROFILE, errors.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

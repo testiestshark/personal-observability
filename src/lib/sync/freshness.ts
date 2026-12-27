@@ -56,7 +56,12 @@ export function formatStale(lastRunAt: string | null | undefined, now: Date): st
     : `Stale · last ran ${Math.floor(hours / 24)}d ago`;
 }
 
-const WORKER_LABELS = { garmin: "Garmin", hevy: "Hevy", github: "GitHub" } as const;
+const WORKER_LABELS = {
+  garmin: "Garmin",
+  hevy: "Hevy",
+  github: "GitHub",
+  goodreads: "Goodreads",
+} as const;
 
 /** Display names of the sources whose Worker is Stale, for the strip on Today. Device sync never counts. */
 export function staleWorkers(

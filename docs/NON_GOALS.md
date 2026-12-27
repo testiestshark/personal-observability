@@ -153,3 +153,8 @@ raised again as oversights. Outstanding work lives in GitHub issues.
   one owner rarely needs either. Getting back in after losing the password or the
   authenticator is a set of steps in
   [AUTHENTICATION.md](AUTHENTICATION.md#getting-back-in) (#213).
+- **Automating a Goodreads login.** Decided on 2026-12-09 (#165). It would put full Amazon
+  account access in a worker, the terms exclude robots, and Amazon challenges automated
+  logins. The worker reads the public shelf widget instead
+  ([GOODREADS.md](integrations/GOODREADS.md)). If the widget is retired, the fallback is
+  entering books by hand.

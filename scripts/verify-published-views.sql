@@ -1,8 +1,8 @@
 \set ON_ERROR_STOP on
 
--- Verifies the public site's read path (#177, #178, #179, #180, #181, #182, #183, ADR 0002): `anon` can read the views
+-- Verifies the public site's read path (#177, #178, #179, #180, #181, #182, #183, #222, ADR 0002): `anon` can read the views
 -- in `published` and nothing else, and they show only the published owner's rows, minus
--- the owner's unpublished days.
+-- the owner's unpublished days, which reading alone ignores.
 -- Run against a Supabase database, local or hosted:
 --   psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f scripts/verify-published-views.sql
 -- For hosted, see docs/ARCHITECTURE.md, Roles and ownership policy.
@@ -99,10 +99,12 @@ begin
       and has_table_privilege('authenticated', r.oid, p.privilege)
     union all
     -- Shows that a view uses the shared filter, not that it uses it correctly: each view
-    -- still needs its own rows checked below.
+    -- still needs its own rows checked below. An Unpublished day never affects reading
+    -- (#165), so its views are exempt, each by name.
     select format('%s does not filter on publishing.owner_unpublished_days', r.name)
     from relations r
     where r.nspname = 'published'
+      and r.name <> 'published.currently_reading'
       and not exists (
         select 1
         from pg_rewrite w
@@ -131,6 +133,8 @@ begin
   where table_schema = 'published';
 
   if columns is distinct from
+     'currently_reading.position, currently_reading.title, currently_reading.author, '
+     'currently_reading.cover_url, '
      'daily_calories.day, daily_calories.calories_eaten_kcal, '
      'daily_calories.calories_expended_kcal, daily_calories.calorie_goal_kcal, '
      'daily_calories.untracked_food_day, '
@@ -265,6 +269,7 @@ begin
     'select 1 from public.fitness_exercises',
     'select 1 from public.fitness_sets',
     'select 1 from public.sync_runs',
+    'select 1 from public.books',
     'select 1 from public.fitness_activity_laps',
     'select 1 from weather.run_weather',
     'select 1 from publishing.published_owner',
@@ -920,6 +925,44 @@ begin
   end loop;
 end
 $$;
+
+-- Reading (#222): the owner's books in shelf order, and nobody else's. The owner has hidden
+-- today, the day the books were stored, and that must change nothing.
+insert into public.books
+  (user_id, goodreads_review_id, shelf, position, title, author, cover_url)
+values
+  (current_setting('test.owner_id')::uuid, '2', 'currently-reading', 1, 'owner-second', 'a', null),
+  (current_setting('test.owner_id')::uuid, '1', 'currently-reading', 0, 'owner-first', 'a', 'https://example.com/1.jpg'),
+  (current_setting('test.other_id')::uuid, '1', 'currently-reading', 0, 'other-first', 'a', null);
+
+insert into public.unpublished_days (user_id, day)
+values (current_setting('test.owner_id')::uuid, (now() at time zone 'Europe/London')::date);
+
+create function pg_temp.published_reading() returns text language sql as $$
+  select string_agg(title, ', ' order by position) from published.currently_reading
+$$;
+
+set local role anon;
+do $$
+begin
+  if pg_temp.published_reading() is distinct from 'owner-first, owner-second' then
+    raise exception 'anon does not see exactly the books the published owner is reading: %',
+      pg_temp.published_reading();
+  end if;
+end
+$$;
+set local role postgres;
+
+delete from publishing.published_owner;
+set local role anon;
+do $$
+begin
+  if pg_temp.published_reading() is not null then
+    raise exception 'books are published with no published owner set';
+  end if;
+end
+$$;
+set local role postgres;
 
 rollback;
 

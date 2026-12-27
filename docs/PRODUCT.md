@@ -11,6 +11,7 @@ A single-user dashboard that brings together data that's normally scattered acro
 - GitHub activity, across two accounts
 - Garmin fitness activities, daily health, sleep, resting heart rate, and VO2 max
 - Hevy strength workouts and set-level exercise history
+- Reading, from Goodreads shelves
 - Weight (implemented locally)
 - Computer activity
 - Manually recorded iPhone Screen Time

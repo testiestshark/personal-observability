@@ -8,6 +8,48 @@ export type Database = {
   };
   public: {
     Tables: {
+      books: {
+        Row: {
+          author: string;
+          cover_url: string | null;
+          created_at: string;
+          goodreads_book_id: string | null;
+          goodreads_review_id: string;
+          id: string;
+          position: number;
+          shelf: string;
+          synced_at: string;
+          title: string;
+          user_id: string;
+        };
+        Insert: {
+          author: string;
+          cover_url?: string | null;
+          created_at?: string;
+          goodreads_book_id?: string | null;
+          goodreads_review_id: string;
+          id?: string;
+          position: number;
+          shelf: string;
+          synced_at?: string;
+          title: string;
+          user_id?: string;
+        };
+        Update: {
+          author?: string;
+          cover_url?: string | null;
+          created_at?: string;
+          goodreads_book_id?: string | null;
+          goodreads_review_id?: string;
+          id?: string;
+          position?: number;
+          shelf?: string;
+          synced_at?: string;
+          title?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       daily_health_metrics: {
         Row: {
           active_calories_kcal: number | null;
@@ -516,6 +558,10 @@ export type Database = {
         Returns: number;
       };
       replace_fitness_workout: { Args: { payload: Json }; Returns: string };
+      replace_reading_shelf: {
+        Args: { p_books: Json; p_shelf: string };
+        Returns: number;
+      };
     };
     Enums: {
       [_ in never]: never;

@@ -79,10 +79,32 @@ _Avoid_: Local day (for GitHub counts), London day
 Per **GitHub account**, `full` or `counts_only`. A `counts_only` account stores nothing but per-type daily counts: no repository names, headlines or repository counts.
 _Avoid_: Privacy mode, visibility
 
+### Reading
+
+**Book**:
+One title on the owner's Goodreads shelves. Reading includes audiobooks, which are not told apart: a book is a book.
+_Avoid_: Title (for the whole book), audiobook (as a separate thing)
+
+**Currently reading**:
+The books on the owner's Goodreads `currently-reading` shelf as of the last good **Worker run**. A book that leaves the shelf stops being one, whether or not it was finished.
+_Avoid_: In progress, active
+
+**Read-through**:
+One reading of a **Book** from start to finish. A book read twice has two, each with its own **Finish date**.
+_Avoid_: Read (as a noun), re-read (for the record itself)
+
+**Finish date**:
+The **Local day** a **Read-through** ended: the day the book was first seen on the `read` shelf, or the date in a Goodreads export. It can be unknown, and is then said to be unknown, never guessed.
+_Avoid_: Date read, completed date, date added
+
+**Want to read**:
+The books on the owner's Goodreads `to-read` shelf: not started, and no promise that they will be.
+_Avoid_: To-read (outside the shelf's name), wishlist, backlog
+
 ### Sync
 
 **Worker run**:
-One completed scheduled pull of a source (Garmin, Hevy or GitHub) into the app. A run that finds nothing new still counts: it proves the pipeline is alive.
+One completed scheduled pull of a source (Garmin, Hevy, GitHub or Goodreads) into the app. A run that finds nothing new still counts: it proves the pipeline is alive.
 _Avoid_: Sync (alone, when the watch could be meant), update, refresh
 
 **Failed run**:
@@ -109,7 +131,7 @@ Allowed to leave the private app: a field or record that may appear on the **pub
 _Avoid_: Public (alone, which also names the database schema), shared, visible
 
 **Published view**:
-A live, filtered window onto the private record, and the only thing the public site can read. It shows published fields of the owner's records, minus **Unpublished days**, as they stand now: there is no deliberate delay.
+A live, filtered window onto the private record, and the only thing the public site can read. It shows published fields of the owner's records, minus **Unpublished days** (which never affect reading), as they stand now: there is no deliberate delay.
 _Avoid_: Snapshot, copy, export, public data
 
 **Public site**:
@@ -117,5 +139,5 @@ The pages anyone can open without signing in.
 _Avoid_: Public profile, front end (for the whole app)
 
 **Unpublished day**:
-A **Local day** the owner has hidden from the public site. Everything that counts towards it is withheld from the published views, including the GitHub day with the same date, while the private record keeps it. It can be republished.
+A **Local day** the owner has hidden from the public site. Everything that counts towards it is withheld from the published views, including the GitHub day with the same date, while the private record keeps it. It can be republished. Reading is the one exception: an Unpublished day never affects it, so a book finished on that day still shows.
 _Avoid_: Deleted day, hidden data

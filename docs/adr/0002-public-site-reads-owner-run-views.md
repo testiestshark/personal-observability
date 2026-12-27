@@ -11,6 +11,10 @@ model unchanged and `anon` still revoked. The server reads the views through the
 the publishable key and renders the pages. No Supabase client runs in a visitor's
 browser, and the public side has no write path of any kind.
 
+**Amended 2026-12-27 (#165, #222):** reading is an exception to "minus Unpublished days".
+An Unpublished day never affects it, so the reading views do not filter on them.
+`scripts/verify-published-views.sql` exempts each one by name.
+
 ## Considered options
 
 - **A scheduled copy into snapshot tables** (pg_cron, or a Railway job), which was the

@@ -15,11 +15,11 @@ boundaries into its own database:
                      Personal Observability
                             Database
                                ^
-                   +-----------+-----------+
-                   |           |           |
-             Garmin bridge   Hevy API    GitHub
-                   ^           ^           ^
-                 Garmin      Hevy app    GitHub
+                   +-----------+-----------+-------------+
+                   |           |           |             |
+             Garmin bridge   Hevy API    GitHub   Goodreads widget
+                   ^           ^           ^             ^
+                 Garmin      Hevy app    GitHub      Goodreads
 ```
 
 The intended responsibilities are:
@@ -29,6 +29,7 @@ The intended responsibilities are:
 - **Hevy:** detailed strength workouts, exercises, sets, repetitions, and weight,
   read directly from Hevy's public API.
 - **GitHub:** development and productivity activity.
+- **Goodreads:** the books the owner is reading, from the public shelf widget.
 - **Personal Observability database:** canonical aggregation layer and long-term
   source of truth.
 
@@ -50,6 +51,7 @@ external IDs keep each record traceable to its provider. Correlating the two is 
 Detailed planned designs:
 
 - [Direct Hevy activity integration](integrations/HEVY.md)
+- [Goodreads reading integration](integrations/GOODREADS.md)
 - [Garmin health and wellness integration](integrations/GARMIN.md)
 - [Railway-hosted Garmin sync](integrations/RAILWAY.md)
 - [GitHub activity, two accounts](integrations/GITHUB_MULTI_ACCOUNT.md) (supersedes [GitHub integration](integrations/GITHUB.md))
@@ -96,6 +98,9 @@ only from views in the `published` schema:
   Hevy workouts with their exercises, sets and per-exercise notes. An exercise or a set is
   published exactly when its workout is. Hevy's workout and exercise template ids are
   private; `superset_id`, a small number that only groups exercises, is not.
+- `published.currently_reading` (#222): title, author, cover address and position of each
+  book being read. Goodreads' ids are private, except that a cover's address holds the
+  book's. Unpublished days do not apply to it.
 
 How it works:
 
@@ -107,8 +112,8 @@ How it works:
   schema is not exposed to the API, and no API role can use it. With no row, every view is
   empty. `bun run local` sets it to the dev account.
 - **Unpublished days** are rows in `public.unpublished_days`, an ordinary owned table. The
-  switch on the day view under `/me` adds and removes them. Every published view leaves
-  them out through one shared view, `publishing.owner_unpublished_days`, with its own
+  switch on the day view under `/me` adds and removes them. Every published view but the
+  reading ones leaves them out through one shared view, `publishing.owner_unpublished_days`, with its own
   record's day in place of `metrics.day`:
 
   ```sql
@@ -119,6 +124,8 @@ How it works:
   ```
 
   `scripts/verify-published-views.sql` fails for a published view that does not use it.
+  Reading views are exempt, each by name, because an Unpublished day never affects reading
+  (decided in #165). Do not exempt anything else without the owner's decision.
   Add a check there that a hidden day's rows really go, as it does for steps.
 
 - **The server** reads the views with `src/lib/public-site/published-client.server.ts`,
@@ -184,6 +191,10 @@ says that runs can't be shown.
 For the workouts migration (#182), repeat steps 1 and 2. If step 4 is already done, every
 workout is public as soon as the migration is applied, so check the result of step 2
 straight away. Until it is applied, `/workouts` says that workouts can't be shown.
+
+For the reading migration (#222), repeat steps 1 and 2, and also run
+`scripts/verify-reading-rls.sql`. Until it is applied, `/` says that the books being read
+can't be shown, and is sent with `no-store`.
 
 Until step 3, `/` says that each section can't be shown; between steps 3 and 4 it says
 nothing is published yet.

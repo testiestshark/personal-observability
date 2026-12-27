@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { createSupabaseFetch, supabasePublicConfig } from "@/lib/supabase-config.server";
 
 import type { PublishedGithubRow } from "./published-github";
+import type { CurrentlyReadingRow } from "./published-reading";
 import type { PublishedLapRow, PublishedRunRow } from "./published-runs";
 import type { PublishedStepsDay } from "./published-steps";
 import type { ExerciseRow, SetRow, WorkoutRow } from "./published-workouts";
@@ -19,6 +20,7 @@ type PublishedDatabase = {
     // Not Record<string, never>: that has every name, and turns each view's rows into never.
     Tables: Record<never, never>;
     Views: {
+      currently_reading: { Row: CurrentlyReadingRow; Relationships: [] };
       daily_steps: { Row: PublishedStepsDay; Relationships: [] };
       workouts: { Row: WorkoutRow; Relationships: [] };
       // The API works these links out from the foreign keys of the tables underneath.
