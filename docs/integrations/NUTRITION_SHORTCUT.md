@@ -304,7 +304,7 @@ Apple moved automations into the shortcut itself:
 
 ### Check it
 
-Before the site shows nutrition (#239), the answer is the only thing to look at. Put **Show
+The site's answer is the quickest thing to check. Put **Show
 Notification** with `[Contents of URL]` just after Get Contents of URL. Then:
 
 1. Open MyFitnessPal, change something you logged, and swipe up to the Home Screen.

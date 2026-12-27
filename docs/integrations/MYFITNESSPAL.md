@@ -1,7 +1,7 @@
 # MyFitnessPal nutrition integration options
 
-**Status: Calories live through Garmin; macros sent by an iPhone Shortcut through Apple Health
-since 2026-12-27 (#242), but not shown yet (#239, #240). Researched on 2026-09-23 and rechecked
+**Status: an iPhone Shortcut has sent calories and macros through Apple Health since 2026-12-27
+(#242). The public site shows them (#240); Today still shows Garmin's calories (#239). Researched on 2026-09-23 and rechecked
 on 2026-12-27.**
 
 - **Calories:** the Garmin sync stores them as `daily_health_metrics.consumed_calories_kcal`
@@ -10,8 +10,8 @@ on 2026-12-27.**
 - **Macros:** a Shortcut reads daily totals from Apple Health when MyFitnessPal is closed and
   posts them to the site (#25). The endpoint is in [NUTRITION.md](NUTRITION.md), and the guide to
   the Shortcut in [NUTRITION_SHORTCUT.md](NUTRITION_SHORTCUT.md). No phone app is needed.
-- **Next:** the phone's calories replace Garmin's from the first day it sent
-  (#239). The Garmin link then stays on for the calorie goal alone.
+- **The switch-over:** the phone's calories replace Garmin's from the first day it sent, on the
+  public site (#240) and next on Today (#239). The Garmin link then stays on for the calorie goal alone.
 
 The rest of this page is the research behind that choice.
 

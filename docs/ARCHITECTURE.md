@@ -86,6 +86,7 @@ only from views in the `published` schema:
   **Switch-over day**, food is the phone's and every ended day has a row. Before it, food is
   Garmin's, only days Garmin has a row for are there, and the view works the flag out from the
   last successful Garmin **Worker run** and when the day was fetched; both times stay private.
+  So a date missing since the switch-over shows that the owner hid it, though never what it held.
 - `published.daily_github` (#183, #245): how many contributions, one row per **GitHub day**
   (UTC) and detail level. The split by type, repository names, account labels, logins and
   commit headlines are private.
