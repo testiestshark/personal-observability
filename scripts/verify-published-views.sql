@@ -76,12 +76,14 @@ begin
     where not has_schema_privilege('anon', 'published', 'USAGE')
     union all
     -- Postgres lets everyone run a new function unless its migration revokes that, and a
-    -- security definer one would get round every check above.
+    -- security definer one would get round every check above. One is meant for anon: the way
+    -- in for the phone's nutrition (ADR 0003), which scripts/verify-nutrition.sql checks.
     select format('anon can run %s', p.oid::regprocedure)
     from pg_proc p
     join our_schemas s on s.oid = p.pronamespace
     where has_schema_privilege('anon', s.oid, 'USAGE')
       and has_function_privilege('anon', p.oid, 'EXECUTE')
+      and p.oid <> 'public.receive_nutrition(text, jsonb)'::regprocedure
       and not exists (
         select 1 from pg_depend d
         where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e'
@@ -89,13 +91,13 @@ begin
     union all
     select format('authenticated can use schema %s', s.nspname)
     from our_schemas s
-    where s.nspname in ('published', 'publishing')
+    where s.nspname in ('published', 'publishing', 'ingestion')
       and has_schema_privilege('authenticated', s.oid, 'USAGE')
     union all
     select format('authenticated holds %s on %s', p.privilege, r.name)
     from relations r
     cross join privileges p
-    where r.nspname = 'publishing'
+    where r.nspname in ('publishing', 'ingestion')
       and has_table_privilege('authenticated', r.oid, p.privilege)
     union all
     -- Shows that a view uses the shared filter, not that it uses it correctly: each view
@@ -275,6 +277,8 @@ begin
     'select 1 from public.fitness_exercises',
     'select 1 from public.fitness_sets',
     'select 1 from public.sync_runs',
+    'select 1 from public.daily_nutrition',
+    'select 1 from ingestion.nutrition_token',
     'select 1 from public.books',
     'select 1 from public.read_throughs',
     'select 1 from public.fitness_activity_laps',

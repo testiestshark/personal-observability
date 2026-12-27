@@ -240,7 +240,18 @@ function hostedFailure(action: string, result: RunResult): LocalError {
     : /not linked|project ref/i.test(detail)
       ? "The main checkout is not linked to the hosted project. Run `bunx supabase link` there."
       : lastLines(detail);
-  return new LocalError(`Could not ${action} from hosted Supabase.\n${hint}`);
+  return new LocalError(`Could not ${action} (hosted Supabase).\n${hint}`);
+}
+
+/** Run one statement on the local or the hosted database, and give back what it printed. */
+export function runDatabaseSql(sql: string, live: boolean, action: string): string {
+  // The hosted link exists only in the main checkout; see pullHostedData.
+  const result = live
+    ? supabase(["db", "query", "--workdir", mainCheckout(), "--linked", "-o", "json", sql])
+    : psql(sql);
+  if (result.ok) return result.stdout;
+  if (live) throw hostedFailure(action, result);
+  throw new LocalError(`Could not ${action} (local Supabase).\n${lastLines(result.stderr)}`);
 }
 
 /** The schemas whose data the pull copies. `weather` holds run weather (#131). */
