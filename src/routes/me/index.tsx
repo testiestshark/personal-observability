@@ -1,3 +1,4 @@
+import { SITE_NAME } from "@/lib/public-site/brand";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import {
   ChevronLeft,
@@ -48,13 +49,13 @@ const daySchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-([12]\d|3[01]|0[1-9])
 export const Route = createFileRoute("/me/")({
   head: () => ({
     meta: [
-      { title: "Today — Personal Observability" },
+      { title: `Today — ${SITE_NAME}` },
       {
         name: "description",
         content:
           "A private daily view of your activity, health, focus and reflections in one calm place.",
       },
-      { property: "og:title", content: "Today — Personal Observability" },
+      { property: "og:title", content: `Today — ${SITE_NAME}` },
       {
         property: "og:description",
         content: "A private daily view of your activity, health, focus and reflections.",

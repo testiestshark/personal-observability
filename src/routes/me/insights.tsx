@@ -1,3 +1,4 @@
+import { SITE_NAME } from "@/lib/public-site/brand";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { PageHeader, Placeholder } from "@/components/app-shell";
@@ -5,12 +6,12 @@ import { PageHeader, Placeholder } from "@/components/app-shell";
 export const Route = createFileRoute("/me/insights")({
   head: () => ({
     meta: [
-      { title: "Insights — Personal Observability" },
+      { title: `Insights — ${SITE_NAME}` },
       {
         name: "description",
         content: "Patterns and correlations between your habits, health and state of mind.",
       },
-      { property: "og:title", content: "Insights — Personal Observability" },
+      { property: "og:title", content: `Insights — ${SITE_NAME}` },
       {
         property: "og:description",
         content: "Patterns and correlations between your habits, health and state of mind.",

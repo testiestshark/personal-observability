@@ -1,3 +1,4 @@
+import { SITE_NAME } from "@/lib/public-site/brand";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { PageHeader, Placeholder, PlaceholderRow } from "@/components/app-shell";
@@ -9,12 +10,12 @@ import { getLatestGarminDay, getWorkerRun } from "@/lib/health/health.functions"
 export const Route = createFileRoute("/me/integrations")({
   head: () => ({
     meta: [
-      { title: "Sources — Personal Observability" },
+      { title: `Sources — ${SITE_NAME}` },
       {
         name: "description",
-        content: "Manage the data sources that will feed your private observability workspace.",
+        content: "Manage the data sources that will feed your private workspace.",
       },
-      { property: "og:title", content: "Sources — Personal Observability" },
+      { property: "og:title", content: `Sources — ${SITE_NAME}` },
       {
         property: "og:description",
         content: "Manage the data sources that will feed your private workspace.",
@@ -46,7 +47,7 @@ function Integrations() {
       <PageHeader
         eyebrow="Sources"
         title="Where the data comes from"
-        subtitle="Local integrations feed your private observability database."
+        subtitle="Local integrations feed your private database."
       />
 
       <div className="grid gap-4">

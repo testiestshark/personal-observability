@@ -1,3 +1,4 @@
+import { SITE_NAME } from "@/lib/public-site/brand";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
 
@@ -17,7 +18,7 @@ import { activityDetailKind, workoutHeader } from "@/lib/health/workout";
 
 export const Route = createFileRoute("/me/activities/$id")({
   head: () => ({
-    meta: [{ title: "Workout — Personal Observability" }],
+    meta: [{ title: `Workout — ${SITE_NAME}` }],
   }),
   loader: async ({ params }) => {
     // A malformed id can never match a row; answer it as not found rather than
