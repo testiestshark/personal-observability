@@ -5,13 +5,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Dumbbell,
-  Flame,
   Footprints,
-  HeartPulse,
   type LucideIcon,
-  Moon,
-  Sparkles,
-  Utensils,
 } from "lucide-react";
 import { z } from "zod";
 
@@ -20,32 +15,26 @@ import {
   dayGridClass,
   DayHeading,
   DayStrip,
-  Figure,
-  Note,
   rowBadgeClass,
   rowClass,
   StepLink,
   SyncPill,
 } from "@/components/day-cards";
 import { DayPublishing } from "@/components/day-publishing";
+import { HealthTiles } from "@/components/health-tiles";
 import { MakingCard } from "@/components/making-card";
 import { StaleStrip } from "@/components/stale-strip";
 import { dayWindow } from "@/lib/days/day-window";
 import { relativeDayLabel } from "@/lib/days/relative-day";
 import { getGithubMaking } from "@/lib/github/github.functions";
 import {
-  caloriesEatenNote,
   formatActivitySummary,
   formatActivityTime,
   formatActivityType,
-  formatSleep,
-  formatSleepWindow,
   formatSyncTime,
-  goalProgress,
 } from "@/lib/health/format";
 import { isActivityLinked } from "@/lib/health/workout";
 import {
-  type DailyHealth,
   type FitnessActivity,
   getDailyHealth,
   getFitnessActivitiesForDay,
@@ -208,44 +197,12 @@ function Today() {
             )}
           </Card>
 
-          <Card
-            title="Steps"
-            icon={Footprints}
-            className="col-span-2 lg:col-span-5"
-            aside={syncLabel ? <SyncPill label={syncLabel} stale={garminStale} /> : null}
-          >
-            <Figure value={health?.steps?.toLocaleString("en-GB") ?? null} unit="steps" />
-            {health ? null : <Note>No Garmin health data has arrived for this day yet.</Note>}
-          </Card>
-
-          <ReadingCard
-            title="Sleep"
-            icon={Moon}
-            value={known(health?.totalSleepSeconds, formatSleep)}
-            note={health ? formatSleepWindow(health.sleepStartAt, health.sleepEndAt) : undefined}
+          <HealthTiles
+            health={health}
+            day={viewedDay}
+            today={today}
+            stepsAside={syncLabel ? <SyncPill label={syncLabel} stale={garminStale} /> : null}
           />
-          <ReadingCard
-            title="Resting heart rate"
-            icon={HeartPulse}
-            value={known(health?.restingHeartRateBpm, String)}
-            unit="bpm"
-          />
-          <ReadingCard
-            title="Calories expended"
-            icon={Sparkles}
-            value={known(health?.totalCaloriesKcal, formatCount)}
-            unit="kcal"
-            note="Garmin estimate"
-          />
-          <ReadingCard
-            title="Active calories"
-            icon={Flame}
-            value={known(health?.activeCaloriesKcal, formatCount)}
-            unit="kcal"
-            note="Movement energy"
-          />
-
-          <CaloriesEatenCard health={health} day={viewedDay} today={today} />
           <MakingCard
             making={making}
             day={viewedDay}
@@ -257,15 +214,6 @@ function Today() {
       </div>
     </>
   );
-}
-
-function formatCount(value: number): string {
-  return value.toLocaleString("en-GB");
-}
-
-/** A value formatted for a card's figure, or null when the day does not have it. */
-function known(value: number | null | undefined, format: (value: number) => string): string | null {
-  return value === null || value === undefined ? null : format(value);
 }
 
 function activityIcon(activity: FitnessActivity): LucideIcon {
@@ -309,61 +257,5 @@ function ActivityRow({ activity }: { activity: FitnessActivity }) {
     </Link>
   ) : (
     <div className={rowClass}>{content}</div>
-  );
-}
-
-/** A reading taken at most once a day, in a small card. */
-function ReadingCard({
-  title,
-  icon,
-  value,
-  unit,
-  note,
-}: {
-  title: string;
-  icon: LucideIcon;
-  value: string | null;
-  unit?: string;
-  note?: string | undefined;
-}) {
-  return (
-    <Card title={title} icon={icon} className="col-span-1 lg:col-span-3">
-      <Figure value={value} unit={unit} />
-      {note ? <Note>{note}</Note> : null}
-    </Card>
-  );
-}
-
-function CaloriesEatenCard({
-  health,
-  day,
-  today,
-}: {
-  health: DailyHealth | null;
-  day: string;
-  today: string;
-}) {
-  const eaten = health?.consumedCaloriesKcal;
-  const progress = goalProgress(eaten, health?.calorieGoalKcal);
-  const note = health ? caloriesEatenNote(eaten, health.calorieGoalKcal, day, today) : undefined;
-
-  return (
-    // Not stretched to the height of the GitHub card beside it.
-    <Card title="Calories eaten" icon={Utensils} className="col-span-2 lg:col-span-5 lg:self-start">
-      <Figure value={known(eaten, formatCount)} unit="kcal" />
-      {progress !== null ? (
-        <div
-          role="progressbar"
-          aria-label="Calories eaten against goal"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(progress * 100)}
-          className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted"
-        >
-          <div className="h-full rounded-full bg-primary" style={{ width: `${progress * 100}%` }} />
-        </div>
-      ) : null}
-      {note ? <Note>{note}</Note> : null}
-    </Card>
   );
 }

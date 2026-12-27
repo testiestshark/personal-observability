@@ -1,8 +1,8 @@
 # Building the nutrition Shortcut on the iPhone
 
-**Status: written on 2026-12-27 and not yet followed on the phone (#242). The route was
-proven first; see [What was proven](#what-was-proven). Correct this guide where a screen
-turns out to differ.**
+**Status: built and running on the owner's iPhone, on iOS 27.2.1, since 2026-12-27 (#242).
+The guide was corrected afterwards where it had caused trouble. See
+[What was proven](#what-was-proven).**
 
 The Shortcut runs when you close MyFitnessPal. It reads your calories, protein, carbohydrates
 and fat from Apple Health and sends the last 3 days to the site. It says nothing when it
@@ -43,7 +43,13 @@ and drag an action to move it.
 
 To put a **variable** in a box, tap the box and pick it from the bar above the keyboard. If it
 is not there, choose **Select Variable** and tap the action it comes from. Below, `[square
-brackets]` always mean a variable, never typed text.
+brackets]` mean a variable, never typed text, except in the `{"days":[ ]}` text of 2c.
+
+**Check every variable that Shortcuts fills in for you.** A new action often takes the result
+of the action above it, which can be the wrong one, and nothing warns you. Two results can also
+share a name, such as Combined Text. **Select Variable** shows which action each one belongs to.
+If you delete an action, every variable that came from it is lost: pick it again wherever it
+was used. The **Set Variable** actions below give the important results a name of their own.
 
 ### 2a. Read the four totals
 
@@ -79,9 +85,16 @@ the Health Samples just above it, and that Add to Variable uses the Repeat Resul
 | Carbohydrates | g    | `DATE,"carbohydrates_g":VALUE` |
 | Total Fat     | g    | `DATE,"fat_g":VALUE`           |
 
-Then add **Combine Text**: combine `Lines` with **New Lines**.
+Fat is listed under T, as **Total Fat**. Add the actions fresh: a duplicated block can keep
+pointing at the first one's data.
 
-**Check:** add **Show Result** with `[Combined Text]` at the end for now, tap ▶, and allow
+Then add, once:
+
+1. **Combine Text**: combine `Lines` with **New Lines**.
+2. **Set Variable**, directly below it: set `AllLines` to that `[Combined Text]`. If it says
+   **Input**, tap that and pick the Combined Text with **Select Variable**.
+
+**Check:** add **Show Result** with `[AllLines]` at the end for now, tap ▶, and allow
 Shortcuts to read each type when asked. You see a list like
 this, with one line for each day and type, and your own numbers:
 
@@ -100,37 +113,62 @@ Shortcut with "No Samples Found". The next part picks out the 3 days.
 
 Add **Repeat** and set it to **3 times**. Put all of these inside it, in this order:
 
-1. **Calculate**: `[Repeat Index]` **−** `1`. This gives 0, 1 and 2 days ago.
+1. **Calculate**: `[Repeat Index]` **−** `1`. This gives 0, 1 and 2 days ago. Clear whatever
+   is filled in first, and pick Repeat Index under **Repeat 3 times** with **Select Variable**.
+   If the text from 2a is left there, it is read as the year, and the dates come out years ago.
 2. **Adjust Date**: **Subtract** `[Calculation Result]` **days** from **Current Date**.
 3. **Format Date**: `[Adjusted Date]`, Date Format **Custom**, `yyyy-MM-dd`.
-4. **Match Text**: match the pattern below in `[Combined Text]`. Replace `DATE` with
+4. **Set Variable**: set `ThisDay` to `[Formatted Date]`.
+5. **Match Text**: match the pattern below in `[AllLines]`. Replace `DATE` with
    `[Formatted Date]`. It finds that day's lines and drops the date from each.
 
    ```text
    (?<=DATE).*
    ```
 
-5. **If** `[Matches]` **has any value**. Delete the **Otherwise** part. Put the next three
-   inside the If:
+6. **If** `[Matches]` **has any value**. Delete the **Otherwise** part, or leave it empty. Put
+   these two inside the If:
    1. **Combine Text**: `[Matches]` with **Custom**, and leave the custom box empty.
-   2. **Text**: paste this, then replace `DATE` with `[Formatted Date]` and `VALUES` with the
+   2. **Text**: paste this, then replace `DATE` with `[ThisDay]` and `VALUES` with the
       Combined Text _just above_, not the one from 2a:
 
       ```text
       {"day":"DATE"VALUES}
       ```
 
-   3. **Add to Variable**: add that Text to a variable named `Days`.
+That Text must be the last action inside the repeat. The repeat then keeps one result for each
+day by itself. Do not collect the days with Add to Variable here: on the phone that gave today,
+then today and yesterday, then all three, six entries in all.
+
+Below the last **End Repeat**, and not indented, add **Set Variable**: set `FinalDays` to
+`[Repeat Results]`.
 
 A day with nothing in Health has no lines, so the If leaves it out.
 
+**Check:** add **Show Result** with `[FinalDays]` at the end for now, and tap ▶. You see one line
+for each day with food logged, newest first, each starting with its date:
+
+```text
+{"day":"2026-01-31","calories_kcal":2000.25,"protein_g":150,"carbohydrates_g":200,"fat_g":60.1}
+```
+
+Delete the Show Result. If the lines are wrong or nothing appears, put a Show Result after one
+action at a time and tap ▶:
+
+| Show Result with       | You should see                             | If not                                                                                 |
+| ---------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------- |
+| `[AllLines]`           | Every line from 2a                         | Set Variable is still set to Input, or sits above Combine Text                         |
+| `[Calculation Result]` | 0, 1, 2                                    | Calculate is not using Repeat Index                                                    |
+| `[ThisDay]`            | Today, then the two days before            | Adjust Date is not using the Calculation Result, or Format Date not the Adjusted Date  |
+| `[Matches]`            | Four pieces a day, like `,"protein_g":150` | The pattern is mistyped, has lost its Formatted Date, or is not searching `[AllLines]` |
+
 ### 2c. Make the request text
 
-Below the last **End Repeat**, add **If** `Days` **has any value** and delete its
-**Otherwise**. Everything from here to the end of the build goes inside this If, so nothing is
+Below **Set Variable** `FinalDays`, add **If** `[FinalDays]` **has any value** and delete its
+**Otherwise**, or leave it empty. Everything from here to the end of the build goes inside this If, so nothing is
 sent when there is nothing to send. Add:
 
-1. **Combine Text**: `Days` with **Custom**, and a single comma `,` in the custom box.
+1. **Combine Text**: `[FinalDays]` with **Custom**, and a single comma `,` in the custom box.
 2. **Text**: paste this, and replace `DAYS` with the Combined Text just above:
 
    ```text
@@ -194,8 +232,8 @@ The site rounds to whole numbers. The rules and answers are in
 Still inside the same If, after Get Contents of URL:
 
 1. **Get Dictionary Value**: the **Value** for `stored` in `[Contents of URL]`.
-2. **If** that Dictionary Value **does not have any value**. Delete its **Otherwise**, and put
-   these inside:
+2. **If** that Dictionary Value **does not have any value**. Delete its **Otherwise**, or leave it
+   empty, and put these inside:
    1. **Get Dictionary Value**: the **Value** for `error` in `[Contents of URL]`. Pick the
       Contents of URL again, not the Dictionary Value.
    2. **Show Notification**: `Nutrition not sent:` followed by that second Dictionary Value.
@@ -207,12 +245,13 @@ Check that every block is closed in the right place:
 
 ```text
 4 × ( Find Health Samples, Repeat with Each [ Text ], Add to Variable Lines )
-Combine Text
+Combine Text, Set Variable AllLines
 Repeat 3 times
-    Calculate, Adjust Date, Format Date, Match Text
+    Calculate, Adjust Date, Format Date, Set Variable ThisDay, Match Text
     If Matches has any value
-        Combine Text, Text, Add to Variable Days
-If Days has any value
+        Combine Text, Text
+Set Variable FinalDays
+If FinalDays has any value
     Combine Text, Text, Get Contents of URL, Get Dictionary Value stored
     If Dictionary Value does not have any value
         Get Dictionary Value error, Show Notification
@@ -233,7 +272,7 @@ otherwise stop a run that nobody is watching.
 5. Put the right token back, tap ▶, and see `stored` again.
 6. Delete the Show Result and tap ▶ once more. Nothing appears. That is success.
 
-Send only real figures to the live site. The earliest day it receives will become the first day
+Send only real figures to the live site. The earliest day it receives is the first day
 it trusts the phone over Garmin (#239).
 
 ## 4. Make the automation
@@ -255,8 +294,7 @@ nutrition**. If it shows an empty shortcut, delete the automation and start agai
 
 ### On iOS 27
 
-Apple moved automations into the shortcut itself. These steps come from Apple's guide and
-others' write-ups, not from the owner's phone:
+Apple moved automations into the shortcut itself:
 
 1. Open **Send nutrition**, tap **Edit**, then **Automation**, and choose **App**.
 2. Choose **MyFitnessPal** and **Is Closed**.
@@ -266,8 +304,8 @@ others' write-ups, not from the owner's phone:
 
 ### Check it
 
-Before the site shows nutrition (#239), the answer is the only thing to look at. Put **Show
-Notification** with `[Contents of URL]` just after Get Contents of URL. Then:
+Today shows the figures, and Sources when they were last received. To see the answer itself, put
+**Show Notification** with `[Contents of URL]` just after Get Contents of URL. Then:
 
 1. Open MyFitnessPal, change something you logged, and swipe up to the Home Screen.
 2. A notification shows `stored`, with no tap from you.
@@ -331,7 +369,13 @@ fail with "The token is wrong", and the next good run sends those days again.
 
 ## What was proven
 
-On the owner's iPhone, on 2026-12-27, before anything was built (#25):
+On the owner's iPhone, on iOS 27.2.1, on 2026-12-27, with the finished Shortcut (#242):
+
+- **Closing MyFitnessPal sends the last 3 days** to the live site with no tap, and the database
+  received them within seconds.
+- **A good run is silent**, and a wrong token gives the "Nutrition not sent" notification.
+
+Earlier the same day, before anything was built (#25):
 
 - **The automation runs with no tap** when MyFitnessPal is closed, and it read MyFitnessPal's
   protein figure from Health.
@@ -345,8 +389,8 @@ sent, so the site keeps the old total.
 
 ## Sources
 
-The screens come from the owner's phone where the proof covered them. The rest is from these
-pages, read on 2026-12-27:
+The build was followed on the owner's phone on iOS 27.2.1. The iOS 26 steps and the background
+are from these pages, read on 2026-12-27:
 
 - Apple: [create an automation on iOS 26](https://support.apple.com/guide/shortcuts/apdfbdbd7123/9.0/ios/26),
   [add automations on iOS 27](https://support.apple.com/guide/shortcuts/add-automations-apdfbdbd7123/ios),

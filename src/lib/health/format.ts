@@ -117,6 +117,13 @@ export function formatSyncStatus(lastSyncedAt: string | null | undefined): strin
   return lastSyncedAt ? `Last synced ${syncTime.format(new Date(lastSyncedAt))}` : "Setup required";
 }
 
+/** The Sources page's line for nutrition. The phone sends when food is logged, so it is never Stale. */
+export function formatReceivedStatus(receivedAt: string | null): string {
+  return receivedAt
+    ? `Last received ${syncTime.format(new Date(receivedAt))}`
+    : "Nothing received yet";
+}
+
 /** The Sources page's line for a source with a Worker run: when it last synced, or that it is Stale. */
 export function formatWorkerStatus(lastRunAt: string | null, now: Date): string {
   return isWorkerStale(lastRunAt, now) ? formatStale(lastRunAt, now) : formatSyncStatus(lastRunAt);

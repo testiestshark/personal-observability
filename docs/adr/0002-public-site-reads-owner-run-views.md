@@ -46,8 +46,8 @@ owner's phone. It is not part of the public site; see
   as well, so the published owner's user id lives in a one-row setting, set once locally
   and once on hosted.
 - **Rules that need private plumbing are computed inside the view.** The **Untracked
-  food day** rule needs the last Garmin **Worker run**, so the view exposes only the
-  per-day flag, never the worker timestamps.
+  food day** rule needs the last Garmin **Worker run** for days before the **Switch-over
+  day**, so the view exposes only the per-day flag, never the worker timestamps.
 - **Hosted needs one manual step.** The `published` schema is not exposed to the API by
   default. Exposing it on hosted Supabase is a manual step for the owner, as it was for
   `weather`.

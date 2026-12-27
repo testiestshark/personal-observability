@@ -1,6 +1,6 @@
 \set ON_ERROR_STOP on
 
--- Verifies the public site's read path (#177, #178, #179, #180, #181, #182, #183, #222, #223, #226, ADR 0002): `anon` can read the views
+-- Verifies the public site's read path (#177, #178, #179, #180, #181, #182, #183, #222, #223, #226, #240, ADR 0002): `anon` can read the views
 -- in `published` and nothing else, and they show only the published owner's rows, minus
 -- the owner's unpublished days, which reading alone ignores.
 -- Run against a Supabase database, local or hosted:
@@ -141,7 +141,8 @@ begin
      'currently_reading.cover_url, '
      'daily_calories.day, daily_calories.calories_eaten_kcal, '
      'daily_calories.calories_expended_kcal, daily_calories.calorie_goal_kcal, '
-     'daily_calories.untracked_food_day, '
+     'daily_calories.untracked_food_day, daily_calories.protein_eaten_g, '
+     'daily_calories.carbohydrates_eaten_g, daily_calories.fat_eaten_g, '
      'daily_github.day, daily_github.detail, daily_github.contributions, '
      'daily_health.day, daily_health.weight_kg, daily_health.total_sleep_seconds, '
      'daily_health.resting_heart_rate_bpm, daily_health.vo2_max, '
@@ -592,6 +593,97 @@ begin
      or (select count(*) from published.daily_calories) <> 6 then
     raise exception 'unpublished days do not hide exactly themselves from calories: %',
       pg_temp.published_calories();
+  end if;
+end
+$$;
+set local role postgres;
+
+-- The switch-over to the phone (#240): from the earliest day it delivered, Calories eaten and
+-- Macros are the phone's and Garmin's figure is ignored. Days are counted back from today,
+-- because every ended day since the switch-over has a row.
+create function pg_temp.days_ago(n integer) returns date language sql as $$
+  select current_setting('test.today')::date - n
+$$;
+
+-- Each day since the one before the switch-over, as
+-- days ago=eaten/expended/goal/protein/carbohydrates/fat, then ! if food went untracked.
+create function pg_temp.switch_over_days() returns text language sql as $$
+  select string_agg(
+    format('%s=%s/%s/%s/%s/%s/%s%s', current_setting('test.today')::date - day,
+           coalesce(calories_eaten_kcal::text, '-'), coalesce(calories_expended_kcal::text, '-'),
+           coalesce(calorie_goal_kcal::text, '-'), coalesce(protein_eaten_g::text, '-'),
+           coalesce(carbohydrates_eaten_g::text, '-'), coalesce(fat_eaten_g::text, '-'),
+           case untracked_food_day when true then '!' when false then '' else '?' end),
+    ', ' order by day)
+  from published.daily_calories
+  where day >= pg_temp.days_ago(6)
+$$;
+
+create function pg_temp.days_before_switch_over() returns text language sql as $$
+  select string_agg(to_jsonb(calories)::text, ', ' order by day)
+  from published.daily_calories as calories
+  where day < pg_temp.days_ago(5)
+$$;
+
+-- Garmin has a figure for food on days the phone has too, and on days it does not. The days
+-- were last fetched before they ended, which no longer matters after the switch-over.
+insert into public.daily_health_metrics
+  (user_id, day, steps, consumed_calories_kcal, total_calories_kcal, calorie_goal_kcal, source, provider, synced_at)
+select current_setting('test.owner_id')::uuid, pg_temp.days_ago(ago), 1, eaten, 2600, 2000,
+       'garmin', 'garmin_connect_unofficial', '2026-09-01 12:00+00'
+from (values (6, 1500), (5, 1111), (4, 1222), (1, null)) as garmin (ago, eaten);
+update public.daily_health_metrics set consumed_calories_kcal = 333
+where user_id = current_setting('test.owner_id')::uuid and day = pg_temp.days_ago(0);
+
+select set_config('test.before', pg_temp.days_before_switch_over(), true);
+
+-- Another user's phone, sending for longer, moves nothing.
+insert into public.daily_nutrition
+  (user_id, day, calories_kcal, protein_g, carbohydrates_g, fat_g)
+values
+  (current_setting('test.other_id')::uuid, pg_temp.days_ago(20), 9999, 999, 999, 999),
+  (current_setting('test.owner_id')::uuid, pg_temp.days_ago(5), 2005, 155, 205, 65),
+  -- No Garmin row for this day, nor for the day after it, which has nothing at all.
+  (current_setting('test.owner_id')::uuid, pg_temp.days_ago(3), 2003, 153, 203, 63),
+  -- A logged 0 is a value.
+  (current_setting('test.owner_id')::uuid, pg_temp.days_ago(1), 0, 0, 0, 0);
+
+set local role anon;
+do $$
+begin
+  if pg_temp.switch_over_days() is distinct from
+     '6=1500/2600/2000/-/-/-, 5=2005/2600/2000/155/205/65, 4=-/2600/2000/-/-/-!, '
+     '3=2003/-/-/153/203/63, 2=-/-/-/-/-/-!, 1=0/2600/2000/0/0/0, 0=-/900/2000/-/-/-' then
+    raise exception 'calories around the switch-over are not as expected: %',
+      pg_temp.switch_over_days();
+  end if;
+  if pg_temp.days_before_switch_over() is distinct from current_setting('test.before') then
+    raise exception 'the switch-over changed the days before it: %, not %',
+      pg_temp.days_before_switch_over(), current_setting('test.before');
+  end if;
+end
+$$;
+set local role postgres;
+
+-- Today shows what the phone has sent so far. Hiding the switch-over day hides that day and
+-- does not move the switch-over; hiding an untracked day hides that it was one.
+insert into public.daily_nutrition
+  (user_id, day, calories_kcal, protein_g, carbohydrates_g, fat_g)
+values (current_setting('test.owner_id')::uuid, pg_temp.days_ago(0), 700, 70, 71, 72);
+insert into public.unpublished_days (user_id, day)
+values
+  (current_setting('test.owner_id')::uuid, pg_temp.days_ago(5)),
+  (current_setting('test.owner_id')::uuid, pg_temp.days_ago(3)),
+  (current_setting('test.owner_id')::uuid, pg_temp.days_ago(2));
+
+set local role anon;
+do $$
+begin
+  if pg_temp.switch_over_days() is distinct from
+     '6=1500/2600/2000/-/-/-, 4=-/2600/2000/-/-/-!, 1=0/2600/2000/0/0/0, '
+     '0=700/900/2000/70/71/72' then
+    raise exception 'unpublished days do not hide exactly their nutrition: %',
+      pg_temp.switch_over_days();
   end if;
 end
 $$;

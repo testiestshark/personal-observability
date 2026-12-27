@@ -1,8 +1,8 @@
 # MyFitnessPal nutrition integration options
 
-**Status: Calories live through Garmin; macros through Apple Health and an iPhone Shortcut,
-with the way in built and the Shortcut still to be made on the phone (#242). Researched on
-2026-09-23 and rechecked on 2026-12-27.**
+**Status: an iPhone Shortcut has sent calories and macros through Apple Health since 2026-12-27
+(#242). Today (#239) and the public site (#240) show them. Researched on 2026-09-23 and
+rechecked on 2026-12-27.**
 
 - **Calories:** the Garmin sync stores them as `daily_health_metrics.consumed_calories_kcal`
   (#24), and the daily MFP calorie goal as `calorie_goal_kcal` (#31). Confirmed live on
@@ -10,8 +10,8 @@ with the way in built and the Shortcut still to be made on the phone (#242). Res
 - **Macros:** a Shortcut reads daily totals from Apple Health when MyFitnessPal is closed and
   posts them to the site (#25). The endpoint is in [NUTRITION.md](NUTRITION.md), and the guide to
   the Shortcut in [NUTRITION_SHORTCUT.md](NUTRITION_SHORTCUT.md). No phone app is needed.
-- **Next:** once the phone delivers, its calories replace Garmin's from the first day it sent
-  (#239). The Garmin link then stays on for the calorie goal alone.
+- **Switch-over:** the phone's calories replace Garmin's from the first day it sent, on Today
+  (#239) and the public site (#240). The Garmin link stays on for the calorie goal alone.
 
 The rest of this page is the research behind that choice.
 
@@ -59,9 +59,8 @@ worker on Railway ([GARMIN.md](GARMIN.md), [RAILWAY.md](RAILWAY.md)).
    nutrients to Health Connect (Android) or Apple Health (iOS). The owner has an iPhone, so
    a Shortcuts automation reads Apple Health and POSTs daily totals to an endpoint that
    writes them to Supabase. This is the only automatic route for macros that uses MFP's own
-   supported data sharing and does not break MFP's Terms of Service. The automation and
-   the reading were proven on the owner's phone on 2026-12-27; sending is still to be tried
-   there (#242)
+   supported data sharing and does not break MFP's Terms of Service. It has run on the
+   owner's phone since 2026-12-27 (#242)
    ([what was proven](NUTRITION_SHORTCUT.md#what-was-proven)).
 
 Scraping MFP with a browser cookie (python-myfitnesspal and newer forks) is the only way
