@@ -60,8 +60,12 @@ The daily food-energy target the owner sets in MyFitnessPal, as it stood on that
 _Avoid_: Target, budget, net calorie goal
 
 **Untracked food day**:
-An ended **Local day**, on or after the **MFP link date**, with no **Calories eaten**, while Garmin is known to be working for it: a Garmin **Worker run** completed after the day ended, the day was itself fetched after it ended, and Garmin has other daily data for it. Today is never one, because food may still be logged. A day with no Calories eaten that fails these tests is a gap in the source, not an untracked day. A broken MyFitnessPal link looks the same as not logging, so a day the owner did log can be called untracked until the link is fixed; that is accepted.
+An ended **Local day**, on or after the **Switch-over day**, with no **Calories eaten** from the phone. Today is never one, because food may still be logged. A day stops being one if the phone delivers it later. A broken Shortcut looks the same as not logging, so a day the owner did log can be called untracked; that is accepted. Before the **Switch-over day** the older rule stands: an ended day on or after the **MFP link date** with no **Calories eaten**, while Garmin is known to be working for it, meaning a Garmin **Worker run** completed after the day ended, the day was itself fetched after it ended, and Garmin has other daily data for it.
 _Avoid_: Zero calories, missing intake
+
+**Switch-over day**:
+The earliest day the owner's phone has delivered. From then on **Calories eaten** and **Macros** come from the phone alone, and Garmin's figure for food is ignored. Earlier days keep Garmin's **Calories eaten** and have no **Macros**.
+_Avoid_: Cut-over, migration date
 
 **MFP link date**:
 2026-09-28, the first day MyFitnessPal passed food to Garmin. Before it, no day has **Calories eaten**, and that is expected rather than a gap in logging. After it, a day with no **Calories eaten** is unknown: nothing was logged, or the link broke. The two cannot be told apart, and neither one means nothing was eaten.

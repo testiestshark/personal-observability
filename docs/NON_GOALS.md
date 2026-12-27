@@ -125,10 +125,12 @@ raised again as oversights. Outstanding work lives in GitHub issues.
   (#161). Open-Meteo is free, keyless and unguaranteed, and its values are modelled,
   not measured. Run weather only decorates a run, so an outage costs little
   ([ADR 0001](adr/0001-run-weather-from-a-discarded-start-point.md)).
-- **Telling an unlogged day from a broken MyFitnessPal link.** Accepted on 2026-12-09
-  (#161). Calories eaten reach the app second-hand through Garmin, and a missing day
-  reads as unknown (see **MFP link date** in [CONTEXT.md](../CONTEXT.md)). Whether a
-  route the project controls is added is decided in #25, not here.
+- **Telling an unlogged day from a broken Shortcut.** Accepted on 2026-12-09 (#161) for the
+  MyFitnessPal link to Garmin, and again on 2026-12-27 (#25) for the phone. From the
+  **Switch-over day**, any ended day the phone sent no Calories eaten for is an **Untracked
+  food day** (see [CONTEXT.md](../CONTEXT.md)). A broken Shortcut looks the same as not
+  logging, so the public site can say food went untracked on a day it was logged. A run
+  sends the last 3 days, so a short break fills itself in.
 - **Journal entries, daily reflections and mood, energy, focus, stress and meaning
   tracking.** Decided on 2026-12-09 (#163). The final build opens a public site, and
   these are the most private things the app was going to hold. Building them only to

@@ -81,10 +81,11 @@ only from views in the `published` schema:
 - `published.daily_health` (#179): weight, sleep duration, resting heart rate and VO2 max,
   one row per Local day that has any of them. Weight goes on the Local day of its weigh-in
   time, and the earliest weigh-in of a day wins. When the owner slept and woke is private.
-- `published.daily_calories` (#180): Calories eaten, Calories expended and the Calorie goal,
-  one row per Local day Garmin has a row for, and whether it is an **Untracked food day**
-  (`CONTEXT.md`). The view works the flag out from the last successful Garmin **Worker run** and when
-  the day was fetched; both times stay private.
+- `published.daily_calories` (#180, #240): Calories eaten, Macros, Calories expended and the
+  Calorie goal, and whether the day is an **Untracked food day** (`CONTEXT.md`). From the
+  **Switch-over day**, food is the phone's and every ended day has a row. Before it, food is
+  Garmin's, only days Garmin has a row for are there, and the view works the flag out from the
+  last successful Garmin **Worker run** and when the day was fetched; both times stay private.
 - `published.daily_github` (#183, #245): how many contributions, one row per **GitHub day**
   (UTC) and detail level. The split by type, repository names, account labels, logins and
   commit headlines are private.

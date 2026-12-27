@@ -57,6 +57,9 @@ type PublishedDatabase = {
           calories_expended_kcal: number | null;
           calorie_goal_kcal: number | null;
           untracked_food_day: boolean;
+          protein_eaten_g: number | null;
+          carbohydrates_eaten_g: number | null;
+          fat_eaten_g: number | null;
         };
         Relationships: [];
       };
