@@ -210,6 +210,9 @@ For the want-to-read migration (#226), do the same. It replaces that function ag
 new one refuses an older worker's two shelves. Until it is applied, `/reading` says that this
 section can't be shown.
 
+For the migration that removes a book only after two syncs miss it (#236), run
+`scripts/verify-reading-rls.sql` again. The worker is called the same way as before it.
+
 Until step 3, `/` says that each section can't be shown; between steps 3 and 4 it says
 nothing is published yet.
 

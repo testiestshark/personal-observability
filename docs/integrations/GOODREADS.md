@@ -1,7 +1,7 @@
 # Goodreads reading integration
 
 **Status: `currently-reading` (#222), `read` (#223), the CSV import (#224), re-reads and
-removals (#225) and `to-read` (#226) built on 2026-12-27, local only. Going live is #227.**
+removals (#225), `to-read` (#226) and removal after two syncs (#236) built on 2026-12-27, local only. Going live is #227.**
 
 Goodreads is the source of truth for what the owner reads. Terms follow
 [CONTEXT.md](../../CONTEXT.md).
@@ -61,8 +61,13 @@ and then records its time in `sync_runs`.
 
 - A book is on one shelf. If two lists hold it, the one further along wins: `read`, then
   `currently-reading`, then `to-read`.
-- A book that has left `currently-reading` and was never finished is deleted, so it stops showing.
-- A book that has left `to-read` is deleted too, but only when Goodreads sent fewer than 100. A
+- A book on no shelf is removed only at the second sync in a row that misses it (#236). The
+  first one leaves it as it is, on the shelf it was on (`missing_at_last_sync`), in case
+  Goodreads takes a book off one shelf before showing it on another. That has not been seen to
+  happen, but a deleted Finish date is hard to get back. So a removed book shows for about an
+  hour longer. Failed runs do not count, and two runs started close together do.
+- A book missing from `currently-reading` that was never finished is then deleted.
+- A book missing from `to-read` is deleted too, but only when Goodreads sent fewer than 100. A
   list of 100 may be cut short, so a stored book missing from it is kept, after the others,
   until it is started, finished or the list is shorter again.
 - A finished book put back on `to-read` is shown there, and keeps its Read-throughs.
@@ -78,7 +83,7 @@ and then records its time in `sync_runs`.
   another shelf. That is at the first sync, which is the one with no stored Read-through,
   and, once the shelf has reached 100 books, at the end of the list after every book
   already known. There, an older book moves up when another leaves.
-- A finished book on no shelf is deleted with its Read-throughs while Goodreads lists
+- A finished book on no shelf for two syncs is deleted with its Read-throughs while Goodreads lists
   fewer than 100 books on `read`. At 100 it is kept, because it may only have dropped off the
   end of the list. This includes a book taken off `currently-reading` during a second reading.
 
@@ -100,7 +105,7 @@ right shelves fails the run and changes nothing:
 - a widget for another shelf, profile or `widget_id`;
 - a book with no id, title or author;
 - an empty `read` shelf when finished books are stored, unless all of them are being read or wanted
-  again;
+  again, or were already missing at the last sync;
 - anything in the widget the parser does not recognise: another part, a link or text outside
   the known parts, or a link to a book it did not find. Otherwise an error message or renamed
   markup could look like an empty shelf.

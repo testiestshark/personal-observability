@@ -86,7 +86,7 @@ One title on the owner's Goodreads shelves. Reading includes audiobooks, which a
 _Avoid_: Title (for the whole book), audiobook (as a separate thing)
 
 **Currently reading**:
-The books on the owner's Goodreads `currently-reading` shelf as of the last good **Worker run**. A book that leaves the shelf stops being one, whether or not it was finished. A finished book can be one again while it is being re-read.
+The books on the owner's Goodreads `currently-reading` shelf as of the last good **Worker run**. A book that leaves the shelf stops being one, whether or not it was finished; if it is then on no shelf, only once two runs in a row have missed it. A finished book can be one again while it is being re-read.
 _Avoid_: In progress, active
 
 **Read-through**:

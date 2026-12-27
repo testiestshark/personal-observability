@@ -1,7 +1,7 @@
 \set ON_ERROR_STOP on
 
 -- Verifies public.books, public.read_throughs and sync_reading_shelves (#222, #223, #225,
--- #226): only the owner can read or change their books, the shelves are stored whole or not at
+-- #226, #236): only the owner can read or change their books, the shelves are stored whole or not at
 -- all, a Finish date is recorded only when it is known, and re-reads, undone finishes and
 -- removals follow the rules in docs/integrations/GOODREADS.md. What is published is checked by
 -- scripts/verify-published-views.sql.
@@ -69,6 +69,14 @@ returns void language sql as $$
                        'read', read_books), day)
 $$;
 
+-- The same sync twice: a book on no shelf is removed only by the second one in a row.
+create function pg_temp.sync_twice(
+  current_books jsonb, read_books jsonb, day date, wanted_books jsonb default '[]')
+returns void language sql as $$
+  select pg_temp.sync(current_books, read_books, day, wanted_books);
+  select pg_temp.sync(current_books, read_books, day, wanted_books)
+$$;
+
 -- Books numbered `first` to `last`, each one's title its number.
 create function pg_temp.books(first integer, last integer) returns jsonb language sql as $$
   select coalesce(jsonb_agg(pg_temp.book(n::text, n::text) order by n), '[]')
@@ -131,7 +139,7 @@ begin
   -- After it, a book new to `read` was finished that day, whether or not it was being read.
   -- One that left `currently-reading` goes, a new one comes, and one that stayed is the
   -- same row. A book on both lists is a finished one.
-  perform pg_temp.sync(
+  perform pg_temp.sync_twice(
     jsonb_build_array(pg_temp.book('3', 'three'), pg_temp.book('2', 'two again'),
                       pg_temp.book('4', 'four')),
     jsonb_build_array(pg_temp.book('4', 'four'), pg_temp.book('10', 'old')), '2026-07-14');
@@ -154,7 +162,7 @@ begin
   end if;
 
   -- A book that leaves `read` for no other shelf is removed, with its Read-throughs.
-  perform pg_temp.sync(
+  perform pg_temp.sync_twice(
     jsonb_build_array(pg_temp.book('3', 'three')),
     jsonb_build_array(pg_temp.book('2', 'two again'), pg_temp.book('10', 'old')), '2026-07-16');
   perform pg_temp.expect('left read', pg_temp.finished(), 'old=unknown, two again=2026-07-15');
@@ -240,7 +248,7 @@ begin
 
   -- The second user's own first sync. With nothing finished stored, an empty `read` is valid.
   perform pg_temp.sync(jsonb_build_array(pg_temp.book('3', 'mine')), none, '2026-07-01');
-  perform pg_temp.sync(none, none, '2026-07-01');
+  perform pg_temp.sync_twice(none, none, '2026-07-01');
   perform pg_temp.expect('empty shelves', pg_temp.shelf() || ' / ' || pg_temp.finished(),
     'empty / none');
 
@@ -281,7 +289,7 @@ begin
     '1, 2 / 1=unknown, 2=2026-07-02, 2=2026-07-27, 3=2026-07-29');
 
   -- A finished book that is read again and then taken off every shelf is removed too.
-  perform pg_temp.sync(pg_temp.books(1, 1), pg_temp.books(3, 3), '2026-07-30');
+  perform pg_temp.sync_twice(pg_temp.books(1, 1), pg_temp.books(3, 3), '2026-07-30');
   perform pg_temp.expect('stopped reading again', pg_temp.shelf() || ' / ' || pg_temp.finished(),
     '1 / 1=unknown, 3=2026-07-29');
 
@@ -305,13 +313,13 @@ begin
   perform pg_temp.sync(none, pg_temp.books(101, 200), '2026-07-01');
   perform pg_temp.sync(none, pg_temp.books(100, 199), '2026-07-02');
   perform pg_temp.sync(pg_temp.books(101, 101), pg_temp.books(102, 201), '2026-07-03');
-  perform pg_temp.sync(none, pg_temp.books(102, 201), '2026-07-03');
+  perform pg_temp.sync_twice(none, pg_temp.books(102, 201), '2026-07-03');
   perform pg_temp.expect('books after a full shelf',
     (select count(*) || ' ' || count(*) filter (where shelf = 'read') from public.books), '102 102');
   perform pg_temp.expect('dates after a full shelf', pg_temp.dated(), '100=2026-07-02');
   -- At 99, the list is the whole shelf, so 100 to 103 have left it. 202 may still be an old
   -- book that was never sent.
-  perform pg_temp.sync(none, pg_temp.books(104, 202), '2026-07-04');
+  perform pg_temp.sync_twice(none, pg_temp.books(104, 202), '2026-07-04');
   perform pg_temp.expect('books once a full shelf has shrunk',
     (select count(*) || ' from ' || min(title) from public.books), '99 from 104');
   perform pg_temp.expect('dates once a full shelf has shrunk', pg_temp.dated(), 'none');
@@ -331,7 +339,7 @@ begin
   perform pg_temp.expect('want to read', pg_temp.wanted(), '1, 2, 3, 4, 5');
   -- Book 1 is started and book 2 finished, each still on the list read a moment before.
   -- Book 2 is dated although this is the first sync with anything on `read`. 5 is taken off.
-  perform pg_temp.sync(pg_temp.books(1, 1), pg_temp.books(2, 2) || pg_temp.books(9, 9),
+  perform pg_temp.sync_twice(pg_temp.books(1, 1), pg_temp.books(2, 2) || pg_temp.books(9, 9),
     '2026-08-02', pg_temp.books(1, 4));
   perform pg_temp.expect('want to read, then started or finished',
     pg_temp.wanted() || ' / ' || pg_temp.shelf() || ' / ' || pg_temp.finished(),
@@ -340,22 +348,22 @@ begin
     (select count(*) from public.books)::text, '5');
   -- A finished book wanted again keeps its Read-through, there and once taken off again. One
   -- put back unfinished is only wanted.
-  perform pg_temp.sync(none, pg_temp.books(9, 9), '2026-08-03',
+  perform pg_temp.sync_twice(none, pg_temp.books(9, 9), '2026-08-03',
     pg_temp.books(1, 2) || pg_temp.books(4, 4));
   perform pg_temp.expect('wanted again',
     pg_temp.wanted() || ' / ' || pg_temp.shelf() || ' / ' || pg_temp.finished(),
     '1, 2, 4 / empty / 2=2026-08-02, 9=unknown');
   -- Put back on `read` from there, it may not have been read again, so it gets no second one.
-  perform pg_temp.sync(none, pg_temp.books(2, 2) || pg_temp.books(9, 9), '2026-08-04',
+  perform pg_temp.sync_twice(none, pg_temp.books(2, 2) || pg_temp.books(9, 9), '2026-08-04',
     pg_temp.books(1, 1));
   perform pg_temp.expect('wanted again, then put back', pg_temp.wanted() || ' / ' || pg_temp.finished(),
     '1 / 2=2026-08-02, 9=unknown');
   -- When every finished book is wanted again, `read` really is empty.
-  perform pg_temp.sync(none, none, '2026-08-05', pg_temp.books(2, 2) || pg_temp.books(9, 9));
+  perform pg_temp.sync_twice(none, none, '2026-08-05', pg_temp.books(2, 2) || pg_temp.books(9, 9));
   perform pg_temp.expect('every finished book wanted', pg_temp.wanted() || ' / ' || pg_temp.finished(),
     '2, 9 / 2=2026-08-02, 9=unknown');
   -- An empty shelf is valid. A finished book taken off it, and on no other, is removed.
-  perform pg_temp.sync(none, pg_temp.books(9, 9), '2026-08-05');
+  perform pg_temp.sync_twice(none, pg_temp.books(9, 9), '2026-08-05');
   perform pg_temp.expect('nothing wanted', pg_temp.wanted() || ' / ' || pg_temp.finished(),
     'empty / 9=unknown');
   perform pg_temp.expect('books when nothing is wanted',
@@ -374,7 +382,7 @@ begin
   perform pg_temp.expect('a kept book started', pg_temp.wanted(),
     (select string_agg(n::text, ', ' order by n) from generate_series(100, 202) as n where n <> 201));
   -- Under 100 the list is the whole shelf again.
-  perform pg_temp.sync(none, pg_temp.books(9, 9), '2026-08-09', pg_temp.books(100, 198));
+  perform pg_temp.sync_twice(none, pg_temp.books(9, 9), '2026-08-09', pg_temp.books(100, 198));
   perform pg_temp.expect('want to read under a full shelf', pg_temp.wanted(),
     (select string_agg(n::text, ', ' order by n) from generate_series(100, 198) as n));
   delete from public.books;
@@ -385,9 +393,64 @@ begin
   perform pg_temp.sync(none, pg_temp.books(102, 201), '2026-08-11',
     pg_temp.books(101, 101) || pg_temp.books(300, 300));
   perform pg_temp.expect('a finished book wanted', pg_temp.wanted(), '101, 300');
-  perform pg_temp.sync(none, pg_temp.books(102, 201), '2026-08-12');
+  perform pg_temp.sync_twice(none, pg_temp.books(102, 201), '2026-08-12');
   perform pg_temp.expect('off to-read with a full read shelf',
     (select count(*) || ' ' || count(*) filter (where shelf = 'read') from public.books), '101 101');
+  delete from public.books;
+
+  -- One missed sync removes nothing and moves nothing, whichever shelf the book was on.
+  perform pg_temp.sync(none, pg_temp.books(1, 2), '2026-09-01');
+  perform pg_temp.sync(pg_temp.books(3, 3), pg_temp.books(1, 2), '2026-09-01', pg_temp.books(4, 4));
+  perform pg_temp.sync(none, pg_temp.books(1, 1), '2026-09-02');
+  perform pg_temp.expect('missed once',
+    pg_temp.wanted() || ' / ' || pg_temp.shelf() || ' / ' || pg_temp.finished(),
+    '4 / 3 / 1=unknown, 2=unknown');
+  -- Seen in between, a book can be missed again. The other two are now missed twice.
+  perform pg_temp.sync(none, pg_temp.books(1, 2), '2026-09-02');
+  perform pg_temp.sync(none, pg_temp.books(1, 1), '2026-09-02');
+  perform pg_temp.expect('missed twice, but not in a row',
+    pg_temp.wanted() || ' / ' || pg_temp.shelf() || ' / ' || pg_temp.finished(),
+    'empty / empty / 1=unknown, 2=unknown');
+  -- `read` can be empty when the only finished book not listed elsewhere was already missed.
+  perform pg_temp.sync(pg_temp.books(1, 1), none, '2026-09-02');
+  perform pg_temp.expect('missed twice, with an empty read shelf',
+    pg_temp.shelf() || ' / ' || pg_temp.finished(), '1 / 1=unknown');
+  delete from public.books;
+
+  -- A book that moves shelf with a missed sync in between ends up as if it had moved at once:
+  -- finished, a finish undone, finished a second time, and finished straight from `to-read`.
+  perform pg_temp.sync(pg_temp.books(2, 2), pg_temp.books(1, 1), '2026-09-01', pg_temp.books(3, 3));
+  perform pg_temp.sync(none, pg_temp.books(1, 1), '2026-09-02');
+  perform pg_temp.sync(none, pg_temp.books(1, 3), '2026-09-02');
+  perform pg_temp.expect('finished after a missed sync', pg_temp.finished(),
+    '1=unknown, 2=2026-09-02, 3=2026-09-02');
+  perform pg_temp.sync(none, pg_temp.books(1, 1) || pg_temp.books(3, 3), '2026-09-03');
+  perform pg_temp.sync(pg_temp.books(2, 2), pg_temp.books(1, 1) || pg_temp.books(3, 3), '2026-09-03');
+  perform pg_temp.expect('undone after a missed sync', pg_temp.shelf() || ' / ' || pg_temp.finished(),
+    '2 / 1=unknown, 3=2026-09-02');
+  perform pg_temp.sync(pg_temp.books(3, 3), pg_temp.books(1, 2), '2026-09-20');
+  perform pg_temp.sync(none, pg_temp.books(1, 2), '2026-09-21');
+  perform pg_temp.sync(none, pg_temp.books(1, 3), '2026-09-21');
+  perform pg_temp.expect('finished twice after a missed sync', pg_temp.finished(),
+    '1=unknown, 2=2026-09-20, 3=2026-09-02, 3=2026-09-21');
+  delete from public.books;
+
+  -- The same with a full `read` shelf, where a finished book is never deleted.
+  perform pg_temp.sync(none, pg_temp.books(101, 200), '2026-09-01');
+  perform pg_temp.sync(pg_temp.books(101, 101), pg_temp.books(102, 201), '2026-09-02');
+  perform pg_temp.sync(none, pg_temp.books(102, 201), '2026-09-03');
+  perform pg_temp.sync(none, pg_temp.books(101, 200), '2026-09-03');
+  perform pg_temp.expect('finished after a missed sync, with a full shelf', pg_temp.dated(),
+    '101=2026-09-03');
+  -- Being past the end of a full list is not being missed: 201 has been for two syncs, and
+  -- goes only at the second one that sends the whole shelf without it.
+  perform pg_temp.sync(none, pg_temp.books(101, 200), '2026-09-04');
+  perform pg_temp.sync(none, pg_temp.books(101, 199), '2026-09-04');
+  perform pg_temp.expect('past the end, then missed once',
+    (select count(*) || ' to ' || max(title) from public.books), '101 to 201');
+  perform pg_temp.sync(none, pg_temp.books(101, 199), '2026-09-04');
+  perform pg_temp.expect('past the end, then missed twice',
+    (select count(*) || ' to ' || max(title) from public.books), '99 to 199');
   delete from public.books;
 
   perform pg_temp.sign_in('test.owner_id');
