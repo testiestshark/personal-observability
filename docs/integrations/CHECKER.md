@@ -31,12 +31,13 @@ missing nutrition therefore never give a message. The 24 hours are for messages 
   **Local day**. If that run is missed, the next one that day does it.
 - A problem gives one message a day until it is fixed, then one "working again" at the next
   morning check. There is no "all fine" message.
-- A message ntfy refuses is tried again an hour later. The check is done afresh, so what is
+- A message ntfy refuses is tried again an hour later, or the next morning if the day has ended. The check is done afresh, so what is
   sent is still true: a problem that has cleared by then is not reported.
 - A message names the source and how long it has been, and nothing else.
 
-What was sent is kept in a small state file on the worker's volume. If that file cannot be read or
-saved, nothing is sent and the run fails, because the alternative is the same message every hour.
+What was sent is kept in a small state file on the worker's volume. Each run reads
+and saves it before it sends anything. If either fails, nothing is sent and the run fails, because the
+alternative is the same message every hour.
 
 ## The ping
 
@@ -57,9 +58,11 @@ ntfy no longer takes its messages.
 `CHECKER_PING_URL`. They are configuration only. Errors give a status or the type of the error, never
 its text, which could quote an address.
 
-## Adding a check
+## Adding a source or a check
 
-Write a function that returns every current `Problem` of its kind, and add it to the list of checks in
+A new source needs a line in `SOURCES` in `checker.py`, or nothing watches it.
+
+For another kind of problem, write a function that returns every current `Problem` of its kind, and add it to the list of checks in
 `main()` as a `Check`. Repeats, "working again", retries and the ping then work as above. A problem's
 `name` and `detail` are sent to ntfy, so keep personal data out of them. If a check cannot find
 out, it must raise: returning no problems means "working again".

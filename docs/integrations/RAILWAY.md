@@ -101,7 +101,7 @@ railway config apply
   edited in the dashboard: copy it into the file, or let the apply undo it. Never apply a plan that
   deletes or detaches the Garmin volume, which holds the Garmin session
   (the Goodreads volume holds nothing that cannot be made again, and losing the checker's only
-  repeats that day's messages).
+  repeats that day's messages, and drops any "working again" still to come).
 - **Only `garmin-sync`, `goodreads-sync` and `checker` are covered.** The file is a named partial, so it cannot
   change or delete `github-sync` or `hevy-sync`. To cover them too, add them to this same file.
 - **Variables are not covered.** Credentials stay in Railway, and the file never reads or writes them.
