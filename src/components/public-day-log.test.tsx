@@ -219,7 +219,6 @@ describe("PublicDayLog", () => {
     expect(github).toHaveTextContent("2 commits · 1 review");
     expect(github).toHaveTextContent("In someone/project");
     expect(valueOf(github, "Work account")).toBe("4");
-    expect(github).toHaveTextContent(/UTC/);
   });
 
   it("links the day's run and workout to their own pages", () => {

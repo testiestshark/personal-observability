@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { CurrentlyReading } from "@/components/currently-reading";
 import { PublicDayLog } from "@/components/public-day-log";
-import { publicHead, SITE_NAME, SITE_TAGLINE } from "@/lib/public-site/brand";
+import { publicHead, SITE_NAME } from "@/lib/public-site/brand";
 import { PUBLIC_PAGE_MAX_AGE_SECONDS, publicPageHeaders } from "@/lib/public-site/cache";
 import { dayFromSearch, publicLog } from "@/lib/public-site/public-days";
 import { getPublishedCalories } from "@/lib/public-site/published-calories.functions";
@@ -62,10 +62,7 @@ function PublicHome() {
   return (
     <main className="public-site min-h-screen bg-background pb-16 text-foreground">
       <header className="mx-auto flex w-full max-w-5xl flex-wrap items-end justify-between gap-x-8 gap-y-5 px-5 pt-14 pb-8 sm:pt-20 sm:pb-10">
-        <div>
-          <h1 className="text-4xl font-semibold tracking-[-0.04em] sm:text-6xl">{SITE_NAME}</h1>
-          <p className="mt-3 text-lg text-muted-foreground">{SITE_TAGLINE}</p>
-        </div>
+        <h1 className="text-4xl font-semibold tracking-[-0.04em] sm:text-6xl">{SITE_NAME}</h1>
         <nav aria-label="Sections" className="flex gap-2">
           <Link to="/runs" className={sectionLinkClass}>
             Runs
@@ -77,9 +74,6 @@ function PublicHome() {
       </header>
       <CurrentlyReading books={reading} />
       <PublicDayLog log={log} wanted={day} />
-      <footer className="mx-auto mt-12 w-full max-w-5xl px-5 text-sm text-muted-foreground">
-        Recorded by a Garmin watch, Hevy, GitHub and Goodreads. A day is a London date.
-      </footer>
     </main>
   );
 }

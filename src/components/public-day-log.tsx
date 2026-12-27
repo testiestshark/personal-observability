@@ -548,10 +548,6 @@ function GithubCard({ day, context }: { day: PublicDay; context: Context }) {
               `${formatCount(count)} ${count === 1 ? "contribution" : "contributions"}`
             }
           />
-          <p className="mt-3 text-xs text-muted-foreground">
-            GitHub dates are in UTC and everything else here uses London dates, so summer work just
-            after midnight appears a day earlier.
-          </p>
         </>
       )}
     </Card>
