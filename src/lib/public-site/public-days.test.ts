@@ -21,6 +21,7 @@ const EMPTY: PublicSources = {
   github: [],
   runs: [],
   workouts: [],
+  finishedBooks: [],
 };
 
 function run(id: string, localDay: string, startedAt: string) {
@@ -136,6 +137,29 @@ describe("publicLog", () => {
     });
 
     expect(days.slice(0, 3).map(isEmptyDay)).toEqual([false, true, false]);
+  });
+
+  it("puts a finished book on its Finish date, which may be the only thing on that day", () => {
+    const book = (title: string, finishedOn: string | null) => ({
+      title,
+      author: "Ada Example",
+      coverUrl: null,
+      rating: null,
+      finishedOn,
+      goodreadsUrl: null,
+    });
+    const { days } = publicLog({
+      ...EMPTY,
+      steps: [{ day: "2026-07-13", steps: 9_000 }],
+      finishedBooks: [book("Salt Roads", "2026-07-14"), book("Undated", null)],
+    });
+
+    // An Unpublished day has nothing else, and still counts as the newest.
+    expect(days[0]?.day).toBe("2026-07-14");
+    expect(days[0] && isEmptyDay(days[0])).toBe(false);
+    expect(days.flatMap((day) => day.finishedBooks.map(({ title }) => title))).toEqual([
+      "Salt Roads",
+    ]);
   });
 
   it("has no days when nothing is published", () => {

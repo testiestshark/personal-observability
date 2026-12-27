@@ -29,7 +29,7 @@ The intended responsibilities are:
 - **Hevy:** detailed strength workouts, exercises, sets, repetitions, and weight,
   read directly from Hevy's public API.
 - **GitHub:** development and productivity activity.
-- **Goodreads:** the books the owner is reading, from the public shelf widget.
+- **Goodreads:** the books the owner is reading and has finished, from the public shelf widget.
 - **Personal Observability database:** canonical aggregation layer and long-term
   source of truth.
 
@@ -101,6 +101,9 @@ only from views in the `published` schema:
 - `published.currently_reading` (#222): title, author, cover address and position of each
   book being read. Goodreads' ids are private, except that a cover's address holds the
   book's. Unpublished days do not apply to it.
+- `published.finished_books` (#223): Finish date, title, author, cover address, rating and
+  Goodreads' book id of each Read-through. The review id, which leads to the owner's profile,
+  is private. Unpublished days do not apply to it.
 
 How it works:
 
@@ -195,6 +198,10 @@ straight away. Until it is applied, `/workouts` says that workouts can't be show
 For the reading migration (#222), repeat steps 1 and 2, and also run
 `scripts/verify-reading-rls.sql`. Until it is applied, `/` says that the books being read
 can't be shown, and is sent with `no-store`.
+
+For the finished books migration (#223), do the same. It replaces the function the worker
+calls, so the worker must be built from the same commit or later. Until it is applied, `/` and
+`/reading` say that finished books can't be shown.
 
 Until step 3, `/` says that each section can't be shown; between steps 3 and 4 it says
 nothing is published yet.

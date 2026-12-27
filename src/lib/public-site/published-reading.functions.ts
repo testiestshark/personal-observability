@@ -1,6 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 
-import { type CurrentBook, toCurrentBook } from "./published-reading";
+import {
+  type CurrentBook,
+  type FinishedBook,
+  toCurrentBook,
+  toFinishedBook,
+} from "./published-reading";
 
 /**
  * The books the owner is reading, in Goodreads' order, as anyone may see them. Null when
@@ -19,5 +24,23 @@ export const getCurrentlyReading = createServerFn({ method: "GET" }).handler(
       return null;
     }
     return data.map(toCurrentBook);
+  },
+);
+
+/** The books the owner has finished, latest first. Null when the read fails. */
+export const getFinishedBooks = createServerFn({ method: "GET" }).handler(
+  async (): Promise<FinishedBook[] | null> => {
+    const { createPublishedClient } = await import("./published-client.server");
+    const { data, error } = await createPublishedClient()
+      .from("finished_books")
+      .select("finished_on, title, author, cover_url, rating, goodreads_book_id")
+      .order("finished_on", { ascending: false, nullsFirst: false })
+      .order("title");
+
+    if (error) {
+      console.error("Could not load finished books:", error.message);
+      return null;
+    }
+    return data.map(toFinishedBook);
   },
 );

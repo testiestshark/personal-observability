@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import {
   Activity,
+  BookCheck,
   ChevronLeft,
   ChevronRight,
   Dumbbell,
@@ -100,6 +101,7 @@ export function PublicDayLog({ log, wanted }: { log: PublicLog; wanted: string |
         {isEmptyDay(selected) ? (
           <p className="mt-3 text-muted-foreground">Nothing is published for this day.</p>
         ) : null}
+        <FinishedOnDay day={selected} unavailable={unavailable} />
 
         <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-12">
           <TrainingCard day={selected} unavailable={unavailable} />
@@ -147,6 +149,29 @@ export function PublicDayLog({ log, wanted }: { log: PublicLog; wanted: string |
         </div>
       </div>
     </>
+  );
+}
+
+/** The books finished on the day. Nothing at all when there are none. */
+function FinishedOnDay({ day, unavailable }: { day: PublicDay; unavailable: PublicSource[] }) {
+  if (unavailable.includes("finishedBooks")) {
+    return <Note>Finished books can't be shown right now.</Note>;
+  }
+  if (day.finishedBooks.length === 0) return null;
+  return (
+    <ul className="mt-4 space-y-1.5">
+      {day.finishedBooks.map((book, index) => (
+        <li key={index} className="flex items-start gap-2">
+          <BookCheck aria-hidden="true" className="mt-1 size-4 shrink-0 text-primary" />
+          <span className="min-w-0">
+            Finished{" "}
+            <Link to="/reading" className="font-medium underline-offset-4 hover:underline">
+              <cite>{book.title}</cite>
+            </Link>
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

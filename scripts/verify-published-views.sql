@@ -1,6 +1,6 @@
 \set ON_ERROR_STOP on
 
--- Verifies the public site's read path (#177, #178, #179, #180, #181, #182, #183, #222, ADR 0002): `anon` can read the views
+-- Verifies the public site's read path (#177, #178, #179, #180, #181, #182, #183, #222, #223, ADR 0002): `anon` can read the views
 -- in `published` and nothing else, and they show only the published owner's rows, minus
 -- the owner's unpublished days, which reading alone ignores.
 -- Run against a Supabase database, local or hosted:
@@ -104,7 +104,7 @@ begin
     select format('%s does not filter on publishing.owner_unpublished_days', r.name)
     from relations r
     where r.nspname = 'published'
-      and r.name <> 'published.currently_reading'
+      and r.name not in ('published.currently_reading', 'published.finished_books')
       and not exists (
         select 1
         from pg_rewrite w
@@ -143,6 +143,8 @@ begin
      'daily_health.day, daily_health.weight_kg, daily_health.total_sleep_seconds, '
      'daily_health.resting_heart_rate_bpm, daily_health.vo2_max, '
      'daily_steps.day, daily_steps.steps, '
+     'finished_books.finished_on, finished_books.title, finished_books.author, '
+     'finished_books.cover_url, finished_books.rating, finished_books.goodreads_book_id, '
      'run_laps.run_id, run_laps.position, run_laps.distance_meters, run_laps.duration_seconds, '
      'run_laps.average_heart_rate_bpm, run_laps.elevation_gain_meters, '
      'run_laps.elevation_loss_meters, '
@@ -270,6 +272,7 @@ begin
     'select 1 from public.fitness_sets',
     'select 1 from public.sync_runs',
     'select 1 from public.books',
+    'select 1 from public.read_throughs',
     'select 1 from public.fitness_activity_laps',
     'select 1 from weather.run_weather',
     'select 1 from publishing.published_owner',
@@ -926,20 +929,39 @@ begin
 end
 $$;
 
--- Reading (#222): the owner's books in shelf order, and nobody else's. The owner has hidden
--- today, the day the books were stored, and that must change nothing.
+-- Reading (#222, #223): the books the owner is reading, in shelf order, and has finished,
+-- and nobody else's. The owner has hidden today, the day the books were stored and one was
+-- finished, and that must change nothing.
 insert into public.books
-  (user_id, goodreads_review_id, shelf, position, title, author, cover_url)
+  (user_id, goodreads_review_id, goodreads_book_id, shelf, position, title, author, cover_url, rating)
 values
-  (current_setting('test.owner_id')::uuid, '2', 'currently-reading', 1, 'owner-second', 'a', null),
-  (current_setting('test.owner_id')::uuid, '1', 'currently-reading', 0, 'owner-first', 'a', 'https://example.com/1.jpg'),
-  (current_setting('test.other_id')::uuid, '1', 'currently-reading', 0, 'other-first', 'a', null);
+  (current_setting('test.owner_id')::uuid, '2', null, 'currently-reading', 1, 'owner-second', 'a', null, null),
+  (current_setting('test.owner_id')::uuid, '1', null, 'currently-reading', 0, 'owner-first', 'a', 'https://example.com/1.jpg', null),
+  (current_setting('test.owner_id')::uuid, '3', '77', 'read', 0, 'owner-today', 'a', null, 4.25),
+  (current_setting('test.owner_id')::uuid, '4', null, 'read', 1, 'owner-undated', 'a', null, null),
+  (current_setting('test.other_id')::uuid, '1', null, 'currently-reading', 0, 'other-first', 'a', null, null),
+  (current_setting('test.other_id')::uuid, '3', null, 'read', 0, 'other-finished', 'a', null, null);
+
+insert into public.read_throughs (user_id, book_id, finished_on)
+select user_id, id,
+       case when title <> 'owner-undated' then (now() at time zone 'Europe/London')::date end
+from public.books
+where shelf = 'read'
+  and user_id in (current_setting('test.owner_id')::uuid, current_setting('test.other_id')::uuid);
 
 insert into public.unpublished_days (user_id, day)
 values (current_setting('test.owner_id')::uuid, (now() at time zone 'Europe/London')::date);
 
 create function pg_temp.published_reading() returns text language sql as $$
   select string_agg(title, ', ' order by position) from published.currently_reading
+$$;
+
+create function pg_temp.published_finished() returns text language sql as $$
+  select string_agg(format('%s/%s/%s/%s', title,
+      case finished_on when (now() at time zone 'Europe/London')::date then 'today'
+        else coalesce(finished_on::text, 'unknown') end,
+      coalesce(rating::text, 'unrated'), coalesce(goodreads_book_id, 'no id')), ', ' order by title)
+  from published.finished_books
 $$;
 
 set local role anon;
@@ -949,6 +971,11 @@ begin
     raise exception 'anon does not see exactly the books the published owner is reading: %',
       pg_temp.published_reading();
   end if;
+  if pg_temp.published_finished() is distinct from
+     'owner-today/today/4.25/77, owner-undated/unknown/unrated/no id' then
+    raise exception 'anon does not see exactly the books the published owner has finished: %',
+      pg_temp.published_finished();
+  end if;
 end
 $$;
 set local role postgres;
@@ -957,7 +984,7 @@ delete from publishing.published_owner;
 set local role anon;
 do $$
 begin
-  if pg_temp.published_reading() is not null then
+  if pg_temp.published_reading() is not null or pg_temp.published_finished() is not null then
     raise exception 'books are published with no published owner set';
   end if;
 end

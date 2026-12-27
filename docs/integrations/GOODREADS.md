@@ -1,7 +1,7 @@
 # Goodreads reading integration
 
-**Status: `currently-reading` built (2026-12-27, #222), local only. The `read` and `to-read`
-shelves, the CSV import and going live are #223 to #227.**
+**Status: `currently-reading` (#222) and `read` (#223) built on 2026-12-27, local only. The CSV
+import, re-reads and removals, the `to-read` shelf and going live are #224 to #227.**
 
 Goodreads is the source of truth for what the owner reads. Terms follow
 [CONTEXT.md](../../CONTEXT.md).
@@ -35,6 +35,11 @@ JavaScript that holds escaped HTML. Probed on 2026-12-27 against public profiles
   optional: without it, the image server sends the full-size cover. The worker removes it.
 - A book with no cover has a `nophoto` placeholder, which is stored as no cover.
 - At most 100 books, and no dates.
+- `sort` and `order` work. The worker asks for `read` by `date_read`, latest first, so that on
+  a shelf of over 100 books a new finish is among those sent.
+- A rating is five star images, each full, empty or a quarter, half or three quarters full,
+  because Goodreads has had quarter stars since October 2026. Five empty stars mean unrated,
+  which is stored as no rating.
 
 ### How soon a shelf change shows up
 
@@ -50,17 +55,29 @@ rests on one test, with a book taken off a shelf.
 
 ## How the sync works
 
-`scripts/goodreads/goodreads_sync.py`, standard library only. A run reads the whole shelf,
-then replaces the stored one through `replace_reading_shelf(p_shelf, p_books)`, in one
-transaction, and then records its time in `sync_runs`. A book that has left the shelf is
-deleted, so it stops showing.
+`scripts/goodreads/goodreads_sync.py`, standard library only. A run reads both shelves in
+full, then stores them through `sync_reading_shelves(p_shelves, p_day)`, in one transaction,
+and then records its time in `sync_runs`.
 
-Because a short list deletes books, anything less than a full reading of the right shelf
-fails the run and changes nothing:
+- A book that has left `currently-reading` unfinished is deleted, so it stops showing.
+- A book on `read` with no Read-through gets one. `p_day`, the Local day of the run, is its
+  Finish date.
+- The date is left unknown when the book may have been there all along: at the first sync,
+  which is the one with no stored book on `read`, and at the end of a list of 100 or more,
+  after every book already known. There, an older book moves up when another leaves.
+- Nothing is removed for leaving `read`, however long the shelf is. #225 adds removals, and a
+  second Read-through for a book read again. Until then a book read again keeps its first one.
+
+If the very first sync finds `read` empty, the next one still counts as the first, so the
+first book finished after it has an unknown date.
+
+Because a short list deletes books or misses them, anything less than a full reading of the
+right shelves fails the run and changes nothing:
 
 - a response that is not a complete widget;
 - a widget for another shelf, profile or `widget_id`;
-- a book with no id, title or author;
+- a book with no id, title or author, or a rating that is not five known stars;
+- an empty `read` shelf when finished books are stored;
 - anything in the widget the parser does not recognise: another part, a link or text outside
   the known parts, or a link to a book it did not find. Otherwise an error message or renamed
   markup could look like an empty shelf.
@@ -74,8 +91,13 @@ on Today and on the Sources page, and the public site keeps the last known books
 ## What is published
 
 `published.currently_reading`: title, author, cover address and position. An Unpublished
-day never affects reading, so this view does not use the shared filter, and
-`scripts/verify-published-views.sql` exempts it by name.
+day never affects reading, so the reading views do not use the shared filter, and
+`scripts/verify-published-views.sql` exempts each by name.
+
+`published.finished_books`, one row for each Read-through: Finish date, title, author, cover
+address, rating and Goodreads' book id. `/reading` shows them all, and the home page's day log
+shows each on its Finish date. The book id makes the link to the book's page. It is the same
+for everyone, unlike the review id.
 
 Covers load from Goodreads' image server in the visitor's browser, with no referrer. A
 plain tile with the title stands in for one that is missing or does not load.
