@@ -36,7 +36,7 @@ Two or more consecutive exercises in a workout that share a Hevy `superset_id`. 
 ### Energy
 
 **Calories eaten**:
-The food energy the owner logged in MyFitnessPal for a day, as passed on by Garmin.
+The food energy the owner logged in MyFitnessPal for a day: the phone's figure from the **Switch-over day**, and Garmin's before it.
 _Avoid_: Consumed calories (the storage/Garmin word, not a UI label), intake, food calories
 
 **Protein eaten**, **Carbohydrates eaten**, **Fat eaten**:
@@ -65,6 +65,10 @@ _Avoid_: Zero calories, missing intake
 
 **MFP link date**:
 2026-09-28, the first day MyFitnessPal passed food to Garmin. Before it, no day has **Calories eaten**, and that is expected rather than a gap in logging. After it, a day with no **Calories eaten** is unknown: nothing was logged, or the link broke. The two cannot be told apart, and neither one means nothing was eaten.
+
+**Switch-over day**:
+The earliest **Local day** the owner's phone has delivered nutrition for. From it on, **Calories eaten** and **Macros** come from the phone only, and Garmin's calorie figure is ignored, even on a day the phone missed. Earlier days keep Garmin's figure and have no **Macros**. Until the phone has delivered, there is none. The **Calorie goal** comes from Garmin on both sides of it.
+_Avoid_: Link date (that is the **MFP link date**), cut-over
 
 ### GitHub
 

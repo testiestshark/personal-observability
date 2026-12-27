@@ -13,6 +13,7 @@ import {
   getCurrentUser,
   startAuthenticator,
 } from "@/lib/auth/auth.functions";
+import { getNutritionReceivedAt } from "@/lib/nutrition/nutrition.functions";
 import { getDayPublished, setDayPublished } from "@/lib/public-site/unpublished-days.functions";
 import {
   addWeightEntry,
@@ -133,6 +134,7 @@ describe("private server functions", () => {
     ["getFitnessActivity", () => getFitnessActivity({ data: { id } })],
     ["getLatestGarminDay", () => getLatestGarminDay()],
     ["getWorkerRun", () => getWorkerRun({ data: { source: "garmin" } })],
+    ["getNutritionReceivedAt", () => getNutritionReceivedAt()],
     ["getDayPublished", () => getDayPublished({ data: { day } })],
     ["setDayPublished", () => setDayPublished({ data: { day, published: false } })],
     ["listWeightEntries", () => listWeightEntries()],
