@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -19,6 +19,16 @@ describe("the site name", () => {
     const manifest = JSON.parse(readFileSync("public/manifest.webmanifest", "utf8"));
     expect(manifest.name).toBe(SITE_NAME);
     expect(manifest.short_name).toBe(SITE_NAME);
+  });
+
+  it("gives the installed app a maskable icon of its own, which fills its square", () => {
+    const manifest = JSON.parse(readFileSync("public/manifest.webmanifest", "utf8"));
+    const icons: Array<{ src: string; purpose: string }> = manifest.icons;
+    const maskable = icons.filter((icon) => icon.purpose === "maskable").map((icon) => icon.src);
+    const plain = icons.filter((icon) => icon.purpose === "any").map((icon) => icon.src);
+    expect(maskable).toEqual(["/icon-512-maskable.png"]);
+    expect(plain).not.toContain("/icon-512-maskable.png");
+    for (const src of [...maskable, ...plain]) expect(existsSync(`public${src}`)).toBe(true);
   });
 
   it("leaves no page or component calling the site by the project's name", () => {
