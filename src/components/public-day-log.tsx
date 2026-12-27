@@ -14,8 +14,18 @@ import {
   Scale,
   Wind,
 } from "lucide-react";
-import { type ReactNode, useEffect, useId, useRef } from "react";
 
+import {
+  Card,
+  dayGridClass,
+  DayHeading,
+  DayStrip,
+  Figure,
+  Note,
+  rowBadgeClass,
+  rowClass,
+  StepLink,
+} from "@/components/day-cards";
 import {
   formatActivityTime,
   formatActivityType,
@@ -27,7 +37,6 @@ import { workoutHeader } from "@/lib/health/workout";
 import {
   average,
   barShares,
-  dayParts,
   formatLongDay,
   formatShortDay,
   isEmptyDay,
@@ -37,15 +46,11 @@ import {
   type PublicSource,
 } from "@/lib/public-site/public-days";
 import { runSummaryLine, workoutSummaryLine } from "@/lib/public-site/summary-lines";
+import { searchFor } from "@/lib/days/day-window";
 import { cn } from "@/lib/utils";
 import { formatWeight } from "@/lib/weight/units";
 
 const UNAVAILABLE = "Can't be shown right now.";
-
-/** The URL of a day. The newest day is the page with no day in its address. */
-function searchFor(day: string, newest: string): { day: string | undefined } {
-  return { day: day === newest ? undefined : day };
-}
 
 function formatCount(value: number): string {
   return Math.round(value).toLocaleString("en-GB");
@@ -80,30 +85,46 @@ export function PublicDayLog({ log, wanted }: { log: PublicLog; wanted: string |
 
   return (
     <>
-      <DayStrip days={days} selected={selected.day} newest={newest.day} />
+      <DayStrip
+        to="/"
+        days={days.map((day) => ({
+          day: day.day,
+          marked: day.runs.length > 0 || day.workouts.length > 0,
+          faint: isEmptyDay(day),
+        }))}
+        selected={selected.day}
+        newest={newest.day}
+      />
       <div className="mx-auto w-full max-w-5xl px-5">
-        <div className="mt-10 flex items-end justify-between gap-4">
-          <div>
-            <p className="text-sm font-medium text-primary">
-              {index === 0
-                ? "Latest"
-                : `${index} ${index === 1 ? "day" : "days"} before the latest`}
-            </p>
-            <h2 className="mt-1 text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
-              <time dateTime={selected.day}>{formatLongDay(selected.day)}</time>
-            </h2>
-          </div>
-          <div className="flex shrink-0 gap-2">
-            <StepLink day={older?.day} newest={newest.day} label="Earlier day" icon={ChevronLeft} />
-            <StepLink day={newer?.day} newest={newest.day} label="Later day" icon={ChevronRight} />
-          </div>
+        <div className="mt-10">
+          <DayHeading
+            eyebrow={
+              index === 0 ? "Latest" : `${index} ${index === 1 ? "day" : "days"} before the latest`
+            }
+            day={selected.day}
+          >
+            <StepLink
+              to="/"
+              day={older?.day}
+              newest={newest.day}
+              label="Earlier day"
+              icon={ChevronLeft}
+            />
+            <StepLink
+              to="/"
+              day={newer?.day}
+              newest={newest.day}
+              label="Later day"
+              icon={ChevronRight}
+            />
+          </DayHeading>
         </div>
         {isEmptyDay(selected) ? (
           <p className="mt-3 text-muted-foreground">Nothing is published for this day.</p>
         ) : null}
         <FinishedOnDay day={selected} unavailable={unavailable} />
 
-        <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-12">
+        <div className={cn("mt-8", dayGridClass)}>
           <TrainingCard day={selected} unavailable={unavailable} />
           <StepsCard day={selected} context={context} />
           <ReadingCard
@@ -182,170 +203,6 @@ type Context = {
   newest: string;
   unavailable: PublicSource[];
 };
-
-/** The days as a row of buttons, newest at the right-hand end. */
-function DayStrip({
-  days,
-  selected,
-  newest,
-}: {
-  days: PublicDay[];
-  selected: string;
-  newest: string;
-}) {
-  const list = useRef<HTMLOListElement>(null);
-  const current = useRef<HTMLAnchorElement>(null);
-
-  // Keep the selected day in view, moving only the strip and never the page.
-  useEffect(() => {
-    const strip = list.current;
-    const button = current.current;
-    if (!strip || !button) return;
-    const stripBox = strip.getBoundingClientRect();
-    const buttonBox = button.getBoundingClientRect();
-    strip.scrollBy({
-      left: buttonBox.left + buttonBox.width / 2 - (stripBox.left + stripBox.width / 2),
-    });
-  }, [selected]);
-
-  return (
-    <nav
-      aria-label="Days"
-      className="sticky top-0 z-10 border-y border-border bg-background/80 backdrop-blur-xl"
-    >
-      {/* Reversed, so the list starts scrolled to the newest day and reads left to right. */}
-      <ol
-        ref={list}
-        className="hide-scrollbar mx-auto flex w-full max-w-5xl flex-row-reverse gap-1 overflow-x-auto px-5 py-3"
-      >
-        {days.map((day) => {
-          const isSelected = day.day === selected;
-          const trained = day.runs.length > 0 || day.workouts.length > 0;
-          const { weekday, dayOfMonth } = dayParts(day.day);
-          return (
-            <li key={day.day} className="shrink-0">
-              <Link
-                ref={isSelected ? current : undefined}
-                to="/"
-                search={searchFor(day.day, newest)}
-                resetScroll={false}
-                aria-current={isSelected ? "date" : undefined}
-                aria-label={`${formatLongDay(day.day)}${trained ? ", trained" : ""}`}
-                className={cn(
-                  "flex w-11 flex-col items-center rounded-2xl py-2 transition-colors",
-                  isSelected
-                    ? "bg-foreground text-background"
-                    : isEmptyDay(day)
-                      ? "text-muted-foreground/60 hover:bg-muted"
-                      : "text-foreground hover:bg-muted",
-                )}
-              >
-                <span className="text-[11px] font-medium opacity-70">{weekday}</span>
-                <span className="mt-0.5 text-base font-semibold tabular-nums">{dayOfMonth}</span>
-                <span
-                  className={cn(
-                    "mt-1 size-1 rounded-full",
-                    !trained ? "bg-transparent" : isSelected ? "bg-background" : "bg-primary",
-                  )}
-                />
-              </Link>
-            </li>
-          );
-        })}
-      </ol>
-    </nav>
-  );
-}
-
-/** A round button to the day before or after. At either end of the log it is inert. */
-function StepLink({
-  day,
-  newest,
-  label,
-  icon: Icon,
-}: {
-  day: string | undefined;
-  newest: string;
-  label: string;
-  icon: LucideIcon;
-}) {
-  const shape =
-    "flex size-10 items-center justify-center rounded-full border border-border bg-card transition-colors";
-  if (!day) {
-    return (
-      <span aria-hidden="true" className={cn(shape, "text-muted-foreground/40")}>
-        <Icon className="size-4" />
-      </span>
-    );
-  }
-  return (
-    <Link
-      to="/"
-      search={searchFor(day, newest)}
-      resetScroll={false}
-      aria-label={label}
-      className={cn(shape, "hover:bg-muted")}
-    >
-      <Icon aria-hidden="true" className="size-4" />
-    </Link>
-  );
-}
-
-function Card({
-  title,
-  icon: Icon,
-  className,
-  children,
-}: {
-  title: string;
-  icon: LucideIcon;
-  className: string;
-  children: ReactNode;
-}) {
-  const id = useId();
-  return (
-    <section
-      aria-labelledby={id}
-      className={cn(
-        "flex min-w-0 flex-col rounded-3xl border border-border bg-card p-5 shadow-[0_1px_2px_rgb(0_0_0/0.04)] sm:p-6",
-        className,
-      )}
-    >
-      <h3 id={id} className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-        <Icon aria-hidden="true" className="size-4 shrink-0" />
-        {title}
-      </h3>
-      {children}
-    </section>
-  );
-}
-
-/** A card's headline number. Without a value it is a dash, which is not a 0. */
-function Figure({ value, unit }: { value: string | null; unit?: string | undefined }) {
-  return (
-    <p className="mt-3 text-3xl font-semibold tracking-[-0.03em] tabular-nums sm:text-4xl">
-      {value === null ? (
-        <span className="text-muted-foreground/50">—</span>
-      ) : (
-        <>
-          {value}
-          {unit ? (
-            <>
-              {" "}
-              <span className="text-base font-medium tracking-normal text-muted-foreground">
-                {unit}
-              </span>
-            </>
-          ) : null}
-        </>
-      )}
-    </p>
-  );
-}
-
-function Note({ children }: { children: ReactNode }) {
-  return <p className="mt-1 text-sm text-muted-foreground">{children}</p>;
-}
 
 /**
  * One value across every day of the log, oldest on the left, with the selected day
@@ -571,9 +428,6 @@ function GithubCard({ day, context }: { day: PublicDay; context: Context }) {
   );
 }
 
-const rowClass = "group flex items-center gap-4 py-3";
-const badgeClass =
-  "flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground";
 const allLinkClass =
   "rounded-full border border-border px-3.5 py-1.5 text-sm font-medium transition-colors hover:bg-muted";
 
@@ -609,7 +463,7 @@ function TrainingCard({ day, unavailable }: { day: PublicDay; unavailable: Publi
           {day.runs.map((run) => (
             <li key={run.id}>
               <Link to="/runs/$id" params={{ id: run.id }} className={rowClass}>
-                <span className={badgeClass}>
+                <span className={rowBadgeClass}>
                   <Footprints aria-hidden="true" className="size-4" />
                 </span>
                 <RowText
@@ -624,7 +478,7 @@ function TrainingCard({ day, unavailable }: { day: PublicDay; unavailable: Publi
           {day.workouts.map((workout) => (
             <li key={workout.id}>
               <Link to="/workouts/$id" params={{ id: workout.id }} className={rowClass}>
-                <span className={badgeClass}>
+                <span className={rowBadgeClass}>
                   <Dumbbell aria-hidden="true" className="size-4" />
                 </span>
                 <RowText

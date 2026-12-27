@@ -259,7 +259,7 @@ function LoginFrame({ children }: { children: ReactNode }) {
     <div className="grid min-h-screen place-items-center bg-background px-5 py-12">
       <div className="w-full max-w-sm">
         <div className="mb-8">
-          <p className="font-display text-lg leading-tight text-foreground">{SITE_NAME}</p>
+          <p className="text-3xl font-semibold tracking-[-0.04em] text-foreground">{SITE_NAME}</p>
           <p className="mt-2 text-xs text-muted-foreground">Private workspace</p>
         </div>
 

@@ -54,7 +54,7 @@ function Settings() {
       />
 
       <div className="grid gap-4">
-        <section className="rounded-xl border border-border bg-card p-4">
+        <section className="rounded-3xl border border-border bg-card p-5">
           <h2 className="text-sm font-medium">Account</h2>
           <div className="mt-2">
             <PlaceholderRow label="Signed in as" value={user?.email ?? "—"} />
@@ -68,7 +68,7 @@ function Settings() {
           onConfirm={handleConfirm}
         />
 
-        <section className="rounded-xl border border-border bg-card p-4">
+        <section className="rounded-3xl border border-border bg-card p-5">
           <h2 className="text-sm font-medium">Preferences</h2>
           <div className="mt-2">
             <PlaceholderRow label="Display name" value="—" />

@@ -2,7 +2,8 @@
 @source "../src";
 @import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark *));
+/* Dark follows the reader's preference, as the colour tokens below do. */
+@custom-variant dark (@media (prefers-color-scheme: dark));
 
 /*
  * Design system definition.
@@ -10,17 +11,16 @@
  * The @theme inline block maps CSS custom properties to Tailwind utility
  * classes (e.g. --color-primary -> bg-primary, text-primary).
  *
- * The :root and .dark blocks define the actual color values using oklch.
- * All colors MUST use oklch format.
+ * The :root block and its dark media query define the actual color values using
+ * oklch. All colors MUST use oklch format.
  *
  * To add a new semantic color:
- * 1. Add the variable to :root (light value) and .dark (dark value)
+ * 1. Add the variable to :root (light value) and the dark media query (dark value)
  * 2. Register it in @theme inline as --color-<name>: var(--<name>)
  */
 
 @theme inline {
-  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Newsreader", ui-serif, Georgia, serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -64,110 +64,11 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
-:root {
-  --radius: 0.75rem;
-  --background: oklch(0.985 0.005 95);
-  --foreground: oklch(0.26 0.012 250);
-  --card: oklch(0.996 0.003 95);
-  --card-foreground: oklch(0.26 0.012 250);
-  --popover: oklch(0.996 0.003 95);
-  --popover-foreground: oklch(0.26 0.012 250);
-  --primary: oklch(0.44 0.045 200);
-  --primary-foreground: oklch(0.985 0.005 95);
-  --secondary: oklch(0.945 0.008 95);
-  --secondary-foreground: oklch(0.3 0.012 250);
-  --muted: oklch(0.945 0.008 95);
-  --muted-foreground: oklch(0.53 0.014 250);
-  --accent: oklch(0.93 0.012 190);
-  --accent-foreground: oklch(0.3 0.02 220);
-  --destructive: oklch(0.55 0.16 25);
-  --destructive-foreground: oklch(0.985 0.005 95);
-  --border: oklch(0.9 0.008 95);
-  --input: oklch(0.9 0.008 95);
-  --ring: oklch(0.64 0.03 200);
-  --chart-1: oklch(0.55 0.06 200);
-  --chart-2: oklch(0.62 0.07 150);
-  --chart-3: oklch(0.66 0.08 80);
-  --chart-4: oklch(0.58 0.06 280);
-  --chart-5: oklch(0.6 0.08 30);
-  --sidebar: oklch(0.968 0.006 95);
-  --sidebar-foreground: oklch(0.26 0.012 250);
-  --sidebar-primary: oklch(0.44 0.045 200);
-  --sidebar-primary-foreground: oklch(0.985 0.005 95);
-  --sidebar-accent: oklch(0.93 0.012 190);
-  --sidebar-accent-foreground: oklch(0.3 0.02 220);
-  --sidebar-border: oklch(0.9 0.008 95);
-  --sidebar-ring: oklch(0.64 0.03 200);
-}
-
-.dark {
-  --background: oklch(0.129 0.042 264.695);
-  --foreground: oklch(0.984 0.003 247.858);
-  --card: oklch(0.208 0.042 265.755);
-  --card-foreground: oklch(0.984 0.003 247.858);
-  --popover: oklch(0.208 0.042 265.755);
-  --popover-foreground: oklch(0.984 0.003 247.858);
-  --primary: oklch(0.929 0.013 255.508);
-  --primary-foreground: oklch(0.208 0.042 265.755);
-  --secondary: oklch(0.279 0.041 260.031);
-  --secondary-foreground: oklch(0.984 0.003 247.858);
-  --muted: oklch(0.279 0.041 260.031);
-  --muted-foreground: oklch(0.704 0.04 256.788);
-  --accent: oklch(0.279 0.041 260.031);
-  --accent-foreground: oklch(0.984 0.003 247.858);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.551 0.027 264.364);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.208 0.042 265.755);
-  --sidebar-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.279 0.041 260.031);
-  --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.551 0.027 264.364);
-}
-
-@layer base {
-  * {
-    border-color: var(--color-border);
-  }
-
-  body {
-    background-color: var(--color-background);
-    color: var(--color-foreground);
-    font-family: var(--font-sans);
-    -webkit-font-smoothing: antialiased;
-  }
-}
-
-@utility font-display {
-  font-family: var(--font-display);
-  font-weight: 400;
-  letter-spacing: -0.01em;
-}
-
-@utility hide-scrollbar {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-  &::-webkit-scrollbar {
-    display: none;
-  }
-}
-
 /*
- * The public site's own look, apart from the private app's: neutral surfaces, one
- * accent, and the reader's light or dark preference. A public page puts `public-site`
- * on its <main>; the tokens are set on the root so the body behind it matches too.
+ * One look for the whole site, public pages and the private app alike: neutral
+ * surfaces, one accent, and the reader's light or dark preference.
  */
-:root:has(.public-site) {
+:root {
   --radius: 1rem;
   --background: oklch(0.972 0.002 265);
   --foreground: oklch(0.2 0.01 265);
@@ -183,14 +84,29 @@
   --muted-foreground: oklch(0.5 0.012 265);
   --accent: oklch(0.95 0.02 278);
   --accent-foreground: oklch(0.32 0.1 278);
+  --destructive: oklch(0.55 0.16 25);
+  --destructive-foreground: oklch(0.99 0 0);
   --border: oklch(0.915 0.004 265);
   --input: oklch(0.915 0.004 265);
   --ring: oklch(0.53 0.22 278);
+  --chart-1: oklch(0.53 0.22 278);
+  --chart-2: oklch(0.62 0.07 150);
+  --chart-3: oklch(0.66 0.08 80);
+  --chart-4: oklch(0.58 0.06 280);
+  --chart-5: oklch(0.6 0.08 30);
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.2 0.01 265);
+  --sidebar-primary: oklch(0.53 0.22 278);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.95 0.02 278);
+  --sidebar-accent-foreground: oklch(0.32 0.1 278);
+  --sidebar-border: oklch(0.915 0.004 265);
+  --sidebar-ring: oklch(0.53 0.22 278);
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:has(.public-site) {
+  :root {
     --background: oklch(0.13 0.005 270);
     --foreground: oklch(0.96 0.003 265);
     --card: oklch(0.185 0.006 270);
@@ -206,28 +122,49 @@
     --accent: oklch(0.27 0.04 280);
     --accent-foreground: oklch(0.92 0.03 280);
     --destructive: oklch(0.704 0.191 22.216);
+    --destructive-foreground: oklch(0.16 0.02 280);
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 15%);
     --ring: oklch(0.74 0.15 280);
+    --chart-1: oklch(0.74 0.15 280);
+    --chart-2: oklch(0.72 0.1 150);
+    --sidebar: oklch(0.185 0.006 270);
+    --sidebar-foreground: oklch(0.96 0.003 265);
+    --sidebar-primary: oklch(0.74 0.15 280);
+    --sidebar-primary-foreground: oklch(0.16 0.02 280);
+    --sidebar-accent: oklch(0.27 0.04 280);
+    --sidebar-accent-foreground: oklch(0.92 0.03 280);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.74 0.15 280);
     color-scheme: dark;
   }
 }
 
-.public-site {
-  font-family:
-    "Inter",
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    sans-serif;
-  letter-spacing: -0.011em;
-  font-feature-settings: "cv11", "ss01";
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    letter-spacing: -0.011em;
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+  }
 }
 
-/* The public site's headings use its own typeface, not the private app's serif. */
-.public-site .font-display {
-  font-family: inherit;
+/* A heading or a headline figure. */
+@utility font-display {
   font-weight: 600;
   letter-spacing: -0.025em;
+}
+
+@utility hide-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }

@@ -66,7 +66,7 @@ function PublicHome() {
   const { day } = Route.useSearch();
 
   return (
-    <main className="public-site min-h-screen bg-background pb-16 text-foreground">
+    <main className="min-h-screen bg-background pb-16 text-foreground">
       <header className="mx-auto flex w-full max-w-5xl flex-wrap items-end justify-between gap-x-8 gap-y-5 px-5 pt-14 pb-8 sm:pt-20 sm:pb-10">
         <h1 className="text-4xl font-semibold tracking-[-0.04em] sm:text-6xl">{SITE_NAME}</h1>
         <nav aria-label="Sections" className="flex gap-2">

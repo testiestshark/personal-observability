@@ -64,7 +64,7 @@ This wipes local `auth.users` along with everything else, so any account created
    Expected: immediate redirect to `/login`, no flash of the app shell first. This is `beforeLoad` in [`src/routes/__root.tsx`](../src/routes/__root.tsx) refusing an unauthenticated request server-side. `http://localhost:8080/` is the public page: it opens without signing in and shows none of the app's navigation.
 
 2. **On the login page, click "Create one," enter an email and an 8+ character password, submit.**
-   Expected: redirected straight to `/me` (Today), app shell now visible (sidebar nav, bottom nav on mobile widths).
+   Expected: redirected straight to `/me` (Today), app shell now visible (section links beside the name, bottom nav on mobile widths).
    If instead you see "Check your email to confirm the account" — email confirmations are on for this local project. Get the link from Mailpit at `http://127.0.0.1:54324`, follow it, then sign in normally from `/login`.
 
 3. **Go to Settings.**

@@ -95,7 +95,7 @@ export function WeightTrend({ entries }: { entries: readonly WeightEntry[] }) {
   const hasChart = points.length >= 2;
 
   return (
-    <section className="rounded-xl border border-border bg-card p-4">
+    <section className="rounded-3xl border border-border bg-card p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-sm font-medium">Trend</h2>
 

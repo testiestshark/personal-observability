@@ -128,7 +128,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap",
       },
       // The tab has a heavier cut of the icon than the phone does; the PNG is for
       // browsers that do not take an SVG icon.
@@ -167,7 +167,8 @@ function RootComponent() {
   const content = isPublicPath(pathname) ? (
     <Outlet />
   ) : (
-    <AppShell>
+    // The day view fills the width, as the public home page does.
+    <AppShell wide={pathname === "/me" || pathname === "/me/"}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
     </AppShell>

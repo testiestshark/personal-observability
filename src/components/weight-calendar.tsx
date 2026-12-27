@@ -81,7 +81,7 @@ export function WeightCalendar({
   }
 
   return (
-    <section className="rounded-xl border border-border bg-card p-4">
+    <section className="rounded-3xl border border-border bg-card p-5">
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
         <Button
           variant="ghost"

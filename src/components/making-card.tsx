@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, GitCommitHorizontal } from "lucide-react";
 import { Bar, BarChart, XAxis } from "recharts";
 
 import {
@@ -10,6 +10,7 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart";
 import type { ChartConfig } from "@/components/ui/chart";
+import { Card, Figure, Note, SyncPill } from "@/components/day-cards";
 import { formatSyncTime } from "@/lib/health/format";
 import { formatStale, isWorkerStale } from "@/lib/sync/freshness";
 import type { GithubMaking } from "@/lib/github/github.functions";
@@ -28,12 +29,15 @@ export function MakingCard({
   day,
   workerRun,
   now,
+  className,
 }: {
   making: GithubMaking;
   day: string;
   /** When the GitHub worker's latest Worker run succeeded, or null if it never has. */
   workerRun: string | null;
   now: Date;
+  /** Where the card sits in the day's grid. */
+  className?: string;
 }) {
   const { accounts, contributions, commits } = making;
   const summary = summariseDay(accounts, contributions, day);
@@ -51,24 +55,12 @@ export function MakingCard({
   const pillLabel = stale ? formatStale(workerRun, now) : formatSyncTime(lastSyncedAt);
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-4 md:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <h2 className="text-[11px] font-normal tracking-[0.16em] uppercase text-muted-foreground">
-          GitHub
-        </h2>
-        {pillLabel ? (
-          <span
-            className={
-              stale
-                ? "rounded-full bg-destructive/10 px-2.5 py-1 text-[11px] text-destructive"
-                : "rounded-full bg-muted px-2.5 py-1 text-[11px] text-muted-foreground"
-            }
-          >
-            {pillLabel}
-          </span>
-        ) : null}
-      </div>
-
+    <Card
+      title="GitHub"
+      icon={GitCommitHorizontal}
+      className={className ?? ""}
+      aside={pillLabel ? <SyncPill label={pillLabel} stale={stale} /> : null}
+    >
       {accounts.length === 0 ? (
         <div className="mt-4 rounded-xl border border-dashed border-border bg-muted/30 px-4 py-8 text-center text-xs text-muted-foreground">
           No GitHub account connected yet.
@@ -79,10 +71,11 @@ export function MakingCard({
             <p className="mt-4 text-sm text-muted-foreground">Not synced for this day yet.</p>
           ) : (
             <>
-              <p className="mt-1 font-display text-xl text-foreground">
-                {plural(summary.total, "contribution", "contributions")}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">{breakdown(summary.tally)}</p>
+              <Figure
+                value={summary.total.toLocaleString("en-GB")}
+                unit={summary.total === 1 ? "contribution" : "contributions"}
+              />
+              <Note>{breakdown(summary.tally)}</Note>
             </>
           )}
 
@@ -103,7 +96,7 @@ export function MakingCard({
           <WeekStrip making={making} day={day} />
         </>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -201,12 +194,12 @@ function AccountBlock({
     <Link
       to="/me/github/$day"
       params={{ day }}
-      className="block rounded-xl border border-border bg-background/40 p-3.5 transition-colors hover:bg-accent"
+      className="block rounded-2xl border border-border bg-background/40 p-4 transition-colors hover:bg-accent"
     >
       {content}
     </Link>
   ) : (
-    <article className="rounded-xl border border-border bg-background/40 p-3.5">{content}</article>
+    <article className="rounded-2xl border border-border bg-background/40 p-4">{content}</article>
   );
 }
 
@@ -222,8 +215,8 @@ function WeekStrip({ making, day }: { making: GithubMaking; day: string }) {
   return (
     <div className="mt-5">
       <div className="flex items-baseline justify-between gap-3">
-        <p className="text-[11px] tracking-[0.16em] uppercase text-muted-foreground">Last 7 days</p>
-        <p className="text-xs text-foreground">
+        <p className="text-sm font-medium text-muted-foreground">Last 7 days</p>
+        <p className="text-sm font-medium tabular-nums">
           {plural(
             weekTotal(making.accounts, making.contributions, day),
             "contribution",

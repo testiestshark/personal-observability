@@ -1,31 +1,43 @@
 import { SITE_NAME } from "@/lib/public-site/brand";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import {
+  Activity,
   ChevronLeft,
   ChevronRight,
-  Clock3,
+  Dumbbell,
   Flame,
   Footprints,
   HeartPulse,
+  type LucideIcon,
   Moon,
   Sparkles,
   Utensils,
 } from "lucide-react";
-import type { ComponentType, ReactNode } from "react";
 import { z } from "zod";
 
-import { PageHeader } from "@/components/app-shell";
+import {
+  Card,
+  dayGridClass,
+  DayHeading,
+  DayStrip,
+  Figure,
+  Note,
+  rowBadgeClass,
+  rowClass,
+  StepLink,
+  SyncPill,
+} from "@/components/day-cards";
 import { DayPublishing } from "@/components/day-publishing";
 import { MakingCard } from "@/components/making-card";
 import { StaleStrip } from "@/components/stale-strip";
+import { dayWindow } from "@/lib/days/day-window";
+import { relativeDayLabel } from "@/lib/days/relative-day";
 import { getGithubMaking } from "@/lib/github/github.functions";
 import {
   caloriesEatenNote,
   formatActivitySummary,
   formatActivityTime,
   formatActivityType,
-  formatCalories,
-  formatHeartRate,
   formatSleep,
   formatSleepWindow,
   formatSyncTime,
@@ -42,7 +54,8 @@ import {
 import { runWeatherPreview } from "@/lib/health/run-weather";
 import { getDayPublished, setDayPublished } from "@/lib/public-site/unpublished-days.functions";
 import { formatStale, isWorkerStale, oldestWorkerRun, staleWorkers } from "@/lib/sync/freshness";
-import { currentLondonDay, formatDayLabel, shiftDay } from "@/lib/weight/units";
+import { cn } from "@/lib/utils";
+import { currentLondonDay, shiftDay } from "@/lib/weight/units";
 
 const daySchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-([12]\d|3[01]|0[1-9])$/);
 
@@ -117,6 +130,7 @@ function Today() {
   // The card combines two sources, so it is only as fresh as the older one.
   const fitnessRun = oldestWorkerRun([garminRun, hevyRun]);
   const fitnessStale = isWorkerStale(fitnessRun, now);
+  const fitnessLabel = fitnessStale ? formatStale(fitnessRun, now) : formatSyncTime(fitnessRun);
 
   /** Returns an error message, or null once the change is stored and the page refreshed. */
   async function handlePublishedChange(day: string, next: boolean): Promise<string | null> {
@@ -128,260 +142,228 @@ function Today() {
 
   return (
     <>
-      <PageHeader
-        eyebrow={isToday ? "Today" : formatDayLabel(viewedDay)}
-        title="Your day at a glance"
-        subtitle="Health and activity from Garmin Connect, refreshed automatically."
+      <h1 className="sr-only">Your day</h1>
+      {/* The private record marks no day: the strip only chooses one. */}
+      <DayStrip
+        to="/me"
+        days={dayWindow(viewedDay, today).map((day) => ({ day, marked: false, faint: false }))}
+        selected={viewedDay}
+        newest={today}
       />
 
-      <StaleStrip
-        sources={staleWorkers(
-          { garmin: garminRun, hevy: hevyRun, github: githubRun, goodreads: goodreadsRun },
-          now,
-        )}
-      />
+      <div className="mx-auto w-full max-w-5xl px-5">
+        <div className="mt-10 mb-6">
+          <DayHeading eyebrow={relativeDayLabel(viewedDay, today)} day={viewedDay}>
+            <StepLink
+              to="/me"
+              day={shiftDay(viewedDay, -1)}
+              newest={today}
+              label="Earlier day"
+              icon={ChevronLeft}
+            />
+            <StepLink
+              to="/me"
+              day={isToday ? undefined : shiftDay(viewedDay, 1)}
+              newest={today}
+              label="Later day"
+              icon={ChevronRight}
+            />
+          </DayHeading>
+        </div>
 
-      <DayNavigator day={viewedDay} isToday={isToday} />
-
-      {/* Keyed by day, so an error or a pending change stays with the day it was for. */}
-      <DayPublishing
-        key={viewedDay}
-        day={viewedDay}
-        published={published}
-        onChange={handlePublishedChange}
-      />
-
-      <div className="grid gap-5">
-        <section className="rounded-2xl border border-border bg-card p-4 md:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <p className="text-[11px] tracking-[0.16em] uppercase text-muted-foreground">
-                Garmin + MyFitnessPal
-              </p>
-              <h2 className="mt-1 font-display text-xl text-foreground">Health</h2>
-            </div>
-            {syncLabel ? (
-              <span
-                className={
-                  garminStale
-                    ? "rounded-full bg-destructive/10 px-2.5 py-1 text-[11px] text-destructive"
-                    : "rounded-full bg-muted px-2.5 py-1 text-[11px] text-muted-foreground"
-                }
-              >
-                {syncLabel}
-              </span>
-            ) : null}
-          </div>
-
-          {health ? (
-            <HealthTiles health={health} day={viewedDay} today={today} />
-          ) : (
-            <EmptyState>No Garmin health data has arrived for this day yet.</EmptyState>
+        <StaleStrip
+          sources={staleWorkers(
+            { garmin: garminRun, hevy: hevyRun, github: githubRun, goodreads: goodreadsRun },
+            now,
           )}
-        </section>
+        />
 
-        <MakingCard making={making} day={viewedDay} workerRun={githubRun} now={now} />
+        {/* Keyed by day, so an error or a pending change stays with the day it was for. */}
+        <DayPublishing
+          key={viewedDay}
+          day={viewedDay}
+          published={published}
+          onChange={handlePublishedChange}
+        />
 
-        <section className="rounded-2xl border border-border bg-card p-4 md:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <p className="text-[11px] tracking-[0.16em] uppercase text-muted-foreground">
-                Hevy + Garmin
+        <div className={dayGridClass}>
+          <Card
+            title="Training"
+            icon={Activity}
+            className="col-span-2 lg:col-span-7"
+            aside={fitnessLabel ? <SyncPill label={fitnessLabel} stale={fitnessStale} /> : null}
+          >
+            {activities.length ? (
+              <ul className="mt-2 divide-y divide-border">
+                {activities.map((activity) => (
+                  <li key={activity.id}>
+                    <ActivityRow activity={activity} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-3 text-lg font-medium tracking-tight text-muted-foreground">
+                No activities recorded on this day.
               </p>
-              <h2 className="mt-1 font-display text-xl text-foreground">Fitness activities</h2>
-            </div>
-            <span
-              className={
-                fitnessStale
-                  ? "rounded-full bg-destructive/10 px-2.5 py-1 text-[11px] text-destructive"
-                  : "rounded-full bg-muted px-2.5 py-1 text-[11px] text-muted-foreground"
-              }
-            >
-              {fitnessStale ? formatStale(fitnessRun, now) : formatSyncTime(fitnessRun)}
-            </span>
-          </div>
+            )}
+          </Card>
 
-          {activities.length ? (
-            <div className="mt-4 grid gap-3">
-              {activities.map((activity) => (
-                <ActivityCard key={activity.id} activity={activity} />
-              ))}
-            </div>
-          ) : (
-            <EmptyState>No activities recorded on this day.</EmptyState>
-          )}
-        </section>
+          <Card
+            title="Steps"
+            icon={Footprints}
+            className="col-span-2 lg:col-span-5"
+            aside={syncLabel ? <SyncPill label={syncLabel} stale={garminStale} /> : null}
+          >
+            <Figure value={health?.steps?.toLocaleString("en-GB") ?? null} unit="steps" />
+            {health ? null : <Note>No Garmin health data has arrived for this day yet.</Note>}
+          </Card>
+
+          <ReadingCard
+            title="Sleep"
+            icon={Moon}
+            value={known(health?.totalSleepSeconds, formatSleep)}
+            note={health ? formatSleepWindow(health.sleepStartAt, health.sleepEndAt) : undefined}
+          />
+          <ReadingCard
+            title="Resting heart rate"
+            icon={HeartPulse}
+            value={known(health?.restingHeartRateBpm, String)}
+            unit="bpm"
+          />
+          <ReadingCard
+            title="Calories expended"
+            icon={Sparkles}
+            value={known(health?.totalCaloriesKcal, formatCount)}
+            unit="kcal"
+            note="Garmin estimate"
+          />
+          <ReadingCard
+            title="Active calories"
+            icon={Flame}
+            value={known(health?.activeCaloriesKcal, formatCount)}
+            unit="kcal"
+            note="Movement energy"
+          />
+
+          <CaloriesEatenCard health={health} day={viewedDay} today={today} />
+          <MakingCard
+            making={making}
+            day={viewedDay}
+            workerRun={githubRun}
+            now={now}
+            className="col-span-2 lg:col-span-7"
+          />
+        </div>
       </div>
     </>
   );
 }
 
-function ActivityCard({ activity }: { activity: FitnessActivity }) {
+function formatCount(value: number): string {
+  return value.toLocaleString("en-GB");
+}
+
+/** A value formatted for a card's figure, or null when the day does not have it. */
+function known(value: number | null | undefined, format: (value: number) => string): string | null {
+  return value === null || value === undefined ? null : format(value);
+}
+
+function activityIcon(activity: FitnessActivity): LucideIcon {
+  if (activity.source === "hevy") return Dumbbell;
+  return activity.type.includes("running") ? Footprints : Activity;
+}
+
+/** One activity of the day. It links to its own page when there is one. */
+function ActivityRow({ activity }: { activity: FitnessActivity }) {
   const linked = isActivityLinked(activity);
   const weather = runWeatherPreview(activity.weather ?? null);
+  const Icon = activityIcon(activity);
   const content = (
     <>
-      <div className="flex items-start justify-between gap-4">
-        <h3 className="min-w-0 truncate text-sm font-medium text-foreground">
+      <span className={rowBadgeClass}>
+        <Icon aria-hidden="true" className="size-4" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-medium">
           {activity.name ?? formatActivityType(activity.type)}
-        </h3>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <span className="flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[11px] text-muted-foreground">
-            <Clock3 className="h-3 w-3" />
-            {formatActivityTime(activity.startedAt)}
-          </span>
-          {linked ? <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden /> : null}
-        </div>
-      </div>
-      <p className="mt-1 text-xs text-muted-foreground">{formatActivitySummary(activity)}</p>
-      {weather ? <p className="mt-0.5 text-xs text-muted-foreground">{weather}</p> : null}
+        </span>
+        <span className="block truncate text-sm tabular-nums text-muted-foreground">
+          {formatActivityTime(activity.startedAt)} · {formatActivitySummary(activity)}
+        </span>
+        {weather ? (
+          <span className="block truncate text-sm text-muted-foreground">{weather}</span>
+        ) : null}
+      </span>
+      {linked ? (
+        <ChevronRight
+          aria-hidden="true"
+          className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+        />
+      ) : null}
     </>
   );
 
   return linked ? (
-    <Link
-      to="/me/activities/$id"
-      params={{ id: activity.id }}
-      className="block rounded-xl border border-border bg-background/40 p-4 transition-colors hover:bg-accent"
-    >
+    <Link to="/me/activities/$id" params={{ id: activity.id }} className={rowClass}>
       {content}
     </Link>
   ) : (
-    <article className="rounded-xl border border-border bg-background/40 p-4">{content}</article>
+    <div className={rowClass}>{content}</div>
   );
 }
 
-/** Two tiles a row, three rows: calories in and out, then movement, then recovery. */
-function HealthTiles({ health, day, today }: { health: DailyHealth; day: string; today: string }) {
-  const eaten = health.consumedCaloriesKcal;
-  const progress = goalProgress(eaten, health.calorieGoalKcal);
-
-  return (
-    <div className="mt-4 grid grid-cols-2 gap-3">
-      <MetricCard
-        label="Calories eaten"
-        value={formatCalories(eaten)}
-        note={caloriesEatenNote(eaten, health.calorieGoalKcal, day, today)}
-        icon={Utensils}
-      >
-        {progress !== null ? (
-          <div
-            role="progressbar"
-            aria-label="Calories eaten against goal"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(progress * 100)}
-            className="mt-2 h-1 overflow-hidden rounded-full bg-muted"
-          >
-            <div
-              className="h-full rounded-full bg-primary"
-              style={{ width: `${progress * 100}%` }}
-            />
-          </div>
-        ) : null}
-      </MetricCard>
-      <MetricCard
-        label="Calories expended"
-        value={formatCalories(health.totalCaloriesKcal)}
-        note="Garmin estimate"
-        icon={Sparkles}
-      />
-      <MetricCard
-        label="Active calories"
-        value={formatCalories(health.activeCaloriesKcal)}
-        note="Movement energy"
-        icon={Flame}
-      />
-      <MetricCard
-        label="Steps"
-        value={health.steps?.toLocaleString("en-GB") ?? "—"}
-        note={day === today ? "Today" : formatDayLabel(day)}
-        icon={Footprints}
-      />
-      <MetricCard
-        label="Total sleep"
-        value={formatSleep(health.totalSleepSeconds)}
-        note={formatSleepWindow(health.sleepStartAt, health.sleepEndAt)}
-        icon={Moon}
-      />
-      <MetricCard
-        label="Resting heart rate"
-        value={formatHeartRate(health.restingHeartRateBpm)}
-        note="Daily resting value"
-        icon={HeartPulse}
-      />
-    </div>
-  );
-}
-
-function DayNavigator({ day, isToday }: { day: string; isToday: boolean }) {
-  const previousDay = shiftDay(day, -1);
-  const nextDay = shiftDay(day, 1);
-
-  return (
-    <div className="mb-5 flex items-center justify-between rounded-xl border border-border bg-card p-2">
-      <Link
-        to="/me"
-        search={{ day: previousDay }}
-        aria-label="Previous day"
-        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-      >
-        <ChevronLeft className="h-5 w-5" />
-      </Link>
-      <span className="text-sm font-medium text-foreground">
-        {isToday ? "Today" : formatDayLabel(day)}
-      </span>
-      {isToday ? (
-        <span
-          aria-label="Next day"
-          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground opacity-40"
-        >
-          <ChevronRight className="h-5 w-5" />
-        </span>
-      ) : (
-        <Link
-          to="/me"
-          search={{ day: nextDay }}
-          aria-label="Next day"
-          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-        >
-          <ChevronRight className="h-5 w-5" />
-        </Link>
-      )}
-    </div>
-  );
-}
-
-function MetricCard({
-  label,
+/** A reading taken at most once a day, in a small card. */
+function ReadingCard({
+  title,
+  icon,
   value,
+  unit,
   note,
-  icon: Icon,
-  children,
 }: {
-  label: string;
-  value: string;
+  title: string;
+  icon: LucideIcon;
+  value: string | null;
+  unit?: string;
   note?: string | undefined;
-  icon: ComponentType<{ className?: string; strokeWidth?: number }>;
-  children?: ReactNode;
 }) {
   return (
-    <article className="min-w-0 rounded-xl border border-border bg-background/40 p-3.5">
-      <div className="flex items-center gap-2 text-muted-foreground">
-        <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-        <span className="truncate text-[11px]">{label}</span>
-      </div>
-      <p className="mt-3 truncate font-display text-xl text-foreground md:text-2xl">{value}</p>
-      {children}
-      {note ? <p className="mt-1 truncate text-[10px] text-muted-foreground">{note}</p> : null}
-    </article>
+    <Card title={title} icon={icon} className="col-span-1 lg:col-span-3">
+      <Figure value={value} unit={unit} />
+      {note ? <Note>{note}</Note> : null}
+    </Card>
   );
 }
 
-function EmptyState({ children }: { children: string }) {
+function CaloriesEatenCard({
+  health,
+  day,
+  today,
+}: {
+  health: DailyHealth | null;
+  day: string;
+  today: string;
+}) {
+  const eaten = health?.consumedCaloriesKcal;
+  const progress = goalProgress(eaten, health?.calorieGoalKcal);
+  const note = health ? caloriesEatenNote(eaten, health.calorieGoalKcal, day, today) : undefined;
+
   return (
-    <div className="mt-4 rounded-xl border border-dashed border-border bg-muted/30 px-4 py-8 text-center text-xs text-muted-foreground">
-      {children}
-    </div>
+    // Not stretched to the height of the GitHub card beside it.
+    <Card title="Calories eaten" icon={Utensils} className="col-span-2 lg:col-span-5 lg:self-start">
+      <Figure value={known(eaten, formatCount)} unit="kcal" />
+      {progress !== null ? (
+        <div
+          role="progressbar"
+          aria-label="Calories eaten against goal"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(progress * 100)}
+          className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted"
+        >
+          <div className="h-full rounded-full bg-primary" style={{ width: `${progress * 100}%` }} />
+        </div>
+      ) : null}
+      {note ? <Note>{note}</Note> : null}
+    </Card>
   );
 }
