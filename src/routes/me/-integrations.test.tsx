@@ -1,59 +1,27 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { clearTables, OWNER_ID, tables } from "@/test/fake-tables";
+
 import { Route } from "./integrations";
 
-// The request's Supabase client is the boundary, as in require-user.test.ts. This one holds
-// rows and answers the few query steps the page's server functions use.
-type Row = Record<string, unknown>;
-const { tables } = vi.hoisted(() => ({ tables: {} as Record<string, Record<string, unknown>[]> }));
-
-function query(rows: Row[]) {
-  return {
-    select: () => query(rows),
-    eq: (column: string, value: unknown) => query(rows.filter((row) => row[column] === value)),
-    // Stable, so rows that tie keep their stored order.
-    order: (column: string, { ascending = true }: { ascending?: boolean } = {}) =>
-      query(
-        [...rows].sort(
-          (a, b) => String(a[column]).localeCompare(String(b[column])) * (ascending ? 1 : -1),
-        ),
-      ),
-    limit: (count: number) => query(rows.slice(0, count)),
-    maybeSingle: async () => ({ data: rows[0] ?? null, error: null }),
-  };
-}
-
-vi.mock("@/lib/auth/supabase-request.server", () => ({
-  createSupabaseRequestClient: () => ({
-    auth: { getUser: async () => ({ data: { user: { id: "owner-id" } }, error: null }) },
-    from: (table: string) => query(tables[table] ?? []),
-  }),
-}));
+// The request's Supabase client is the boundary, as in require-user.test.ts.
+vi.mock("@/lib/auth/supabase-request.server", () => import("@/test/fake-tables"));
 
 // GitHub has its own status logic, tested in making.test.ts.
 vi.mock("@/lib/github/github.functions", () => ({
   getGithubStatus: async () => ({ accounts: [], contributions: [] }),
 }));
 
-vi.mock("@tanstack/react-start", () => {
-  type Validate = (data: unknown) => unknown;
-  const serverFn = (validate: Validate = (data) => data) => ({
-    validator: serverFn,
-    inputValidator: serverFn,
-    handler: (run: (ctx: { data: unknown }) => unknown) => async (options?: { data: unknown }) =>
-      run({ data: validate(options?.data) }),
-  });
-  return { createServerFn: () => serverFn() };
-});
+vi.mock("@tanstack/react-start", () => import("@/test/fake-start"));
 
 const run = (source: string, last_succeeded_at: string) => ({
-  user_id: "owner-id",
+  user_id: OWNER_ID,
   source,
   last_succeeded_at,
 });
 const garminDay = (day: string, synced_at: string) => ({
-  user_id: "owner-id",
+  user_id: OWNER_ID,
   source: "garmin",
   day,
   synced_at,
@@ -70,7 +38,7 @@ const rowFor = (label: string) => screen.getByText(label).parentElement;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-26T14:30:00Z") });
-  for (const table of Object.keys(tables)) delete tables[table];
+  clearTables();
 });
 
 afterEach(() => {
@@ -136,5 +104,33 @@ describe("Sources page", () => {
     await renderPage();
 
     expect(screen.getByText(/one-time Garmin setup/)).toBeInTheDocument();
+  });
+
+  it("shows when the phone last delivered nutrition, whichever day it was for (#239)", async () => {
+    tables["daily_nutrition"] = [
+      { user_id: OWNER_ID, day: "2026-12-24", received_at: "2026-12-26T14:05:00Z" },
+      { user_id: OWNER_ID, day: "2026-12-25", received_at: "2026-12-26T09:00:00Z" },
+    ];
+
+    await renderPage();
+
+    expect(rowFor("Nutrition from the phone")).toHaveTextContent(/Last received .*14:05/);
+  });
+
+  it("never calls nutrition Stale, however long the phone has been quiet (#239)", async () => {
+    tables["daily_nutrition"] = [
+      { user_id: OWNER_ID, day: "2026-11-01", received_at: "2026-11-01T14:05:00Z" },
+    ];
+
+    await renderPage();
+
+    expect(rowFor("Nutrition from the phone")).toHaveTextContent(/Last received .*Nov/);
+    expect(rowFor("Nutrition from the phone")).not.toHaveTextContent("Stale");
+  });
+
+  it("says when the phone has never delivered nutrition", async () => {
+    await renderPage();
+
+    expect(rowFor("Nutrition from the phone")).toHaveTextContent("Nothing received yet");
   });
 });

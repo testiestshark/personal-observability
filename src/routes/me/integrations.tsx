@@ -2,10 +2,16 @@ import { SITE_NAME } from "@/lib/public-site/brand";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { PageHeader, Placeholder, PlaceholderRow } from "@/components/app-shell";
-import { formatGarminNote, formatSyncStatus, formatWorkerStatus } from "@/lib/health/format";
+import {
+  formatGarminNote,
+  formatReceivedStatus,
+  formatSyncStatus,
+  formatWorkerStatus,
+} from "@/lib/health/format";
 import { getGithubStatus } from "@/lib/github/github.functions";
 import { accountStatus } from "@/lib/github/making";
 import { getLatestGarminDay, getWorkerRun } from "@/lib/health/health.functions";
+import { getNutritionReceivedAt } from "@/lib/nutrition/nutrition.functions";
 
 export const Route = createFileRoute("/me/integrations")({
   head: () => ({
@@ -23,20 +29,23 @@ export const Route = createFileRoute("/me/integrations")({
     ],
   }),
   loader: async () => {
-    const [garminRun, latestGarminDay, hevyRun, goodreadsRun, github] = await Promise.all([
-      getWorkerRun({ data: { source: "garmin" } }),
-      getLatestGarminDay(),
-      getWorkerRun({ data: { source: "hevy" } }),
-      getWorkerRun({ data: { source: "goodreads" } }),
-      getGithubStatus(),
-    ]);
-    return { garminRun, latestGarminDay, hevyRun, goodreadsRun, github };
+    const [garminRun, latestGarminDay, hevyRun, goodreadsRun, nutritionReceivedAt, github] =
+      await Promise.all([
+        getWorkerRun({ data: { source: "garmin" } }),
+        getLatestGarminDay(),
+        getWorkerRun({ data: { source: "hevy" } }),
+        getWorkerRun({ data: { source: "goodreads" } }),
+        getNutritionReceivedAt(),
+        getGithubStatus(),
+      ]);
+    return { garminRun, latestGarminDay, hevyRun, goodreadsRun, nutritionReceivedAt, github };
   },
   component: Integrations,
 });
 
 function Integrations() {
-  const { garminRun, latestGarminDay, hevyRun, goodreadsRun, github } = Route.useLoaderData();
+  const { garminRun, latestGarminDay, hevyRun, goodreadsRun, nutritionReceivedAt, github } =
+    Route.useLoaderData();
   const now = new Date();
   const githubAccounts = github.accounts.map((account) =>
     accountStatus(account, github.contributions, now),
@@ -85,6 +94,10 @@ function Integrations() {
             <PlaceholderRow
               label="Goodreads reading"
               value={formatWorkerStatus(goodreadsRun, now)}
+            />
+            <PlaceholderRow
+              label="Nutrition from the phone"
+              value={formatReceivedStatus(nutritionReceivedAt)}
             />
             <PlaceholderRow label="Weight" value="Manual entry" />
             <PlaceholderRow label="Computer activity" value="Not connected" />

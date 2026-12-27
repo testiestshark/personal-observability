@@ -1,8 +1,8 @@
 # Nutrition from the phone
 
 **Status: live since 2026-12-27. The way in is built (#238), and the owner's phone sends to it
-with the Shortcut in [NUTRITION_SHORTCUT.md](NUTRITION_SHORTCUT.md) (#242). Nothing reads the
-rows yet (#239, #240).**
+with the Shortcut in [NUTRITION_SHORTCUT.md](NUTRITION_SHORTCUT.md) (#242). Today
+and Sources read the rows (#239); the public site does not yet (#240).**
 
 ```text
 MyFitnessPal -> Apple Health -> iPhone Shortcut -> POST /api/nutrition -> receive_nutrition() -> daily_nutrition
