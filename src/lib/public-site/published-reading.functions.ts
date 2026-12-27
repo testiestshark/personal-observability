@@ -5,6 +5,8 @@ import {
   type FinishedBook,
   toCurrentBook,
   toFinishedBook,
+  toLinkedBook,
+  type LinkedBook,
 } from "./published-reading";
 
 /**
@@ -45,5 +47,22 @@ export const getFinishedBooks = createServerFn({ method: "GET" }).handler(
       return null;
     }
     return data.map(toFinishedBook);
+  },
+);
+
+/** The books the owner wants to read, newest added first. Null when the read fails. */
+export const getWantToRead = createServerFn({ method: "GET" }).handler(
+  async (): Promise<LinkedBook[] | null> => {
+    const { createPublishedClient } = await import("./published-client.server");
+    const { data, error } = await createPublishedClient()
+      .from("want_to_read")
+      .select("title, author, cover_url, goodreads_book_id")
+      .order("position");
+
+    if (error) {
+      console.error("Could not load Want to read:", error.message);
+      return null;
+    }
+    return data.map(toLinkedBook);
   },
 );

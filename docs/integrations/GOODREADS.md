@@ -1,8 +1,7 @@
 # Goodreads reading integration
 
-**Status: `currently-reading` (#222), `read` (#223), the CSV import (#224), and re-reads and
-removals (#225) built on 2026-12-27, local only. The `to-read` shelf and going live are #226
-and #227.**
+**Status: `currently-reading` (#222), `read` (#223), the CSV import (#224), re-reads and
+removals (#225) and `to-read` (#226) built on 2026-12-27, local only. Going live is #227.**
 
 Goodreads is the source of truth for what the owner reads. Terms follow
 [CONTEXT.md](../../CONTEXT.md).
@@ -37,7 +36,8 @@ JavaScript that holds escaped HTML. Probed on 2026-12-27 against public profiles
 - A book with no cover has a `nophoto` placeholder, which is stored as no cover.
 - At most 100 books, and no dates.
 - `sort` and `order` work. The worker asks for `read` by `date_read`, most recent first, so that on
-  a shelf of over 100 books a new finish is among those sent.
+  a shelf of over 100 books a new finish is among those sent. It asks for `to-read` by
+  `date_added`, newest first, which is also the order the site shows.
 - `show_rating=0` keeps the owner's star ratings out of it too. They are not wanted anywhere
   in the app ([NON_GOALS.md](../NON_GOALS.md)).
 
@@ -55,35 +55,43 @@ rests on one test, with a book taken off a shelf.
 
 ## How the sync works
 
-`scripts/goodreads/goodreads_sync.py`, standard library only. A run reads both shelves in
+`scripts/goodreads/goodreads_sync.py`, standard library only. A run reads the three shelves in
 full, then stores them through `sync_reading_shelves(p_shelves, p_day)`, in one transaction,
 and then records its time in `sync_runs`.
 
+- A book is on one shelf. If two lists hold it, the one further along wins: `read`, then
+  `currently-reading`, then `to-read`.
 - A book that has left `currently-reading` and was never finished is deleted, so it stops showing.
+- A book that has left `to-read` is deleted too, but only when Goodreads sent fewer than 100. A
+  list of 100 may be cut short, so a stored book missing from it is kept, after the others,
+  until it is started, finished or the list is shorter again.
+- A finished book put back on `to-read` is shown there, and keeps its Read-throughs.
 - A book on `read` with no Read-through gets one. `p_day`, the Local day of the run, is its
   Finish date.
 - A book the last sync saw being read, and that is now on `read`, gets a new Read-through even
-  if it has one already. The earlier one keeps its date.
+  if it has one already. The earlier one keeps its date. One that comes straight from `to-read`
+  gets no second one, because it may only have been put back.
 - A finished book that goes back to `currently-reading` within 7 days of its latest Finish date
   loses that Read-through, as a finish marked by mistake. The 7th day counts. Only a date the
   sync recorded (`dated_by_sync`) can be undone, never an unknown one or one from an export.
-- The date is left unknown when the book may have been there all along, unless the last sync
-  saw it being read. That is at the first sync, which is the one with no stored Read-through,
+- The date is left unknown when the book may have been there all along, unless it was stored on
+  another shelf. That is at the first sync, which is the one with no stored Read-through,
   and, once the shelf has reached 100 books, at the end of the list after every book
   already known. There, an older book moves up when another leaves.
-- A finished book on neither shelf is deleted with its Read-throughs while Goodreads lists
+- A finished book on no shelf is deleted with its Read-throughs while Goodreads lists
   fewer than 100 books on `read`. At 100 it is kept, because it may only have dropped off the
   end of the list. This includes a book taken off `currently-reading` during a second reading.
 
 Some limits. A re-read that is given up and put back on `read` looks the same as one that was
-finished, so it gets a second Read-through. A finished book moved to `to-read`, or to another
-exclusive shelf, is on neither shelf the worker reads, so it is deleted. If the very first sync finds `read` empty, the next one still counts as the first,
+finished, so it gets a second Read-through. A finished book moved to another
+exclusive shelf is on no shelf the worker reads, so it is deleted. So is a book put back on a
+`to-read` shelf of 100 or more, if Goodreads leaves it out of the 100 it sends. If the very first sync finds `read` empty, the next one still counts as the first,
 so a book then finished without ever being seen on `currently-reading` has an unknown date. On
 a shelf of over 100, the order relies on Goodreads' own read dates: a book finished without one
 may not be sent at all, and an old book newly given a recent one is dated by the sync.
 
-A book moved between two requests could be on neither list. The worker therefore reads
-`currently-reading` again at the end, and the run fails if its books have changed.
+A book moved between two requests could be on no list. The worker therefore reads
+`to-read` and `currently-reading` again at the end, and the run fails if their books have changed.
 
 Because a short list deletes books or misses them, anything less than a full reading of the
 right shelves fails the run and changes nothing:
@@ -91,13 +99,15 @@ right shelves fails the run and changes nothing:
 - a response that is not a complete widget;
 - a widget for another shelf, profile or `widget_id`;
 - a book with no id, title or author;
-- an empty `read` shelf when finished books are stored, unless all of them are being read again;
+- an empty `read` shelf when finished books are stored, unless all of them are being read or wanted
+  again;
 - anything in the widget the parser does not recognise: another part, a link or text outside
   the known parts, or a link to a book it did not find. Otherwise an error message or renamed
   markup could look like an empty shelf.
 
-An empty `currently-reading` shelf is valid. A shelf of over 100 books would show only the
-first 100, which is all the widget sends; nobody reads that many at once. A missing cover never fails a run.
+An empty `currently-reading` or `to-read` shelf is valid. A
+`currently-reading` shelf of over 100 would show only the first 100, which is all the widget sends;
+nobody reads that many at once. A missing cover never fails a run.
 
 A failed run exits non-zero and leaves `sync_runs` alone. After 3 hours Goodreads is Stale
 on Today and on the Sources page, and the public site keeps the last known books.
@@ -112,6 +122,9 @@ day never affects reading, so the reading views do not use the shared filter, an
 address and Goodreads' book id. `/reading` shows them all, and the home page's day log
 shows each on its Finish date. The book id makes the link to the book's page. It is the same
 for everyone, unlike the review id.
+
+`published.want_to_read`: title, author, cover address, Goodreads' book id and position. Only
+`/reading` shows it, below the finished books.
 
 Covers load from Goodreads' image server in the visitor's browser, with no referrer. A
 plain tile with the title stands in for one that is missing or does not load.

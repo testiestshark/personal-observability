@@ -49,8 +49,13 @@ WIDGET_SETTINGS = {
 }
 CURRENTLY_READING = "currently-reading"
 READ = "read"
-# The most recently finished first, so on a shelf of over 100 books a new finish is among those sent.
-SHELF_ORDER = {READ: {"sort": "date_read", "order": "d"}}
+TO_READ = "to-read"
+# The latest first, so on a shelf of over 100 books a new finish or addition is among those sent.
+# `to-read` is also shown in this order.
+SHELF_ORDER = {
+    READ: {"sort": "date_read", "order": "d"},
+    TO_READ: {"sort": "date_added", "order": "d"},
+}
 COVER_HOSTS = (".gr-assets.com", ".goodreads.com", ".media-amazon.com")
 LOCAL_HOSTS = {"127.0.0.1", "localhost"}
 DOCKER_HOST = "host.docker.internal"
@@ -499,17 +504,18 @@ def run_sync(
     """Store the shelves, then stamp the heartbeat.
 
     Every shelf is read in full before anything is written, so one that cannot be read
-    changes nothing and leaves the heartbeat to go Stale. A book on neither shelf is
-    deleted, and one moved between two requests can look like that. So `currently-reading`
-    is read again at the end, and must hold the same books.
+    changes nothing and leaves the heartbeat to go Stale. A book on no shelf is deleted, and
+    one moved between two requests can look like that. So all but the last are read again at
+    the end, and must hold the same books.
     """
-    shelves = {shelf: goodreads.shelf(shelf) for shelf in (CURRENTLY_READING, READ)}
-    reading_before, reading_after = (
-        {book["goodreads_review_id"] for book in books}
-        for books in (shelves[CURRENTLY_READING], goodreads.shelf(CURRENTLY_READING))
-    )
-    if reading_before != reading_after:
-        raise SyncError("A book moved while the shelves were being read. Nothing was changed.")
+    shelves = {shelf: goodreads.shelf(shelf) for shelf in (TO_READ, CURRENTLY_READING, READ)}
+    for shelf in (TO_READ, CURRENTLY_READING):
+        before, after = (
+            {book["goodreads_review_id"] for book in books}
+            for books in (shelves[shelf], goodreads.shelf(shelf))
+        )
+        if before != after:
+            raise SyncError("A book moved while the shelves were being read. Nothing was changed.")
     supabase.sync_shelves(shelves, local_day(now), session)
     supabase.record_sync_run(now.isoformat(), session)
     for shelf, books in shelves.items():
@@ -683,7 +689,7 @@ def main() -> int:
     )
     subcommands = parser.add_subparsers(dest="command", required=True)
     subcommands.add_parser("setup", help="Sign in once to the app and store its session.")
-    subcommands.add_parser("sync", help="Store the currently-reading and read shelves.")
+    subcommands.add_parser("sync", help="Store the to-read, currently-reading and read shelves.")
     importer = subcommands.add_parser(
         "import", help="Take the Finish dates of past books from a Goodreads CSV export."
     )

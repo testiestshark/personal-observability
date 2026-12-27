@@ -1,6 +1,6 @@
 \set ON_ERROR_STOP on
 
--- Verifies the public site's read path (#177, #178, #179, #180, #181, #182, #183, #222, #223, ADR 0002): `anon` can read the views
+-- Verifies the public site's read path (#177, #178, #179, #180, #181, #182, #183, #222, #223, #226, ADR 0002): `anon` can read the views
 -- in `published` and nothing else, and they show only the published owner's rows, minus
 -- the owner's unpublished days, which reading alone ignores.
 -- Run against a Supabase database, local or hosted:
@@ -104,7 +104,9 @@ begin
     select format('%s does not filter on publishing.owner_unpublished_days', r.name)
     from relations r
     where r.nspname = 'published'
-      and r.name not in ('published.currently_reading', 'published.finished_books')
+      and r.name not in (
+        'published.currently_reading', 'published.finished_books', 'published.want_to_read'
+      )
       and not exists (
         select 1
         from pg_rewrite w
@@ -157,6 +159,8 @@ begin
      'runs.aerobic_training_effect, runs.anaerobic_training_effect, runs.temperature_c, '
      'runs.relative_humidity_percent, runs.wind_speed_mph, '
      'runs.precipitation_mm, '
+     'want_to_read.position, want_to_read.title, want_to_read.author, want_to_read.cover_url, '
+     'want_to_read.goodreads_book_id, '
      'workout_exercises.id, workout_exercises.workout_id, workout_exercises.position, '
      'workout_exercises.title, workout_exercises.notes, workout_exercises.superset_id, '
      'workout_sets.id, workout_sets.exercise_id, workout_sets.position, workout_sets.type, '
@@ -929,8 +933,8 @@ begin
 end
 $$;
 
--- Reading (#222, #223): the books the owner is reading, in shelf order, and has finished,
--- and nobody else's. The owner has hidden today, the day the books were stored and one was
+-- Reading (#222, #223, #226): the books the owner is reading and wants to read, in shelf
+-- order, and has finished, and nobody else's. The owner has hidden today, the day the books were stored and one was
 -- finished, and that must change nothing.
 insert into public.books
   (user_id, goodreads_review_id, goodreads_book_id, shelf, position, title, author, cover_url)
@@ -939,6 +943,9 @@ values
   (current_setting('test.owner_id')::uuid, '1', null, 'currently-reading', 0, 'owner-first', 'a', 'https://example.com/1.jpg'),
   (current_setting('test.owner_id')::uuid, '3', '77', 'read', 0, 'owner-today', 'a', null),
   (current_setting('test.owner_id')::uuid, '4', null, 'read', 1, 'owner-undated', 'a', null),
+  (current_setting('test.owner_id')::uuid, '6', null, 'to-read', 1, 'owner-wanted-second', 'a', null),
+  (current_setting('test.owner_id')::uuid, '5', '88', 'to-read', 0, 'owner-wanted-first', 'a', null),
+  (current_setting('test.other_id')::uuid, '5', null, 'to-read', 0, 'other-wanted', 'a', null),
   (current_setting('test.other_id')::uuid, '1', null, 'currently-reading', 0, 'other-first', 'a', null),
   (current_setting('test.other_id')::uuid, '3', null, 'read', 0, 'other-finished', 'a', null);
 
@@ -954,6 +961,11 @@ values (current_setting('test.owner_id')::uuid, (now() at time zone 'Europe/Lond
 
 create function pg_temp.published_reading() returns text language sql as $$
   select string_agg(title, ', ' order by position) from published.currently_reading
+$$;
+
+create function pg_temp.published_wanted() returns text language sql as $$
+  select string_agg(format('%s/%s', title, coalesce(goodreads_book_id, 'no id')), ', ' order by position)
+  from published.want_to_read
 $$;
 
 create function pg_temp.published_finished() returns text language sql as $$
@@ -976,6 +988,11 @@ begin
     raise exception 'anon does not see exactly the books the published owner has finished: %',
       pg_temp.published_finished();
   end if;
+  if pg_temp.published_wanted() is distinct from
+     'owner-wanted-first/88, owner-wanted-second/no id' then
+    raise exception 'anon does not see exactly the books the published owner wants to read: %',
+      pg_temp.published_wanted();
+  end if;
 end
 $$;
 set local role postgres;
@@ -984,7 +1001,8 @@ delete from publishing.published_owner;
 set local role anon;
 do $$
 begin
-  if pg_temp.published_reading() is not null or pg_temp.published_finished() is not null then
+  if pg_temp.published_reading() is not null or pg_temp.published_finished() is not null
+     or pg_temp.published_wanted() is not null then
     raise exception 'books are published with no published owner set';
   end if;
 end

@@ -1,9 +1,9 @@
 \set ON_ERROR_STOP on
 
--- Verifies public.books, public.read_throughs and sync_reading_shelves (#222, #223, #225): only
--- the owner can read or change their books, the shelves are stored whole or not at all, a
--- Finish date is recorded only when it is known, and re-reads, undone finishes and removals
--- follow the rules in docs/integrations/GOODREADS.md. What is published is checked by
+-- Verifies public.books, public.read_throughs and sync_reading_shelves (#222, #223, #225,
+-- #226): only the owner can read or change their books, the shelves are stored whole or not at
+-- all, a Finish date is recorded only when it is known, and re-reads, undone finishes and
+-- removals follow the rules in docs/integrations/GOODREADS.md. What is published is checked by
 -- scripts/verify-published-views.sql.
 -- Run against a Supabase database, local or hosted:
 --   psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f scripts/verify-reading-rls.sql
@@ -58,13 +58,15 @@ create function pg_temp.book(review text, title text) returns jsonb language sql
     'title', title, 'author', 'Ada Example', 'cover_url', null)
 $$;
 
--- Runs a sync of the two shelves. Everything here is one transaction, so earlier
+-- Runs a sync of the three shelves. Everything here is one transaction, so earlier
 -- Read-throughs are first made older, as they would be in real use.
-create function pg_temp.sync(current_books jsonb, read_books jsonb, day date)
+create function pg_temp.sync(
+  current_books jsonb, read_books jsonb, day date, wanted_books jsonb default '[]')
 returns void language sql as $$
   update public.read_throughs set created_at = created_at - interval '1 hour';
   select public.sync_reading_shelves(
-    jsonb_build_object('currently-reading', current_books, 'read', read_books), day)
+    jsonb_build_object('to-read', wanted_books, 'currently-reading', current_books,
+                       'read', read_books), day)
 $$;
 
 -- Books numbered `first` to `last`, each one's title its number.
@@ -76,6 +78,11 @@ $$;
 create function pg_temp.shelf() returns text language sql as $$
   select coalesce(string_agg(title, ', ' order by position), 'empty')
   from public.books where shelf = 'currently-reading'
+$$;
+
+create function pg_temp.wanted() returns text language sql as $$
+  select coalesce(string_agg(title, ', ' order by position), 'empty')
+  from public.books where shelf = 'to-read'
 $$;
 
 -- Every Read-through the caller can see, as "title=date".
@@ -155,18 +162,22 @@ begin
     raise exception 'a book on no shelf was kept';
   end if;
 
-  -- Anything that cannot be stored in full changes nothing, on either shelf.
+  -- Anything that cannot be stored in full changes nothing, on any shelf.
   foreach bad in array array[
     null, 'null'::jsonb, '{}'::jsonb, '[]'::jsonb,
-    '{"currently-reading": []}'::jsonb,
-    jsonb_build_object('read', pg_temp.books(10, 10)),
-    jsonb_build_object('currently-reading', none, 'read', none),
-    jsonb_build_object('currently-reading', none, 'read', null),
-    jsonb_build_object('currently-reading', none, 'read',
+    '{"to-read": [], "currently-reading": []}'::jsonb,
+    jsonb_build_object('to-read', none, 'read', pg_temp.books(10, 10)),
+    jsonb_build_object('to-read', none, 'currently-reading', none, 'read', none),
+    jsonb_build_object('currently-reading', none, 'read', pg_temp.books(10, 10)),
+    jsonb_build_object('to-read', null, 'currently-reading', none, 'read', pg_temp.books(10, 10)),
+    jsonb_build_object('to-read', jsonb_build_array(pg_temp.book('5', ' ')),
+      'currently-reading', none, 'read', pg_temp.books(10, 10)),
+    jsonb_build_object('to-read', none, 'currently-reading', none, 'read', null),
+    jsonb_build_object('to-read', none, 'currently-reading', none, 'read',
       jsonb_build_array(pg_temp.book('5', 'five'), pg_temp.book('6', ' '))),
-    jsonb_build_object('currently-reading', none, 'read',
+    jsonb_build_object('to-read', none, 'currently-reading', none, 'read',
       jsonb_build_array(pg_temp.book('5', 'five'), pg_temp.book('5', 'five'))),
-    jsonb_build_object('currently-reading', jsonb_build_array('{}'::jsonb), 'read',
+    jsonb_build_object('to-read', none, 'currently-reading', jsonb_build_array('{}'::jsonb), 'read',
       pg_temp.books(10, 10))
   ]
   loop
@@ -312,6 +323,72 @@ begin
   perform pg_temp.sync(none, pg_temp.books(103, 202) || pg_temp.books(101, 101), '2026-07-03');
   perform pg_temp.expect('a book read again, at the end of the list', pg_temp.dated(),
     '101=2026-07-03');
+  delete from public.books;
+
+  -- Want to read, in the order sent. A book with no cover or book id, as all of these, is
+  -- stored. One that leaves the shelf goes.
+  perform pg_temp.sync(none, none, '2026-08-01', pg_temp.books(1, 5));
+  perform pg_temp.expect('want to read', pg_temp.wanted(), '1, 2, 3, 4, 5');
+  -- Book 1 is started and book 2 finished, each still on the list read a moment before.
+  -- Book 2 is dated although this is the first sync with anything on `read`. 5 is taken off.
+  perform pg_temp.sync(pg_temp.books(1, 1), pg_temp.books(2, 2) || pg_temp.books(9, 9),
+    '2026-08-02', pg_temp.books(1, 4));
+  perform pg_temp.expect('want to read, then started or finished',
+    pg_temp.wanted() || ' / ' || pg_temp.shelf() || ' / ' || pg_temp.finished(),
+    '3, 4 / 1 / 2=2026-08-02, 9=unknown');
+  perform pg_temp.expect('books after one was taken off',
+    (select count(*) from public.books)::text, '5');
+  -- A finished book wanted again keeps its Read-through, there and once taken off again. One
+  -- put back unfinished is only wanted.
+  perform pg_temp.sync(none, pg_temp.books(9, 9), '2026-08-03',
+    pg_temp.books(1, 2) || pg_temp.books(4, 4));
+  perform pg_temp.expect('wanted again',
+    pg_temp.wanted() || ' / ' || pg_temp.shelf() || ' / ' || pg_temp.finished(),
+    '1, 2, 4 / empty / 2=2026-08-02, 9=unknown');
+  -- Put back on `read` from there, it may not have been read again, so it gets no second one.
+  perform pg_temp.sync(none, pg_temp.books(2, 2) || pg_temp.books(9, 9), '2026-08-04',
+    pg_temp.books(1, 1));
+  perform pg_temp.expect('wanted again, then put back', pg_temp.wanted() || ' / ' || pg_temp.finished(),
+    '1 / 2=2026-08-02, 9=unknown');
+  -- When every finished book is wanted again, `read` really is empty.
+  perform pg_temp.sync(none, none, '2026-08-05', pg_temp.books(2, 2) || pg_temp.books(9, 9));
+  perform pg_temp.expect('every finished book wanted', pg_temp.wanted() || ' / ' || pg_temp.finished(),
+    '2, 9 / 2=2026-08-02, 9=unknown');
+  -- An empty shelf is valid. A finished book taken off it, and on no other, is removed.
+  perform pg_temp.sync(none, pg_temp.books(9, 9), '2026-08-05');
+  perform pg_temp.expect('nothing wanted', pg_temp.wanted() || ' / ' || pg_temp.finished(),
+    'empty / 9=unknown');
+  perform pg_temp.expect('books when nothing is wanted',
+    (select count(*) from public.books)::text, '1');
+
+  -- A full shelf of 100: a book missing from the list may only have dropped off its end, so it
+  -- is kept, after those on the list and in the order they dropped off.
+  perform pg_temp.sync(none, pg_temp.books(9, 9), '2026-08-05', pg_temp.books(103, 202));
+  perform pg_temp.sync(none, pg_temp.books(9, 9), '2026-08-06', pg_temp.books(102, 201));
+  perform pg_temp.sync(none, pg_temp.books(9, 9), '2026-08-07', pg_temp.books(100, 199));
+  perform pg_temp.expect('want to read past a full shelf', pg_temp.wanted(),
+    (select string_agg(n::text, ', ' order by n) from generate_series(100, 202) as n));
+  -- One of the kept ones is still removed from the list by being started.
+  perform pg_temp.sync(pg_temp.books(201, 201), pg_temp.books(9, 9), '2026-08-08',
+    pg_temp.books(100, 199));
+  perform pg_temp.expect('a kept book started', pg_temp.wanted(),
+    (select string_agg(n::text, ', ' order by n) from generate_series(100, 202) as n where n <> 201));
+  -- Under 100 the list is the whole shelf again.
+  perform pg_temp.sync(none, pg_temp.books(9, 9), '2026-08-09', pg_temp.books(100, 198));
+  perform pg_temp.expect('want to read under a full shelf', pg_temp.wanted(),
+    (select string_agg(n::text, ', ' order by n) from generate_series(100, 198) as n));
+  delete from public.books;
+
+  -- Each shelf's limit is its own. A finished book taken off `to-read` may be past the end of a
+  -- full `read`, so it goes back among the finished ones; an unfinished one goes.
+  perform pg_temp.sync(none, pg_temp.books(101, 200), '2026-08-10');
+  perform pg_temp.sync(none, pg_temp.books(102, 201), '2026-08-11',
+    pg_temp.books(101, 101) || pg_temp.books(300, 300));
+  perform pg_temp.expect('a finished book wanted', pg_temp.wanted(), '101, 300');
+  perform pg_temp.sync(none, pg_temp.books(102, 201), '2026-08-12');
+  perform pg_temp.expect('off to-read with a full read shelf',
+    (select count(*) || ' ' || count(*) filter (where shelf = 'read') from public.books), '101 101');
+  delete from public.books;
 
   perform pg_temp.sign_in('test.owner_id');
   perform pg_temp.expect('owner after the second user', pg_temp.shelf() || ' / ' || pg_temp.finished(),

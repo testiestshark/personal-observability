@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { createSupabaseFetch, supabasePublicConfig } from "@/lib/supabase-config.server";
 
 import type { PublishedGithubRow } from "./published-github";
-import type { CurrentlyReadingRow, FinishedBookRow } from "./published-reading";
+import type { CurrentlyReadingRow, FinishedBookRow, WantToReadRow } from "./published-reading";
 import type { PublishedLapRow, PublishedRunRow } from "./published-runs";
 import type { PublishedStepsDay } from "./published-steps";
 import type { ExerciseRow, SetRow, WorkoutRow } from "./published-workouts";
@@ -22,6 +22,7 @@ type PublishedDatabase = {
     Views: {
       currently_reading: { Row: CurrentlyReadingRow; Relationships: [] };
       finished_books: { Row: FinishedBookRow; Relationships: [] };
+      want_to_read: { Row: WantToReadRow; Relationships: [] };
       daily_steps: { Row: PublishedStepsDay; Relationships: [] };
       workouts: { Row: WorkoutRow; Relationships: [] };
       // The API works these links out from the foreign keys of the tables underneath.

@@ -98,7 +98,7 @@ The **Local day** a **Read-through** ended: the day the book was first seen on t
 _Avoid_: Date read, completed date, date added
 
 **Want to read**:
-The books on the owner's Goodreads `to-read` shelf: not started, and no promise that they will be.
+The books on the owner's Goodreads `to-read` shelf: not being read, and no promise that they will be. One finished before can be wanted again, and keeps its **Read-throughs**.
 _Avoid_: To-read (outside the shelf's name), wishlist, backlog
 
 ### Sync
