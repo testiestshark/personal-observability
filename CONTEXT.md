@@ -39,6 +39,14 @@ Two or more consecutive exercises in a workout that share a Hevy `superset_id`. 
 The food energy the owner logged in MyFitnessPal for a day, as passed on by Garmin.
 _Avoid_: Consumed calories (the storage/Garmin word, not a UI label), intake, food calories
 
+**Protein eaten**, **Carbohydrates eaten**, **Fat eaten**:
+The grams of each in the food the owner logged in MyFitnessPal for a day, as delivered by the owner's phone.
+_Avoid_: Carbs, intake
+
+**Macros**:
+**Protein eaten**, **Carbohydrates eaten** and **Fat eaten** together. Calories are not one of them.
+_Avoid_: Macronutrients, nutrition (which includes **Calories eaten**)
+
 **Active calories**:
 Garmin's estimate of the energy spent on movement in a day, excluding resting metabolism.
 _Avoid_: Exercise calories, calories burned

@@ -32,6 +32,7 @@
     "goodreads:setup": "docker compose --env-file .env.local -f docker-compose.goodreads.yml run --rm goodreads-sync setup",
     "goodreads:setup:live": "docker compose --env-file .env.production -f docker-compose.goodreads.yml -f docker-compose.goodreads.live.yml run --rm goodreads-sync setup",
     "goodreads:import": "bun scripts/goodreads-import.ts",
+    "nutrition:token": "bun scripts/nutrition-token.ts",
     "verify": "bun run lint && bun run build && bun run typecheck && bun run test"
   },
   "dependencies": {

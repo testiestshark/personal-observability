@@ -119,6 +119,36 @@ export type Database = {
         };
         Relationships: [];
       };
+      daily_nutrition: {
+        Row: {
+          calories_kcal: number;
+          carbohydrates_g: number;
+          day: string;
+          fat_g: number;
+          protein_g: number;
+          received_at: string;
+          user_id: string;
+        };
+        Insert: {
+          calories_kcal: number;
+          carbohydrates_g: number;
+          day: string;
+          fat_g: number;
+          protein_g: number;
+          received_at?: string;
+          user_id: string;
+        };
+        Update: {
+          calories_kcal?: number;
+          carbohydrates_g?: number;
+          day?: string;
+          fat_g?: number;
+          protein_g?: number;
+          received_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       fitness_activities: {
         Row: {
           active_sets: number | null;
@@ -591,6 +621,10 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      receive_nutrition: {
+        Args: { p_days: Json; p_token: string };
+        Returns: Json;
+      };
       replace_fitness_activity_laps: {
         Args: { p_external_id: string; p_laps: Json; p_source: string };
         Returns: number;

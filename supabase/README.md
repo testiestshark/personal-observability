@@ -55,6 +55,8 @@ This pattern stops being sufficient the moment any of these becomes true — not
 - **Anything gets shared** between users, even partially — ownership by a single `user_id` can't express "mine, but visible to one other person" without an explicit sharing table and its own policies.
 - **File storage is added** (e.g. photos, exports) — Supabase Storage buckets have their own RLS model, separate from table RLS, and need the same ownership thinking applied there independently.
 
-None of those apply yet. Don't build for them now — add the mechanism when one of them actually happens.
+One narrow case exists: the phone's nutrition totals, let in by a token that a single function checks ([ADR 0003](../docs/adr/0003-phone-writes-nutrition-with-a-token.md)). It needs no `service_role`.
+
+Otherwise none of those apply yet. Don't build for them now — add the mechanism when one of them actually happens.
 
 This is the _how_. For the actual decided policy — no application roles, `service_role` banned from application code, and the mandatory verification step after any privilege/RLS change — see [docs/ARCHITECTURE.md § Roles and ownership policy](../docs/ARCHITECTURE.md#roles-and-ownership-policy).

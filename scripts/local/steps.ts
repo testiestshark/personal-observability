@@ -243,6 +243,17 @@ function hostedFailure(action: string, result: RunResult): LocalError {
   return new LocalError(`Could not ${action} from hosted Supabase.\n${hint}`);
 }
 
+/** Run one statement on the local or the hosted database, and give back what it printed. */
+export function runDatabaseSql(sql: string, live: boolean, action: string): string {
+  // The hosted link exists only in the main checkout; see pullHostedData.
+  const result = live
+    ? supabase(["db", "query", "--workdir", mainCheckout(), "--linked", "-o", "json", sql])
+    : psql(sql);
+  if (result.ok) return result.stdout;
+  if (live) throw hostedFailure(action, result);
+  throw new LocalError(`Could not ${action} in local Supabase.\n${lastLines(result.stderr)}`);
+}
+
 /** The schemas whose data the pull copies. `weather` holds run weather (#131). */
 const PULLED_SCHEMAS = ["public", "weather"];
 

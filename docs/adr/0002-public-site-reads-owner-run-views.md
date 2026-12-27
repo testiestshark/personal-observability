@@ -15,6 +15,10 @@ browser, and the public side has no write path of any kind.
 An Unpublished day never affects it, so the reading views do not filter on them.
 `scripts/verify-published-views.sql` exempts each one by name.
 
+**Amended 2026-12-27 (#238):** `anon` can now also run one function that writes, for the
+owner's phone. It is not part of the public site; see
+[ADR 0003](0003-phone-writes-nutrition-with-a-token.md).
+
 ## Considered options
 
 - **A scheduled copy into snapshot tables** (pg_cron, or a Railway job), which was the
