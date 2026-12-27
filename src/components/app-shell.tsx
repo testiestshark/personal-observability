@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 import { navItems } from "./nav-items";
+import { ThemeSwitch } from "./theme-switch";
 
 /** Wide enough for the day view's card grid; other pages are a narrower column. */
 const WIDE = "max-w-5xl";
@@ -30,13 +31,16 @@ export function AppShell({ wide = false, children }: { wide?: boolean; children:
         <Link to="/me" className="text-3xl font-semibold tracking-[-0.04em] md:text-5xl">
           {SITE_NAME}
         </Link>
-        <nav aria-label="Sections" className="hidden gap-2 md:flex">
-          {navItems.map(({ to, label, exact }) => (
-            <Link key={to} to={to} activeOptions={{ exact }} className={sectionLinkClass}>
-              {label}
-            </Link>
-          ))}
-        </nav>
+        <div className="flex items-center gap-2">
+          <nav aria-label="Sections" className="hidden gap-2 md:flex">
+            {navItems.map(({ to, label, exact }) => (
+              <Link key={to} to={to} activeOptions={{ exact }} className={sectionLinkClass}>
+                {label}
+              </Link>
+            ))}
+          </nav>
+          <ThemeSwitch />
+        </div>
       </header>
 
       {wide ? (

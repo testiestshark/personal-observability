@@ -16,6 +16,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AppShell } from "../components/app-shell";
 import { DevBadge } from "../components/dev-badge";
+import { APPLY_STORED_THEME } from "../lib/theme/theme";
 import { getCurrentUser, getLocalDevInfo } from "../lib/auth/auth.functions";
 import { guardRedirect, homePath, isPublicPath, readsSession } from "../lib/auth/route-guard";
 
@@ -149,8 +150,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    // The script below may set data-theme before React starts, which the server's
+    // markup does not have.
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: APPLY_STORED_THEME }} />
         <HeadContent />
       </head>
       <body>

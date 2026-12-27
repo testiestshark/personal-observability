@@ -2,8 +2,17 @@
 @source "../src";
 @import "tw-animate-css";
 
-/* Dark follows the reader's preference, as the colour tokens below do. */
-@custom-variant dark (@media (prefers-color-scheme: dark));
+/* Dark is the device's preference, or the reader's choice with the switch (data-theme). */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    &:not([data-theme="light"] *) {
+      @slot;
+    }
+  }
+  &:is([data-theme="dark"] *) {
+    @slot;
+  }
+}
 
 /*
  * Design system definition.
@@ -66,7 +75,8 @@
 
 /*
  * One look for the whole site, public pages and the private app alike: neutral
- * surfaces, one accent, and the reader's light or dark preference.
+ * surfaces, one accent, and light or dark by the device's preference unless the reader
+ * chose one with the switch.
  */
 :root {
   --radius: 1rem;
@@ -105,8 +115,13 @@
   color-scheme: light;
 }
 
+/*
+ * The dark values, written twice because a media query and a selector cannot share a
+ * rule: once for a device that prefers dark, unless the reader chose light with the
+ * switch, and once for a reader who chose dark. Change both together.
+ */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --background: oklch(0.13 0.005 270);
     --foreground: oklch(0.96 0.003 265);
     --card: oklch(0.185 0.006 270);
@@ -137,6 +152,38 @@
     --sidebar-ring: oklch(0.74 0.15 280);
     color-scheme: dark;
   }
+}
+
+:root[data-theme="dark"] {
+  --background: oklch(0.13 0.005 270);
+  --foreground: oklch(0.96 0.003 265);
+  --card: oklch(0.185 0.006 270);
+  --card-foreground: oklch(0.96 0.003 265);
+  --popover: oklch(0.185 0.006 270);
+  --popover-foreground: oklch(0.96 0.003 265);
+  --primary: oklch(0.74 0.15 280);
+  --primary-foreground: oklch(0.16 0.02 280);
+  --secondary: oklch(0.24 0.006 270);
+  --secondary-foreground: oklch(0.96 0.003 265);
+  --muted: oklch(0.24 0.006 270);
+  --muted-foreground: oklch(0.7 0.01 265);
+  --accent: oklch(0.27 0.04 280);
+  --accent-foreground: oklch(0.92 0.03 280);
+  --destructive: oklch(0.704 0.191 22.216);
+  --destructive-foreground: oklch(0.16 0.02 280);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.74 0.15 280);
+  --chart-1: oklch(0.74 0.15 280);
+  --sidebar: oklch(0.185 0.006 270);
+  --sidebar-foreground: oklch(0.96 0.003 265);
+  --sidebar-primary: oklch(0.74 0.15 280);
+  --sidebar-primary-foreground: oklch(0.16 0.02 280);
+  --sidebar-accent: oklch(0.27 0.04 280);
+  --sidebar-accent-foreground: oklch(0.92 0.03 280);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.74 0.15 280);
+  color-scheme: dark;
 }
 
 @layer base {
