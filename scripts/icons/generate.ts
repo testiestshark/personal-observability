@@ -17,10 +17,10 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 import { Resvg } from "@resvg/resvg-js";
 
-const source = readFileSync("public/icon.svg", "utf8");
+const appSource = readFileSync("public/icon.svg", "utf8");
 const tabSource = readFileSync("public/favicon.svg", "utf8");
-const mark = /<path[^>]*\/>/.exec(source)?.[0];
-const background = /<rect[^>]*fill="([^"]+)"/.exec(source)?.[1];
+const mark = /<path[^>]*\/>/.exec(appSource)?.[0];
+const background = /<rect[^>]*fill="([^"]+)"/.exec(appSource)?.[1];
 if (!mark || !background) throw new Error("public/icon.svg has no mark or background");
 
 /**
@@ -38,9 +38,9 @@ function fullBleed(scale: number) {
 const files: Array<[name: string, size: number, svg: string]> = [
   // The tab's fallback for browsers that do not take an SVG icon.
   ["favicon.png", 64, tabSource],
-  // Drawn with their own rounded corners, as the SVG is.
-  ["icon-192.png", 192, source],
-  ["icon-512.png", 512, source],
+  // Drawn with their own rounded corners, as `icon.svg` is.
+  ["icon-192.png", 192, appSource],
+  ["icon-512.png", 512, appSource],
   // iOS rounds the corners itself, and paints transparent ones black.
   ["apple-touch-icon.png", 180, fullBleed(1)],
   // Android may crop to a circle 80% of the width, so the mark stays well inside it.
