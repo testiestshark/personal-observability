@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { formatShortDay } from "@/lib/public-site/public-days";
 import type { FinishedBook } from "@/lib/public-site/published-reading";
 
 import { FinishedBooks } from "./finished-books";
@@ -26,7 +27,7 @@ describe("FinishedBooks", () => {
     );
     expect(year.getByText("Ada Example")).toBeInTheDocument();
     expect(year.getByRole("img", { name: "Rated 4.25 out of 5" })).toBeInTheDocument();
-    expect(year.getByText("14 Jul")).toHaveAttribute("datetime", "2026-07-14");
+    expect(year.getByText(formatShortDay("2026-07-14"))).toHaveAttribute("datetime", "2026-07-14");
   });
 
   it("shows no stars for an unrated book, no link without an address, and no guessed date", () => {

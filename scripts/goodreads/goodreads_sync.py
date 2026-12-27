@@ -31,6 +31,7 @@ LONDON = ZoneInfo("Europe/London")
 SOURCE = "goodreads"
 WIDGET_URL = "https://www.goodreads.com/review/custom_widget"
 WIDGET_SETTINGS = {
+    # The most Goodreads sends. `widget_limit` in sync_reading_shelves must match.
     "num_books": "100",
     "cover_size": "medium",
     "show_author": "1",
@@ -42,7 +43,7 @@ WIDGET_SETTINGS = {
 }
 CURRENTLY_READING = "currently-reading"
 READ = "read"
-# The latest reads first, so on a shelf of over 100 books a new finish is among those sent.
+# The most recently finished first, so on a shelf of over 100 books a new finish is among those sent.
 SHELF_ORDER = {READ: {"sort": "date_read", "order": "d"}}
 COVER_HOSTS = (".gr-assets.com", ".goodreads.com", ".media-amazon.com")
 CONNECTION_ATTEMPTS = 4

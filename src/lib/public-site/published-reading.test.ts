@@ -30,13 +30,13 @@ describe("toFinishedBook", () => {
 });
 
 describe("booksByYear", () => {
-  it("groups by year, latest first, with unknown dates last", () => {
+  it("groups by year in the order given, with no year for an unknown date", () => {
     const groups = booksByYear([
-      book("Undated B", null),
+      book("Summer", "2026-07-14"),
+      book("New Year's Day", "2026-01-01"),
       book("New Year's Eve", "2025-12-31"),
       book("Undated A", null),
-      book("New Year's Day", "2026-01-01"),
-      book("Summer", "2026-07-14"),
+      book("Undated B", null),
     ]);
 
     expect(groups.map(({ year, books }) => [year, books.map(({ title }) => title)])).toEqual([

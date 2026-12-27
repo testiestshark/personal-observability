@@ -70,12 +70,15 @@ set search_path = ''
 as $$
 declare
   owner_id uuid := auth.uid();
-  -- The most books the widget sends. A list this long may be missing some.
+  -- The most books the widget sends: `num_books` in the worker, which must match.
   widget_limit constant integer := 100;
   current_shelf text;
   read_books jsonb := p_shelves -> 'read';
   first_sync boolean;
+  may_be_cut_short boolean;
   last_known integer;
+  was_reading text[];
+  left_reading uuid[];
 begin
   if owner_id is null then
     raise exception 'not signed in' using errcode = '42501';
@@ -93,6 +96,14 @@ begin
   if not first_sync and jsonb_array_length(read_books) = 0 then
     raise exception 'the read shelf is empty but finished books are stored' using errcode = '22023';
   end if;
+
+  -- With this many stored, an old book can be new to the list even when it is now shorter.
+  may_be_cut_short := jsonb_array_length(read_books) >= widget_limit or (
+    select count(*) >= widget_limit from public.books where user_id = owner_id and shelf = 'read'
+  );
+
+  select coalesce(array_agg(goodreads_review_id), '{}') into was_reading
+  from public.books where user_id = owner_id and shelf = 'currently-reading';
 
   -- The last place on the list held by a book that already has a Read-through.
   select max(item.place) into last_known
@@ -123,15 +134,16 @@ begin
           synced_at = now();
   end loop;
 
-  -- A book new to `read` was finished today, unless it may have been there all along: at the
-  -- first sync, or at the end of a full list, where an older book moves up when another
-  -- leaves. The worker asks for the latest reads first.
+  -- A book new to `read` was finished today if it was being read at the last sync. So was any
+  -- other, unless it may have been there all along: at the first sync, or at the end of a
+  -- list that may be cut short, where an older book moves up when another leaves. The worker
+  -- asks for the most recently finished first.
   insert into public.read_throughs (user_id, book_id, finished_on)
   select owner_id, book.id,
          case
+           when book.goodreads_review_id = any (was_reading) then p_day
            when first_sync then null
-           when jsonb_array_length(read_books) >= widget_limit
-                and item.place > coalesce(last_known, 0) then null
+           when may_be_cut_short and item.place > coalesce(last_known, 0) then null
            else p_day
          end
   from jsonb_array_elements(read_books) with ordinality as item (book, place)
@@ -142,23 +154,20 @@ begin
 
   -- What has left `currently-reading`: a book finished before goes back among the finished
   -- ones, and any other is deleted. Nothing is removed for leaving `read` yet (#225).
-  update public.books as book
-  set shelf = 'read'
+  select array_agg(book.id) into left_reading
+  from public.books as book
   where book.user_id = owner_id
     and book.shelf = 'currently-reading'
-    and exists (select 1 from public.read_throughs where book_id = book.id)
     and not exists (
       select 1 from jsonb_array_elements(p_shelves -> 'currently-reading') as item (book)
       where item.book ->> 'goodreads_review_id' = book.goodreads_review_id
     );
 
   delete from public.books as book
-  where book.user_id = owner_id
-    and book.shelf = 'currently-reading'
-    and not exists (
-      select 1 from jsonb_array_elements(p_shelves -> 'currently-reading') as item (book)
-      where item.book ->> 'goodreads_review_id' = book.goodreads_review_id
-    );
+  where book.id = any (left_reading)
+    and not exists (select 1 from public.read_throughs where book_id = book.id);
+
+  update public.books set shelf = 'read' where id = any (left_reading);
 end
 $$;
 

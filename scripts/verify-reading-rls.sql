@@ -231,6 +231,12 @@ begin
   perform pg_temp.expect('empty shelves', pg_temp.shelf() || ' / ' || pg_temp.finished(),
     'empty / none');
 
+  -- The first book finished ever, when it was seen being read.
+  perform pg_temp.sync(jsonb_build_array(pg_temp.book('3', 'mine')), none, '2026-07-01');
+  perform pg_temp.sync(none, jsonb_build_array(pg_temp.book('3', 'mine')), '2026-07-02');
+  perform pg_temp.expect('first finish', pg_temp.finished(), 'mine=2026-07-02');
+  delete from public.books;
+
   -- A full shelf of 100. A finished book that drops off its end stays. A book new to the
   -- list is dated only ahead of one already known: at the end, it may be an old book that
   -- moved up into the space.
@@ -243,6 +249,20 @@ begin
        from public.read_throughs r join public.books b on b.id = r.book_id
        where r.finished_on is not null),
     '100=2026-07-02');
+  -- Nor when the list then falls below 100: 202 may be an old book that was never sent.
+  perform pg_temp.sync(none, pg_temp.books(104, 202), '2026-07-04');
+  perform pg_temp.expect('dates once a full shelf has shrunk',
+    (select string_agg(b.title || '=' || r.finished_on, ', ')
+       from public.read_throughs r join public.books b on b.id = r.book_id
+       where r.finished_on is not null),
+    '100=2026-07-02');
+  -- A book that was being read is dated wherever it lands.
+  perform pg_temp.sync(pg_temp.books(300, 300), pg_temp.books(104, 202), '2026-07-05');
+  perform pg_temp.sync(none, pg_temp.books(104, 202) || pg_temp.books(300, 300), '2026-07-06');
+  perform pg_temp.expect('a book that was being read, at the end of the list',
+    (select r.finished_on::text from public.read_throughs r join public.books b on b.id = r.book_id
+       where b.title = '300'),
+    '2026-07-06');
 
   perform pg_temp.sign_in('test.owner_id');
   perform pg_temp.expect('owner after the second user', pg_temp.shelf() || ' / ' || pg_temp.finished(),

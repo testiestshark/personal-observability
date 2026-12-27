@@ -51,19 +51,14 @@ export function toFinishedBook(row: FinishedBookRow): FinishedBook {
 }
 
 /**
- * Finished books under the year they were finished, latest year first, then those with no
- * Finish date under a null year. Within a year: latest first, then by title.
+ * Finished books under the year they were finished, in the order given, which
+ * `getFinishedBooks` makes latest first. Those with no Finish date are under a null year.
  */
 export function booksByYear(
   books: FinishedBook[],
 ): { year: string | null; books: FinishedBook[] }[] {
-  const latestFirst = [...books].sort(
-    (a, b) =>
-      (b.finishedOn ?? "").localeCompare(a.finishedOn ?? "") ||
-      a.title.localeCompare(b.title, "en-GB"),
-  );
   const years = new Map<string | null, FinishedBook[]>();
-  for (const book of latestFirst) {
+  for (const book of books) {
     // A Finish date is a calendar date, so its year is its text: no timezone can move it.
     const year = book.finishedOn?.slice(0, 4) ?? null;
     years.set(year, [...(years.get(year) ?? []), book]);

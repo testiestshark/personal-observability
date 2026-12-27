@@ -272,7 +272,7 @@ class GoodreadsClientTests(unittest.TestCase):
         self.assertEqual(query["num_books"], ["100"])
         self.assertEqual(query["show_review"], ["0"])
 
-    def test_asks_for_the_latest_reads_first(self) -> None:
+    def test_asks_for_the_most_recently_finished_first(self) -> None:
         """A shelf of over 100 books is cut short, and a new finish must not be cut off."""
         queries = []
 

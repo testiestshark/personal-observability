@@ -27,7 +27,10 @@ export const getCurrentlyReading = createServerFn({ method: "GET" }).handler(
   },
 );
 
-/** The books the owner has finished, latest first. Null when the read fails. */
+/**
+ * The books the owner has finished: latest first, then those with no Finish date, and by
+ * title within a day. Null when the read fails.
+ */
 export const getFinishedBooks = createServerFn({ method: "GET" }).handler(
   async (): Promise<FinishedBook[] | null> => {
     const { createPublishedClient } = await import("./published-client.server");

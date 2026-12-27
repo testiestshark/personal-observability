@@ -35,7 +35,7 @@ JavaScript that holds escaped HTML. Probed on 2026-12-27 against public profiles
   optional: without it, the image server sends the full-size cover. The worker removes it.
 - A book with no cover has a `nophoto` placeholder, which is stored as no cover.
 - At most 100 books, and no dates.
-- `sort` and `order` work. The worker asks for `read` by `date_read`, latest first, so that on
+- `sort` and `order` work. The worker asks for `read` by `date_read`, most recent first, so that on
   a shelf of over 100 books a new finish is among those sent.
 - A rating is five star images, each full, empty or a quarter, half or three quarters full,
   because Goodreads has had quarter stars since October 2026. Five empty stars mean unrated,
@@ -62,14 +62,17 @@ and then records its time in `sync_runs`.
 - A book that has left `currently-reading` unfinished is deleted, so it stops showing.
 - A book on `read` with no Read-through gets one. `p_day`, the Local day of the run, is its
   Finish date.
-- The date is left unknown when the book may have been there all along: at the first sync,
-  which is the one with no stored book on `read`, and at the end of a list of 100 or more,
-  after every book already known. There, an older book moves up when another leaves.
+- The date is left unknown when the book may have been there all along, unless the last sync
+  saw it being read. That is at the first sync, which is the one with no stored book on
+  `read`, and, once the shelf has reached 100 books, at the end of the list after every book
+  already known. There, an older book moves up when another leaves.
 - Nothing is removed for leaving `read`, however long the shelf is. #225 adds removals, and a
   second Read-through for a book read again. Until then a book read again keeps its first one.
 
-If the very first sync finds `read` empty, the next one still counts as the first, so the
-first book finished after it has an unknown date.
+Two limits. If the very first sync finds `read` empty, the next one still counts as the first,
+so a book then finished without ever being seen on `currently-reading` has an unknown date. On
+a shelf of over 100, the order relies on Goodreads' own read dates: a book finished without one
+may not be sent at all, and an old book newly given a recent one is dated by the sync.
 
 Because a short list deletes books or misses them, anything less than a full reading of the
 right shelves fails the run and changes nothing:
