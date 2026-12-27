@@ -151,7 +151,7 @@ function MacrosList({ macros }: { macros: Macros }) {
     { label: "Fat", grams: macros.fatG },
   ];
   return (
-    <dl className="mt-4 grid grid-cols-3 gap-4 text-sm">
+    <dl className="mt-4 grid grid-cols-[repeat(3,auto)] justify-between gap-4 text-sm">
       {rows.map(({ label, grams }) => (
         <div key={label} className="min-w-0">
           <dt className="truncate text-muted-foreground">{label}</dt>
