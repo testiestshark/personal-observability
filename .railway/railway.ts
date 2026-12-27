@@ -1,4 +1,4 @@
-// Railway settings for the Garmin worker, kept in the repo so its build cannot drift.
+// Railway settings for the Garmin and Goodreads workers, kept in the repo so they cannot drift.
 //
 // Railway does not read this file when it deploys. A change here takes effect only when someone
 // runs `railway config plan` and then `railway config apply`; see "Settings kept in the repo" in
@@ -32,9 +32,30 @@ export default defineRailway(() => {
     volumeMounts: { "/data": garminData },
   });
 
+  const goodreadsData = volume("goodreads-sync-volume", {
+    alerts: { usage: { "100": {}, "80": {}, "95": {} } },
+    allowOnlineResize: true,
+    region: "iad",
+    sizeMB: 500,
+  });
+
+  const goodreadsSync = service("goodreads-sync", {
+    source: github("testiestshark/personal-observability", { branch: "main", checkSuites: false }),
+    build: {
+      buildEnvironment: "V3",
+      builder: "DOCKERFILE",
+      dockerfilePath: "/scripts/goodreads/Dockerfile",
+      watchPatterns: ["/scripts/goodreads/**"],
+    },
+    start: "",
+    replicas: { iad: 1 },
+    deploy: { cronSchedule: "35 * * * *", restartPolicyType: "NEVER" },
+    volumeMounts: { "/data": goodreadsData },
+  });
+
   return project("personal-observability", {
     // Credentials stay in Railway: this file never reads or writes variables.
     variables: { managed: false },
-    resources: [garminSync, garminData],
+    resources: [garminSync, garminData, goodreadsSync, goodreadsData],
   });
 });

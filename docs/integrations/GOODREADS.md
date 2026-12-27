@@ -185,8 +185,26 @@ docker compose --env-file .env.local -f docker-compose.goodreads.yml run --rm go
 
 `setup` signs in to the app once and keeps the session in `.goodreads-sync/` (gitignored).
 For the local dev account, the email is `DEV_LOGIN_EMAIL` and the password is in
-[LOCAL_DEV.md](../LOCAL_DEV.md). Railway variables are listed in
-`scripts/goodreads/railway.env.example`.
+[LOCAL_DEV.md](../LOCAL_DEV.md).
+
+## Running the worker on Railway
+
+The `goodreads-sync` service runs `sync` at 35 minutes past each hour (UTC). Its build, schedule and
+volume are in `.railway/railway.ts`; change them as described in
+[RAILWAY.md](RAILWAY.md#settings-kept-in-the-repo).
+
+The reading migrations are on hosted since 2026-12-27. The first run waits for the owner to enter the
+app login and profile id (#227); until then every run fails and stores nothing.
+
+Variables are set in Railway, from `scripts/goodreads/railway.env.example`. Enter the app password
+and the profile id directly in its Variables editor. The worker signs in afresh on each run, so there is no session
+to upload.
+
+To check a run, read `railway logs --service goodreads-sync --lines 50`, then the "Last synced" time
+for Goodreads on the Sources page. The first good run makes the books public if the owner has
+publishing on.
+
+## After a database change
 
 After a migration or policy change, run `scripts/verify-reading-rls.sql` and
 `scripts/verify-published-views.sql` as described in
