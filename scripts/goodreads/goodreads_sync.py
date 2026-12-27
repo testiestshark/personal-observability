@@ -197,9 +197,9 @@ def parse_shelf(
 ) -> list[Book]:
     """The books of a widget response, in Goodreads' order. An empty shelf is a real answer.
 
-    Storing a shelf deletes the books missing from it, so anything short of a full reading
-    of the right shelf is an error: a book that cannot be read, anything in the widget the
-    parser does not recognise, or a widget for another shelf, profile or widget id.
+    Storing the shelves can delete the books missing from them, so anything short of a full
+    reading of the right shelf is an error: a book that cannot be read, anything in the widget
+    the parser does not recognise, or a widget for another shelf, profile or widget id.
     """
     widget = _WidgetParser()
     widget.feed(_widget_html(response))
@@ -504,9 +504,9 @@ def run_sync(
     """Store the shelves, then stamp the heartbeat.
 
     Every shelf is read in full before anything is written, so one that cannot be read
-    changes nothing and leaves the heartbeat to go Stale. A book on no shelf is deleted, and
-    one moved between two requests can look like that. So all but the last are read again at
-    the end, and must hold the same books.
+    changes nothing and leaves the heartbeat to go Stale. A book that two syncs in a row find
+    on no shelf is deleted, and one moved between two requests can look like that. So all but
+    the last are read again at the end, and must hold the same books.
     """
     shelves = {shelf: goodreads.shelf(shelf) for shelf in (TO_READ, CURRENTLY_READING, READ)}
     for shelf in (TO_READ, CURRENTLY_READING):

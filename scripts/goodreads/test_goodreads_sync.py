@@ -182,7 +182,7 @@ class ParseShelfTests(unittest.TestCase):
             parse(widget(book()).replace("gr_custom_each_container", "gr_custom_item"))
 
     def test_anything_unrecognised_in_the_widget_fails(self) -> None:
-        """Each of these once read as an empty or shorter shelf, which deletes books."""
+        """Each of these once read as an empty or shorter shelf, which can delete books."""
         def changed(item):
             return item.replace("/review/show/", "/book/show/")
 

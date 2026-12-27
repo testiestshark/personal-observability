@@ -16,6 +16,7 @@ export type Database = {
           goodreads_book_id: string | null;
           goodreads_review_id: string;
           id: string;
+          missing_at_last_sync: boolean;
           position: number;
           shelf: string;
           synced_at: string;
@@ -29,6 +30,7 @@ export type Database = {
           goodreads_book_id?: string | null;
           goodreads_review_id: string;
           id?: string;
+          missing_at_last_sync?: boolean;
           position: number;
           shelf: string;
           synced_at?: string;
@@ -42,6 +44,7 @@ export type Database = {
           goodreads_book_id?: string | null;
           goodreads_review_id?: string;
           id?: string;
+          missing_at_last_sync?: boolean;
           position?: number;
           shelf?: string;
           synced_at?: string;
