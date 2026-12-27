@@ -107,11 +107,12 @@ code, not in the UI. Conventions, and what jsdom cannot do, are in
 
 ## Authentication
 
-**Current status (2026-12-26): hosted login works.** The owner confirmed that email and
-password sign-in works on the deployed site at its public domain. It had been parked as
-broken since 2026-09-06; that no longer applies. An authenticator code is an optional second
-factor, which the database also enforces on weight entries and unpublished days (#213); what
-is left of the owner sign-in work is in #164.
+**Current status (2026-12-27): hosted login works, with a second factor.** The owner
+confirmed email and password sign-in, then an authenticator code, on the deployed site at its
+public domain. The database also enforces the code on weight entries and unpublished days
+(#213). An account without an authenticator, such as the local dev account, signs in with the
+password alone. The hosted Auth settings are recorded in
+[docs/AUTHENTICATION.md](docs/AUTHENTICATION.md#hosted-auth-settings).
 
 Cookie-based Supabase Auth (email + password) lives in `src/lib/auth/`. All auth runs through server functions; there is no Supabase client in the browser. Route protection is the `beforeLoad` in `src/routes/__root.tsx`.
 

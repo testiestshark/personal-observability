@@ -11,8 +11,29 @@ instead — see [LOCAL_DEV.md](LOCAL_DEV.md). For the design/architecture
 Local flow last confirmed working: 2026-09-06 — account created, login reached the app,
 the session persisted across a hard refresh, and the disposable user was removed.
 
-Hosted sign-in last confirmed working: 2026-12-26, by the owner on the deployed site at
-its public domain. The walkthroughs below cover the local flow only.
+Hosted sign-in last confirmed working: 2026-12-27, by the owner on the deployed site at its
+public domain, on a computer and a phone: password then code, `/me` closed until the code is
+entered, both sign-out buttons, and the session cookie's options. The walkthroughs below
+cover the local flow only.
+
+## Hosted Auth settings
+
+Read back from the hosted project on 2026-12-27. Change them in the Supabase dashboard, not
+with `supabase config push`
+([why](ARCHITECTURE.md#authentication)).
+
+| Setting                 | Value                                                  |
+| ----------------------- | ------------------------------------------------------ |
+| Site URL                | The site's public domain                               |
+| Redirect URLs           | The public domain only (`https://<domain>/**`)         |
+| New signups             | Off                                                    |
+| Sign-in methods         | Email and password only; no phone or anonymous sign-in |
+| Minimum password length | 12, for passwords set through Supabase Auth            |
+| Authenticator (TOTP)    | Setting one up and checking its codes are both on      |
+| Access token lifetime   | One hour, with refresh token rotation on               |
+
+The dashboard's "Send password recovery" email does not help: its link opens the site, which
+has no reset screen. Use [Lost password](#lost-password).
 
 ## Prerequisites
 
@@ -96,7 +117,8 @@ is kept.
    Expected: straight to `/me`, because the dev account has no authenticator. If you gave it
    one, the next `bun run local` removes it.
 
-Last confirmed working: 2026-12-26, against local Supabase. Not yet tried on hosted.
+Last confirmed working: 2026-12-26, against local Supabase. On hosted, the owner's
+authenticator was set up and its code asked for at sign-in on 2026-12-27.
 
 ## Getting back in
 
@@ -104,8 +126,8 @@ For when the password or the authenticator is lost. The account and its data sta
 are: do not delete the user, because that deletes every row it owns. The app has no reset
 screen, on purpose ([NON_GOALS.md](NON_GOALS.md)).
 
-You need the Supabase dashboard login, and for a lost password also a checkout with Bun.
-Run the SQL in Dashboard > SQL Editor on the
+You need the Supabase dashboard login. A checkout with Bun is better for a lost password, but
+not required. Run the SQL in Dashboard > SQL Editor on the
 hosted project (locally, in Studio at `http://127.0.0.1:54323`). Both queries also sign the
 account out everywhere. An access token already issued works for up to an hour more.
 
@@ -118,7 +140,7 @@ days until it expires.
 ### Lost password
 
 1. Turn the new password into a hash, in PowerShell from a checkout. The password is not
-   shown or saved, and only the hash leaves this machine. Use 8 to 72 plain
+   shown or saved, and only the hash leaves this machine. Use 12 to 72 plain
    letters, digits and symbols: a longer one will not work.
 
    ```powershell
@@ -142,6 +164,12 @@ days until it expires.
    )
    select count(*) as accounts from account;
    ```
+
+   Without a checkout, skip step 1 and let the database make the hash: put
+   `extensions.crypt('<new password>', extensions.gen_salt('bf', 10))` in place of
+   `'<hash>'`. The password must not contain a single quote. The SQL Editor can save what you
+   type, so delete the query afterwards. A query that fails can also end up in the database
+   logs with the password in it, so after an error pick a different password.
 
 3. Sign in with the new password, then the authenticator code as usual.
 4. Give the sync workers the new password, or they stop syncing: set
@@ -176,7 +204,9 @@ days until it expires.
 
 Both last tried: 2026-12-27, against local Supabase, on a throwaway account with a weigh-in
 and an unpublished day. Each time the account id and both rows were the same afterwards,
-and the app showed the weight. Not yet tried on hosted.
+and the app showed the weight. On hosted, the password was changed on 2026-12-27 with the
+hash made by the database, and all three Railway workers completed a run with the new one.
+Removing the authenticator has not been tried on hosted.
 
 ## Production-build sanity check
 
