@@ -430,10 +430,11 @@ class SupabaseSession:
         )
 
     def set_finish_date(self, read_through_id: str, day: str, session: dict[str, Any]) -> None:
+        """Store a date from an export, which the sync must then never undo."""
         self._request(
             "PATCH",
             "/rest/v1/read_throughs?" + urlencode({"id": f"eq.{read_through_id}"}),
-            {"finished_on": day},
+            {"finished_on": day, "dated_by_sync": False},
             access_token=self._access_token(session),
         )
 
@@ -493,7 +494,7 @@ def setup() -> None:
 
 
 def local_day(now: datetime) -> str:
-    """The London date at `now`, which a book first seen on `read` was finished on."""
+    """The London date at `now`, which a book new to `read`, or back on it, was finished on."""
     return now.astimezone(LONDON).date().isoformat()
 
 
@@ -503,11 +504,18 @@ def run_sync(
     """Store the shelves, then stamp the heartbeat.
 
     Every shelf is read in full before anything is written, so one that cannot be read
-    changes nothing and leaves the heartbeat to go Stale. They are read in
-    the order a book moves through them: one that moves on between two requests is then on
-    both, and not on neither.
+    changes nothing and leaves the heartbeat to go Stale. A book on no shelf is deleted, and
+    one moved between two requests can look like that. So all but the last are read again at
+    the end, and must hold the same books.
     """
     shelves = {shelf: goodreads.shelf(shelf) for shelf in (TO_READ, CURRENTLY_READING, READ)}
+    for shelf in (TO_READ, CURRENTLY_READING):
+        before, after = (
+            {book["goodreads_review_id"] for book in books}
+            for books in (shelves[shelf], goodreads.shelf(shelf))
+        )
+        if before != after:
+            raise SyncError("A book moved while the shelves were being read. Nothing was changed.")
     supabase.sync_shelves(shelves, local_day(now), session)
     supabase.record_sync_run(now.isoformat(), session)
     for shelf, books in shelves.items():
@@ -626,7 +634,7 @@ def plan_import(exported: list[dict[str, Any]], stored: list[dict[str, Any]]) ->
 
 
 def _latest_read_through(book: dict[str, Any]) -> dict[str, Any] | None:
-    """The one recorded last. Its date cannot decide this: it may be unknown, or wrong."""
+    """The one recorded last, as in sync_reading_shelves. Its date cannot decide this: it may be unknown, or wrong."""
     return max(book["read_throughs"], key=lambda found: found["created_at"], default=None)
 
 

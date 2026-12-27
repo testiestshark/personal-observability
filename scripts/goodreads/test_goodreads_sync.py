@@ -325,11 +325,8 @@ class RunSyncTests(unittest.TestCase):
             self.calls.append(("heartbeat", succeeded_at))
 
     def sync(self, supabase, current, read, now=NOW, wanted=widget(shelf="to-read")):
-        self.asked = []
-
         def open_url(request, timeout):
             [shelf] = parse_qs(urlsplit(request.full_url).query)["shelf"]
-            self.asked.append(shelf)
             responses = {"to-read": wanted, "currently-reading": current, "read": read}
             return answer(request, responses[shelf])
 
@@ -364,11 +361,6 @@ class RunSyncTests(unittest.TestCase):
         )
         self.assertNotIn(PROFILE, output)
 
-    def test_reads_the_shelves_in_the_order_a_book_moves_through_them(self) -> None:
-        """So one that moves on between two requests is on both lists, and not on neither."""
-        self.sync(self.FakeSupabase(), widget(), widget(shelf="read"))
-        self.assertEqual(self.asked, ["to-read", "currently-reading", "read"])
-
     def test_an_empty_shelf_is_passed_on_as_empty(self) -> None:
         """Whether an empty `read` is believable depends on what is stored: the database decides."""
         supabase = self.FakeSupabase()
@@ -386,6 +378,26 @@ class RunSyncTests(unittest.TestCase):
             supabase = self.FakeSupabase()
             with self.subTest(), self.assertRaises(SyncError):
                 self.sync(supabase, *responses[:2], wanted=responses[2])
+            self.assertEqual(supabase.calls, [])
+
+    def test_a_book_that_moves_during_the_run_changes_nothing(self) -> None:
+        """Going back a shelf between two requests, it is on no list."""
+        for shelf in ("currently-reading", "to-read"):
+            kept = book("901", "Salt Roads")
+            lists = {
+                name: iter((widget(kept, shelf=name), widget(kept, shelf=name)))
+                for name in ("to-read", "currently-reading", "read")
+            }
+            lists[shelf] = iter((widget(kept, shelf=shelf), widget(kept, book(), shelf=shelf)))
+
+            def open_url(request, timeout):
+                [asked] = parse_qs(urlsplit(request.full_url).query)["shelf"]
+                return answer(request, next(lists[asked]))
+
+            supabase = self.FakeSupabase()
+            goodreads = GoodreadsClient(PROFILE, open_url=open_url)
+            with self.subTest(shelf), self.assertRaisesRegex(SyncError, "Nothing was changed"):
+                run_sync(supabase, goodreads, self.SESSION, self.NOW)
             self.assertEqual(supabase.calls, [])
 
     def test_a_failed_write_does_not_record_the_run(self) -> None:
@@ -617,7 +629,13 @@ class RunImportTests(unittest.TestCase):
         books = [stored(), stored("2", "Undated")]
         first = self.run_import(export({}), books)
         self.assertEqual(
-            self.writes, [("PATCH", "/rest/v1/read_throughs", {"finished_on": "2026-03-09"})]
+            self.writes,
+            [(
+                "PATCH",
+                "/rest/v1/read_throughs",
+                # No longer the sync's own date, so the sync may not undo it.
+                {"finished_on": "2026-03-09", "dated_by_sync": False},
+            )],
         )
         self.assertIn("Undated", first)
         self.assertNotIn("SECRET", first)

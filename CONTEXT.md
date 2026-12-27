@@ -86,15 +86,15 @@ One title on the owner's Goodreads shelves. Reading includes audiobooks, which a
 _Avoid_: Title (for the whole book), audiobook (as a separate thing)
 
 **Currently reading**:
-The books on the owner's Goodreads `currently-reading` shelf as of the last good **Worker run**. A book that leaves the shelf stops being one, whether or not it was finished.
+The books on the owner's Goodreads `currently-reading` shelf as of the last good **Worker run**. A book that leaves the shelf stops being one, whether or not it was finished. A finished book can be one again while it is being re-read.
 _Avoid_: In progress, active
 
 **Read-through**:
-One reading of a **Book** from start to finish. A book read twice has two, each with its own **Finish date**.
+One reading of a **Book** from start to finish. A book read twice has two, each with its own **Finish date**. One that the sync recorded is undone if the book goes back to being read within 7 days, as a finish marked by mistake.
 _Avoid_: Read (as a noun), re-read (for the record itself)
 
 **Finish date**:
-The **Local day** a **Read-through** ended: the day the book was first seen on the `read` shelf, or the date in a Goodreads export. It can be unknown, and is then said to be unknown, never guessed.
+The **Local day** a **Read-through** ended: the day the book was first seen on the `read` shelf, or seen back on it after a re-read, or the date in a Goodreads export. It can be unknown, and is then said to be unknown, never guessed.
 _Avoid_: Date read, completed date, date added
 
 **Want to read**:
