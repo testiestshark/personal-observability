@@ -1,7 +1,8 @@
 # Authentication — local verification runbook
 
-This is a repeatable, local-only procedure for proving the auth system works against
-local Supabase, using the current checkout plus Docker. It is for verifying auth
+Lost the password or the authenticator? Go to [Getting back in](#getting-back-in), which
+also covers hosted. The rest of this file is a repeatable, local-only procedure for proving
+the auth system works against local Supabase, using the current checkout plus Docker. It is for verifying auth
 changes. To just look at the app, use `bun run local` and the "Sign in as dev" button
 instead — see [LOCAL_DEV.md](LOCAL_DEV.md). For the design/architecture
 (why cookies and why the generated files are unused), see
@@ -11,7 +12,7 @@ Local flow last confirmed working: 2026-09-06 — account created, login reached
 the session persisted across a hard refresh, and the disposable user was removed.
 
 Hosted sign-in last confirmed working: 2026-12-26, by the owner on the deployed site at
-its public domain. The steps below cover the local flow only.
+its public domain. The walkthroughs below cover the local flow only.
 
 ## Prerequisites
 
@@ -103,12 +104,16 @@ For when the password or the authenticator is lost. The account and its data sta
 are: do not delete the user, because that deletes every row it owns. The app has no reset
 screen, on purpose ([NON_GOALS.md](NON_GOALS.md)).
 
-All you need is the Supabase dashboard login. Run the SQL in Dashboard > SQL Editor on the
+You need the Supabase dashboard login, and for a lost password also a checkout with Bun.
+Run the SQL in Dashboard > SQL Editor on the
 hosted project (locally, in Studio at `http://127.0.0.1:54323`). Both queries also sign the
 account out everywhere. An access token already issued works for up to an hour more.
 
-If you lost both, or if someone else may know the password, change the password first:
-without an authenticator, the password alone opens the account.
+If you lost both, change the password first. If someone else may know the password, change
+it first and then **wait an hour** before removing the authenticator. Without an
+authenticator the password alone opens the account, and that includes a token someone got
+with the old password: removing the authenticator would let it read weight and unpublished
+days until it expires.
 
 ### Lost password
 

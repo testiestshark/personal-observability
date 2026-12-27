@@ -21,6 +21,8 @@ create policy "update own" on public.<thing> for update to authenticated using (
 create policy "delete own" on public.<thing> for delete to authenticated using (user_id = auth.uid());
 ```
 
+Weight entries and unpublished days have a fifth, `restrictive` policy that also asks for the authenticator code. It is only for tables no sync worker touches. See [docs/ARCHITECTURE.md § Second factor in the database](../docs/ARCHITECTURE.md#second-factor-in-the-database).
+
 Published views and the published-owner setting are the exception: they are readable by `anon` or by no API role at all. See [docs/ARCHITECTURE.md § The public site's read path](../docs/ARCHITECTURE.md#the-public-sites-read-path).
 
 ## Why each part matters

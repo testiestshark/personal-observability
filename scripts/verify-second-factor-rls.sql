@@ -158,15 +158,26 @@ begin
   update public.weight_entries set weight_kg = 82;
   get diagnostics affected = row_count;
   if affected <> 0 then raise exception 'a second user can update the owner''s weight'; end if;
+  update public.unpublished_days set day = '1900-01-04';
+  get diagnostics affected = row_count;
+  if affected <> 0 then raise exception 'a second user can move the owner''s days'; end if;
+  delete from public.weight_entries;
+  get diagnostics affected = row_count;
+  if affected <> 0 then raise exception 'a second user can delete the owner''s weight'; end if;
   delete from public.unpublished_days;
   get diagnostics affected = row_count;
-  if affected <> 0 then
-    raise exception 'a second user can republish the owner''s days';
-  end if;
+  if affected <> 0 then raise exception 'a second user can republish the owner''s days'; end if;
   begin
     insert into public.weight_entries (user_id, weight_kg, entered_unit, recorded_at)
     values (current_setting('test.owner_id')::uuid, 81, 'kg', '1900-01-03 12:00+00');
     raise exception 'a second user can insert weight for the owner';
+  exception
+    when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.unpublished_days (user_id, day)
+    values (current_setting('test.owner_id')::uuid, '1900-01-03');
+    raise exception 'a second user can hide a day for the owner';
   exception
     when insufficient_privilege then null;
   end;
