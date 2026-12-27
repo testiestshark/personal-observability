@@ -4,6 +4,8 @@
 .hevy-sync
 .github-sync
 .goodreads-sync
+*.csv
+**/*.csv
 .env
 .env.*
 node_modules

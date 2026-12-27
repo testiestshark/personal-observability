@@ -1,7 +1,8 @@
 # Goodreads reading integration
 
-**Status: `currently-reading` (#222) and `read` (#223) built on 2026-12-27, local only. The CSV
-import, re-reads and removals, the `to-read` shelf and going live are #224 to #227.**
+**Status: `currently-reading` (#222), `read` (#223) and the CSV import (#224) built on
+2026-12-27, local only. Re-reads and removals, the `to-read` shelf and going live are #225 to
+#227.**
 
 Goodreads is the source of truth for what the owner reads. Terms follow
 [CONTEXT.md](../../CONTEXT.md).
@@ -103,6 +104,42 @@ for everyone, unlike the review id.
 
 Covers load from Goodreads' image server in the visitor's browser, with no referrer. A
 plain tile with the title stands in for one that is missing or does not load.
+
+## Importing past Finish dates
+
+The widget sends no dates, so a book already on `read` at the first sync has none. They come
+from a Goodreads export: _My Books_ > _Import and export_ > _Export Library_. The import is
+also how a wrong date is corrected: fix it on Goodreads, export again and import again.
+
+```powershell
+bun run goodreads:setup                    # once, to sign in to the app
+bun run goodreads:import <path to the .csv>
+```
+
+Run the sync first, so the books are stored. Add `--live` to write to the hosted database, after
+`bun run goodreads:setup:live` once and after the reading tables exist there (#227). The
+command says which database it writes to, taken from the address it uses.
+
+- Only finished books are read, and only their book id, title, author and read date. The
+  ratings, reviews and private notes in the file are never stored or printed.
+- A book is matched by its book id. One left over is matched by title and author, ignoring the
+  series the export adds to a title, and only if exactly one book fits.
+- The date replaces the Finish date of the latest Read-through. A blank date changes nothing.
+- A book is never added. One in the export that is not stored as finished is listed; the sync
+  adds it, and a second import then dates it.
+- The command ends with the finished books that still have no date.
+- `*.csv` is gitignored, so an export cannot be committed by accident.
+
+Checked on 2026-12-27 against the owner's real export:
+
+- all 58 finished books in it matched by book id, so the ids in cover addresses are the ids in
+  the export;
+- **a date with only a month on Goodreads is exported as the 1st of that month.** The import
+  cannot tell it from a real one. Set the day on Goodreads if it matters;
+- a book read twice can have a date on the site and still be blank in the export, when its other
+  reading has none.
+
+Use a new export: an old one brings back the dates it was made with.
 
 ## Running the worker locally
 

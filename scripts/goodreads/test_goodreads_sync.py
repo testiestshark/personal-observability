@@ -1,5 +1,7 @@
+import csv
 import io
 import json
+import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timezone
@@ -16,9 +18,13 @@ from goodreads_sync import (
     configuration,
     goodreads_profile_id,
     local_day,
+    parse_export,
     parse_shelf,
+    plan_import,
+    run_import,
     run_sync,
     session_for_sync,
+    target_database,
     validate_railway_volume,
 )
 
@@ -439,6 +445,181 @@ class SupabaseWriteTests(unittest.TestCase):
         with patch("goodreads_sync.urlopen", refused), self.assertRaises(SyncError):
             self.supabase.sync_shelves({}, "2026-07-15", self.SESSION)
         self.assertEqual(len(self.requests), 1)
+
+
+EXPORT_COLUMNS = [
+    "Book Id", "Title", "Author", "My Rating", "Date Read", "Date Added", "Exclusive Shelf",
+    "My Review", "Private Notes",
+]
+
+
+def export(*rows, columns=EXPORT_COLUMNS):
+    """A Goodreads export. A row holds the values that differ from an ordinary finished book."""
+    text = io.StringIO()
+    writer = csv.DictWriter(text, columns, extrasaction="ignore")
+    writer.writeheader()
+    for row in rows:
+        writer.writerow({
+            "Book Id": "4242", "Title": "The Tin Lighthouse", "Author": "Ada Example",
+            "My Rating": "5", "Date Read": "2026/03/09", "Date Added": "2025/01/02",
+            "Exclusive Shelf": "read", "My Review": "SECRET review",
+            "Private Notes": "SECRET\nnote", **row,
+        })
+    return text.getvalue().encode()
+
+
+def stored(book_id="4242", title="The Tin Lighthouse", author="Ada Example", finishes=(None,)):
+    """A stored book with a Read-through for each finish, the latest last."""
+    return {
+        "goodreads_book_id": book_id, "title": title, "author": author,
+        "read_throughs": [
+            {"id": f"{title}/{n}", "finished_on": day, "created_at": f"2026-07-0{n}T00:00:00+00:00"}
+            for n, day in enumerate(finishes, start=1)
+        ],
+    }
+
+
+class ParseExportTests(unittest.TestCase):
+    def test_keeps_only_four_facts_about_finished_books(self) -> None:
+        books = parse_export(export(
+            {},
+            {"Title": "Wanted", "Exclusive Shelf": "to-read"},
+            {"Title": "Open", "Exclusive Shelf": "currently-reading"},
+        ))
+        self.assertEqual(books, [{
+            "book_id": "4242", "title": "The Tin Lighthouse", "author": "Ada Example",
+            "finished_on": "2026-03-09",
+        }])
+
+    def test_a_blank_date_is_unknown_and_not_the_date_added(self) -> None:
+        [found] = parse_export(export({"Date Read": ""}))
+        self.assertIsNone(found["finished_on"])
+
+    def test_reads_a_file_with_a_byte_order_mark(self) -> None:
+        self.assertEqual(len(parse_export(b"\xef\xbb\xbf" + export({}))), 1)
+
+    def test_refuses_a_file_it_cannot_trust_without_quoting_it(self) -> None:
+        cases = {
+            "not a Goodreads export": export({}, columns=["Title", "Author", "My Review"]),
+            "not text": b"\xff\xfe\x00",
+            "no finished books": export({"Exclusive Shelf": "to-read"}),
+            "date": export({"Date Read": "SECRET"}),
+            "real date": export({"Date Read": "2026/02/30"}),
+            "no id, title or author": export({"Title": " "}),
+        }
+        for message, content in cases.items():
+            with self.subTest(message), self.assertRaisesRegex(SyncError, message) as raised:
+                parse_export(content)
+            self.assertNotIn("SECRET", str(raised.exception))
+
+
+class PlanImportTests(unittest.TestCase):
+    def plan(self, rows, books):
+        return plan_import(parse_export(export(*rows)), books)
+
+    def test_matches_by_book_id_even_when_the_title_differs(self) -> None:
+        plan = self.plan([{"Title": "Another Title"}], [stored()])
+        self.assertEqual(plan.dates, {"The Tin Lighthouse/1": "2026-03-09"})
+        self.assertEqual((plan.undated, plan.not_stored), ([], []))
+
+    def test_falls_back_to_title_and_author_as_the_export_writes_them(self) -> None:
+        plan = self.plan(
+            [{"Title": "The tin  Lighthouse (Harbour Tales, #2)", "Author": "Ada   Example"}],
+            [stored(book_id=None)],
+        )
+        self.assertEqual(plan.dates, {"The Tin Lighthouse/1": "2026-03-09"})
+
+    def test_the_fallback_needs_the_author_too(self) -> None:
+        plan = self.plan([{"Author": "Someone Else"}], [stored(book_id=None)])
+        self.assertEqual(plan.dates, {})
+        self.assertEqual(plan.not_stored, ["The Tin Lighthouse"])
+
+    def test_the_fallback_never_chooses_between_two_books(self) -> None:
+        two_stored = self.plan([{}], [stored(book_id=None), stored(book_id="1")])
+        two_exported = self.plan([{"Book Id": "1"}, {"Book Id": "2"}], [stored(book_id=None)])
+        self.assertEqual((two_stored.dates, two_exported.dates), ({}, {}))
+
+    def test_a_book_matched_by_id_is_not_matched_again_by_title(self) -> None:
+        plan = self.plan([{}, {"Book Id": "1", "Date Read": "2020/01/01"}], [stored()])
+        self.assertEqual(plan.dates, {"The Tin Lighthouse/1": "2026-03-09"})
+        self.assertEqual(plan.not_stored, ["The Tin Lighthouse"])
+
+    def test_replaces_the_date_of_the_latest_read_through_only(self) -> None:
+        book = stored(finishes=("2024-01-01", "2026-03-10"))
+        book["read_throughs"].reverse()
+        self.assertEqual(self.plan([{}], [book]).dates, {"The Tin Lighthouse/2": "2026-03-09"})
+
+    def test_a_blank_or_unchanged_date_changes_nothing(self) -> None:
+        self.assertEqual(self.plan([{"Date Read": ""}], [stored(finishes=("2024-01-01",))]).dates, {})
+        self.assertEqual(self.plan([{}], [stored(finishes=("2026-03-09",))]).dates, {})
+
+    def test_lists_every_finished_book_still_without_a_date(self) -> None:
+        plan = self.plan([{"Date Read": ""}], [
+            stored(), stored("2", "Not Exported"), stored("3", "Dated", finishes=("2024-01-01",)),
+            stored("4", "Being Read", finishes=()),
+        ])
+        self.assertEqual(plan.undated, ["The Tin Lighthouse", "Not Exported"])
+
+    def test_a_book_not_yet_stored_as_finished_is_reported(self) -> None:
+        plan = self.plan([{}], [stored(finishes=())])
+        self.assertEqual((plan.dates, plan.not_stored), ({}, ["The Tin Lighthouse"]))
+
+
+class RunImportTests(unittest.TestCase):
+    SESSION = {"access_token": "tok", "user": {"id": "user-1"}}
+
+    def run_import(self, content, books, base_url="http://127.0.0.1:54321"):
+        """Runs an import against a small stand-in for the database, and returns its output."""
+        self.writes = []
+
+        def open_url(request, timeout):
+            url = urlsplit(request.full_url)
+            if request.get_method() == "GET":
+                return FakeResponse(json.dumps(books).encode())
+            [row_id] = parse_qs(url.query)["id"]
+            self.writes.append((request.get_method(), url.path, json.loads(request.data)))
+            for found in books:
+                for read_through in found["read_throughs"]:
+                    if row_id == f"eq.{read_through['id']}":
+                        read_through.update(json.loads(request.data))
+            return FakeResponse(b"")
+
+        output = io.StringIO()
+        supabase = SupabaseSession(base_url, "pub", Path("session.json"))
+        with patch("goodreads_sync.urlopen", open_url), redirect_stdout(output):
+            run_import(supabase, parse_export(content), self.SESSION)
+        return output.getvalue()
+
+    def test_a_second_run_changes_nothing(self) -> None:
+        books = [stored(), stored("2", "Undated")]
+        first = self.run_import(export({}), books)
+        self.assertEqual(
+            self.writes, [("PATCH", "/rest/v1/read_throughs", {"finished_on": "2026-03-09"})]
+        )
+        self.assertIn("Undated", first)
+        self.assertNotIn("SECRET", first)
+        self.run_import(export({}), books)
+        self.assertEqual(self.writes, [])
+
+    def test_refuses_to_import_before_the_first_sync(self) -> None:
+        with self.assertRaisesRegex(SyncError, "sync"):
+            self.run_import(export({}), [])
+
+    def test_says_which_database_it_writes_to(self) -> None:
+        for host in ("127.0.0.1", "localhost", "host.docker.internal"):
+            self.assertIn("LOCAL", target_database(f"http://{host}:54321"))
+        hosted = target_database("https://abc.supabase.co")
+        self.assertIn("HOSTED", hosted)
+        self.assertIn("abc.supabase.co", hosted)
+        self.assertIn("LOCAL", self.run_import(export({}), [stored()]))
+
+    def test_the_command_reads_the_file_it_is_given(self) -> None:
+        errors = io.StringIO()
+        with tempfile.TemporaryDirectory() as folder:
+            missing = str(Path(folder) / "missing.csv")
+            with patch("sys.argv", ["goodreads_sync.py", "import", missing]), redirect_stderr(errors):
+                self.assertEqual(goodreads_sync.main(), 1)
+        self.assertIn("could not be opened", errors.getvalue())
 
 
 class ConfigurationTests(unittest.TestCase):
