@@ -1,7 +1,8 @@
 # Nutrition from the phone
 
-**Status: the way in is built (#238). Nothing reads the rows yet (#239, #240), and the
-Shortcut that sends them is #241.**
+**Status: the way in is built (#238). Nothing reads the rows yet (#239, #240). The Shortcut
+that sends them is described in [NUTRITION_SHORTCUT.md](NUTRITION_SHORTCUT.md) and is still to
+be built on the phone (#242).**
 
 ```text
 MyFitnessPal -> Apple Health -> iPhone Shortcut -> POST /api/nutrition -> receive_nutrition() -> daily_nutrition
@@ -58,7 +59,8 @@ bun run nutrition:token --live   # for hosted
 ```
 
 It prints a new token once and stores only its hash. The old token stops working at once, so
-put the new one in the Shortcut straight away. Run it yourself in a terminal, not through an
+put the new one in the Shortcut straight away
+([how](NUTRITION_SHORTCUT.md#replacing-the-token)). Run it yourself in a terminal, not through an
 agent, whose transcript would keep the token. It needs a published owner to be set, and
 `--live` needs the Supabase CLI signed in to the right account
 ([ARCHITECTURE.md](../ARCHITECTURE.md#the-public-sites-read-path)).

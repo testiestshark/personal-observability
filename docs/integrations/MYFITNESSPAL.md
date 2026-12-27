@@ -1,11 +1,19 @@
 # MyFitnessPal nutrition integration options
 
-**Status: Calories implemented; macros not implemented. Researched on 2026-09-23,
-calorie route confirmed live on 2026-09-28, and the owner confirmed on 2026-09-29 that
-Garmin's value matches the MFP diary total. Calories are stored as
-`daily_health_metrics.consumed_calories_kcal` by the Garmin sync (#24), and the daily
-MFP calorie goal as `calorie_goal_kcal` (#31). Macros are tracked in #25;
-the way in for them is built, see [NUTRITION.md](NUTRITION.md).**
+**Status: Calories live through Garmin; macros through Apple Health and an iPhone Shortcut,
+with the way in built and the Shortcut still to be made on the phone (#242). Researched on
+2026-09-23 and rechecked on 2026-12-27.**
+
+- **Calories:** the Garmin sync stores them as `daily_health_metrics.consumed_calories_kcal`
+  (#24), and the daily MFP calorie goal as `calorie_goal_kcal` (#31). Confirmed live on
+  2026-09-28, and on 2026-09-29 the owner confirmed that Garmin's value matches the MFP diary.
+- **Macros:** a Shortcut reads daily totals from Apple Health when MyFitnessPal is closed and
+  posts them to the site (#25). The endpoint is in [NUTRITION.md](NUTRITION.md), and the guide to
+  the Shortcut in [NUTRITION_SHORTCUT.md](NUTRITION_SHORTCUT.md). No phone app is needed.
+- **Next:** once the phone delivers, its calories replace Garmin's from the first day it sent
+  (#239). The Garmin link then stays on for the calorie goal alone.
+
+The rest of this page is the research behind that choice.
 
 The goal is to get daily calories, carbohydrates, protein and fat from the owner's
 **free** MyFitnessPal (MFP) account into Supabase automatically. The owner logs food
@@ -30,7 +38,7 @@ worker on Railway ([GARMIN.md](GARMIN.md), [RAILWAY.md](RAILWAY.md)).
   free accounts too. Linking to partner apps is a free-tier feature
   ([MFP Help: plans](https://support.myfitnesspal.com/hc/en-us/articles/34889191368077-The-difference-between-Free-Premium-and-Premium)).
 
-**Recommended route: do this in two steps.**
+**Route taken, in two steps.**
 
 1. **Calories now, through the existing Garmin sync — confirmed live 2026-09-28.** The
    owner linked the MFP account to Garmin Connect outside this repo on 2026-09-28. A
@@ -48,10 +56,12 @@ worker on Railway ([GARMIN.md](GARMIN.md), [RAILWAY.md](RAILWAY.md)).
    new credentials, no new service and no new ToS exposure. On 2026-09-29 the owner
    confirmed the 2026-09-28 value (1134 kcal) matches that day's MFP diary total.
 2. **Macros, through a phone health platform.** MFP writes meal summaries with
-   nutrients to Health Connect (Android) or Apple Health (iOS). A small phone app then
-   POSTs those records to an endpoint that writes them to Supabase. This is the only
-   automatic route for macros that uses MFP's own supported data sharing and does not
-   break MFP's Terms of Service. The cost is a phone app plus a new ingestion endpoint.
+   nutrients to Health Connect (Android) or Apple Health (iOS). The owner has an iPhone, so
+   a Shortcuts automation reads Apple Health and POSTs daily totals to an endpoint that
+   writes them to Supabase. This is the only automatic route for macros that uses MFP's own
+   supported data sharing and does not break MFP's Terms of Service. It was proven on the
+   owner's phone on 2026-12-27 and needs no phone app
+   ([what was proven](NUTRITION_SHORTCUT.md#what-was-proven)).
 
 Scraping MFP with a browser cookie (python-myfitnesspal and newer forks) is the only way
 to read MFP directly. It breaks MFP's Terms of Service §5, and it has broken repeatedly
@@ -203,6 +213,9 @@ On every platform, only data logged after linking syncs. MFP does not backfill h
 
 Getting the data from the phone to Supabase:
 
+- **iOS: a Shortcuts automation. This is the route taken** (#25). It runs when MyFitnessPal is
+  closed, reads Apple Health with the built-in Find Health Samples action, and POSTs JSON. It
+  is free and needs no other app. See [NUTRITION_SHORTCUT.md](NUTRITION_SHORTCUT.md).
 - **Android: HC Webhook**
   ([mcnaveen/health-connect-webhook](https://github.com/mcnaveen/health-connect-webhook),
   AGPL-3.0, release v1.9.21 on 2026-09-16, on Google Play). It reads Health Connect on an
@@ -240,13 +253,9 @@ Assessment:
   Health gets no timestamps, so day assignment has to be checked, especially around
   midnight and BST. The 7-day re-fetch pattern from [GARMIN.md](GARMIN.md) applies.
 - **ToS risk:** Low. This is MFP's documented sharing.
-- **Effort:** Medium. It needs an ingestion endpoint that accepts the phone's POSTs and
-  writes rows that the owner's `user_id` owns under RLS, with no service-role key in
-  application code (see `CLAUDE.md`, "Roles and ownership"). It also needs a new
-  migration and table following [supabase/README.md](../../supabase/README.md). The
-  endpoint's auth design is still open.
-
-Could not verify: which phone OS the owner uses, which decides between these two paths.
+- **Effort:** Medium. The ingestion endpoint and its table are built (#238). A secret token
+  checked in the database lets the phone in, with no service-role key
+  ([ADR 0003](../adr/0003-phone-writes-nutrition-with-a-token.md)).
 
 ## 5. The existing Garmin sync
 
@@ -323,16 +332,17 @@ If the owner turns on Connect+ Nutrition, the calories-in route below stops.
   `/nutrition-service/settings/{date}`. They were added in
   [PR #323](https://github.com/cyberjunky/python-garminconnect/pull/323) (merged
   2026-03-16) and **are present in the pinned 0.3.11**. They back Garmin's own
-  Connect+ Nutrition log. Given Garmin's statement that MFP intake lands under Calories
-  only, and that Garmin Nutrition and MFP are mutually exclusive, they probably do not
-  return MFP macros. That was not tested.
+  Connect+ Nutrition log. **Tested on 2026-12-27: they carry no MFP macros.** A read-only
+  probe with the worker's cached session called all three for two days that had MFP
+  calories. The food log's `dailyNutritionContent` held `calories` and `caloriesPercentage`
+  only, its meal and food lists were empty, and the settings were `{}`. There was no
+  protein, carbohydrate or fat field anywhere.
 
 **Conclusion:** The existing Garmin sync carries **daily calories consumed** from MFP —
 confirmed live on 2026-09-28, the day the owner linked the accounts, by reading
-`get_stats(day)` directly rather than relying on the 2024 secondary report. Macros were
-out of scope for this check (the owner already knows Garmin does not carry them, per
-MFP's and Garmin's own statements above) and were not re-probed; `get_nutrition_daily_food_log(day)`
-remains untested. The owner confirmed on 2026-09-29 that the value matches the MFP diary
+`get_stats(day)` directly rather than relying on the 2024 secondary report. It does not
+carry macros: the nutrition endpoints were tested on 2026-12-27 and are empty of them, so
+Garmin is a dead end for macros. The owner confirmed on 2026-09-29 that the value matches the MFP diary
 total, and the sync stores it as `consumed_calories_kcal` (#24). Still worth watching for
 a few more days: one day's non-null value confirms the field turns on, not that it stays
 populated and accurate on every subsequent day.
@@ -366,19 +376,20 @@ populated and accurate on every subsequent day.
 
 ## Comparison
 
-| Route                                | Calories                | Macros  | Free MFP account | Automatic                 | Cost                    | ToS risk | Effort          |
-| ------------------------------------ | ----------------------- | ------- | ---------------- | ------------------------- | ----------------------- | -------- | --------------- |
-| Official MFP API                     | —                       | —       | No access        | —                         | —                       | —        | Not available   |
-| MFP file export                      | Yes                     | Yes     | **No** (Premium) | No (emailed zip)          | Premium subscription    | None     | Low (manual)    |
-| Printable report / diary sharing     | Yes                     | Yes     | Yes              | Only by scraping          | Free                    | High     | —               |
-| GDPR access request                  | Unknown                 | Unknown | Yes              | No                        | Free                    | None     | Manual          |
-| python-myfitnesspal / cookie clients | Yes                     | Yes     | Yes              | Yes, fragile              | Free                    | **High** | Medium, ongoing |
-| Health Connect + HC Webhook          | Yes                     | Yes     | Yes              | Yes (per meal)            | Free                    | Low      | Medium          |
-| Apple Health + Health Auto Export    | Yes                     | Yes     | Yes              | Yes, only while unlocked  | $5.99/yr or $24.99 once | Low      | Medium          |
-| Google Health API                    | Yes                     | Yes     | Yes              | 7-day tokens unverified   | Free / CASA to publish  | Low      | High            |
-| **Existing Garmin sync**             | **Yes, confirmed live** | **No**  | Yes              | **Yes (already running)** | Free                    | None new | **Low**         |
-| Terra                                | Yes                     | Yes     | Unverified       | Yes                       | $399–$499/month         | Low      | Medium          |
-| Cronometer / Zapier / IFTTT          | —                       | —       | —                | —                         | —                       | —        | Not available   |
+| Route                                   | Calories                | Macros  | Free MFP account | Automatic                    | Cost                    | ToS risk | Effort          |
+| --------------------------------------- | ----------------------- | ------- | ---------------- | ---------------------------- | ----------------------- | -------- | --------------- |
+| Official MFP API                        | —                       | —       | No access        | —                            | —                       | —        | Not available   |
+| MFP file export                         | Yes                     | Yes     | **No** (Premium) | No (emailed zip)             | Premium subscription    | None     | Low (manual)    |
+| Printable report / diary sharing        | Yes                     | Yes     | Yes              | Only by scraping             | Free                    | High     | —               |
+| GDPR access request                     | Unknown                 | Unknown | Yes              | No                           | Free                    | None     | Manual          |
+| python-myfitnesspal / cookie clients    | Yes                     | Yes     | Yes              | Yes, fragile                 | Free                    | **High** | Medium, ongoing |
+| Health Connect + HC Webhook             | Yes                     | Yes     | Yes              | Yes (per meal)               | Free                    | Low      | Medium          |
+| **Apple Health + Shortcuts automation** | **Yes**                 | **Yes** | Yes              | **Yes, only while unlocked** | Free                    | Low      | Medium          |
+| Apple Health + Health Auto Export       | Yes                     | Yes     | Yes              | Yes, only while unlocked     | $5.99/yr or $24.99 once | Low      | Medium          |
+| Google Health API                       | Yes                     | Yes     | Yes              | 7-day tokens unverified      | Free / CASA to publish  | Low      | High            |
+| **Existing Garmin sync**                | **Yes, confirmed live** | **No**  | Yes              | **Yes (already running)**    | Free                    | None new | **Low**         |
+| Terra                                   | Yes                     | Yes     | Unverified       | Yes                          | $399–$499/month         | Low      | Medium          |
+| Cronometer / Zapier / IFTTT             | —                       | —       | —                | —                            | —                       | —        | Not available   |
 
 ## Unverified points
 
@@ -389,9 +400,8 @@ populated and accurate on every subsequent day.
   day.~~ **Resolved 2026-09-29**: the owner confirmed 1134 kcal for 2026-09-28 matches
   the MFP diary.
 - Whether the field stays reliably populated on later days, not just the linking day.
-- Whether Garmin's `/nutrition-service` endpoints return anything for MFP-linked
-  accounts (out of scope for this check; macros are already known to be absent from the
-  Garmin route).
+- ~~Whether Garmin's `/nutrition-service` endpoints return anything for MFP-linked
+  accounts.~~ **Resolved 2026-12-27**: calories only, and no macros (see §5).
 - The format, granularity and turnaround of an MFP privacy access request.
 - Whether python-myfitnesspal's `get_report()` works on a free account.
 - Whether python-myfitnesspal or `mfp-mcp` works from a headless Railway container
