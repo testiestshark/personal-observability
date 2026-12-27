@@ -61,9 +61,9 @@ railway status --json
 ```
 
 In it, each service's latest deployment has `meta.commitHash` and `meta.reason`; the
-hash should match `git log -1 origin/main`, or for `garmin-sync` and `goodreads-sync` the last merge
+hash should match `git log -1 origin/main`, or for `garmin-sync`, `goodreads-sync` and `checker` the last merge
 that changed its files: `git log -1 --first-parent origin/main -- scripts/garmin` (or
-`scripts/goodreads`). An empty hash means the service has no
+`scripts/goodreads`, `scripts/checker`). An empty hash means the service has no
 repository connection (this is how `garmin-sync` was deployed until 2026-10-11, when a
 dashboard **Redeploy** quietly rebuilt the previous upload and shipped none of the new
 worker code).
@@ -83,7 +83,7 @@ execution, only for automatic redeployment from `main`.
 ## Settings kept in the repo
 
 [`.railway/railway.ts`](../../.railway/railway.ts) holds the source, Dockerfile path, watch
-patterns, cron schedule, restart policy and volume of `garmin-sync` and `goodreads-sync`. It uses
+patterns, cron schedule, restart policy and volume of `garmin-sync`, `goodreads-sync` and `checker`. It uses
 Railway's Infrastructure as Code, because the older `railway.json` and `railway.toml` files stop
 being read on 2027-01-01.
 
@@ -100,8 +100,9 @@ railway config apply
 - **Read the plan first.** It should list only the change you made. Anything else means a setting was
   edited in the dashboard: copy it into the file, or let the apply undo it. Never apply a plan that
   deletes or detaches the Garmin volume, which holds the Garmin session
-  (the Goodreads volume holds nothing that cannot be made again).
-- **Only `garmin-sync` and `goodreads-sync` are covered.** The file is a named partial, so it cannot
+  (the Goodreads volume holds nothing that cannot be made again, and losing the checker's only
+  repeats that day's messages).
+- **Only `garmin-sync`, `goodreads-sync` and `checker` are covered.** The file is a named partial, so it cannot
   change or delete `github-sync` or `hevy-sync`. To cover them too, add them to this same file.
 - **Variables are not covered.** Credentials stay in Railway, and the file never reads or writes them.
   One of them, `RAILWAY_DOCKERFILE_PATH`, repeats the Dockerfile path, so if the Dockerfile moves,
