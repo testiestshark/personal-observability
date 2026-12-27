@@ -1,8 +1,6 @@
 /** What the public site is called. The private app keeps its own name. */
 export const SITE_NAME = "Rhys Frampton";
 
-export const SITE_TAGLINE = "Training, health and code, one day at a time.";
-
 /**
  * The public site's typeface, loaded only by its pages. The root route already
  * preconnects to the font host.
