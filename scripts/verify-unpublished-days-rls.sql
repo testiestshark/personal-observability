@@ -15,9 +15,10 @@ begin
     raise exception 'unpublished_days does not have row level security enabled';
   end if;
   if (select array_agg(cmd order by cmd) from pg_policies
-        where schemaname = 'public' and tablename = 'unpublished_days')
+        where schemaname = 'public' and tablename = 'unpublished_days'
+          and permissive = 'PERMISSIVE')
      is distinct from array['DELETE', 'INSERT', 'SELECT', 'UPDATE'] then
-    raise exception 'unpublished_days does not have one policy for each of the four verbs';
+    raise exception 'unpublished_days does not have one ownership policy for each of the four verbs';
   end if;
 end
 $$;

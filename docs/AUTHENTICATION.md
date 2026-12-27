@@ -97,6 +97,82 @@ is kept.
 
 Last confirmed working: 2026-12-26, against local Supabase. Not yet tried on hosted.
 
+## Getting back in
+
+For when the password or the authenticator is lost. The account and its data stay as they
+are: do not delete the user, because that deletes every row it owns. The app has no reset
+screen, on purpose ([NON_GOALS.md](NON_GOALS.md)).
+
+All you need is the Supabase dashboard login. Run the SQL in Dashboard > SQL Editor on the
+hosted project (locally, in Studio at `http://127.0.0.1:54323`). Both queries also sign the
+account out everywhere. An access token already issued works for up to an hour more.
+
+If you lost both, or if someone else may know the password, change the password first:
+without an authenticator, the password alone opens the account.
+
+### Lost password
+
+1. Turn the new password into a hash, in PowerShell from a checkout. The password is not
+   shown or saved, and only the hash leaves this machine. Use 8 to 72 plain
+   letters, digits and symbols: a longer one will not work.
+
+   ```powershell
+   $env:NEW_PASSWORD = [Net.NetworkCredential]::new('', (Read-Host 'New password' -AsSecureString)).Password
+   bun -e 'console.log(await Bun.password.hash(process.env.NEW_PASSWORD, { algorithm: `bcrypt`, cost: 10 }))'
+   Remove-Item Env:NEW_PASSWORD
+   ```
+
+2. Store it, with the hash (it starts with `$2b$10$`) and the account's email filled in. It
+   must report one account.
+
+   ```sql
+   with account as (
+     update auth.users
+     set encrypted_password = '<hash>', updated_at = now()
+     where email = '<owner email>'
+     returning id
+   ),
+   ended as (
+     delete from auth.sessions where user_id in (select id from account)
+   )
+   select count(*) as accounts from account;
+   ```
+
+3. Sign in with the new password, then the authenticator code as usual.
+4. Give the sync workers the new password, or they stop syncing: set
+   `PERSONAL_OBSERVABILITY_APP_PASSWORD` on each worker service in Railway. If a Garmin
+   worker runs on your computer, also run `bun run garmin:setup:live`.
+
+### Lost authenticator
+
+1. Remove it, with the account's email filled in. It must report one account and at least
+   one authenticator removed.
+
+   ```sql
+   with account as (
+     select id from auth.users where email = '<owner email>'
+   ),
+   ended as (
+     delete from auth.sessions where user_id in (select id from account)
+   ),
+   removed as (
+     delete from auth.mfa_factors where user_id in (select id from account) returning id
+   )
+   select
+     (select count(*) from account) as accounts,
+     (select count(*) from removed) as authenticators_removed;
+   ```
+
+2. Sign in with the password. No code is asked for.
+3. Straight away, open Settings and click "Set up authenticator". Until you do, the password
+   alone opens everything, weight and unpublished days included.
+4. The workers in Railway need nothing. If a Garmin worker runs on your computer, run
+   `bun run garmin:setup:live`.
+
+Both last tried: 2026-12-27, against local Supabase, on a throwaway account with a weigh-in
+and an unpublished day. Each time the account id and both rows were the same afterwards,
+and the app showed the weight. Not yet tried on hosted.
+
 ## Production-build sanity check
 
 The dev server reads `.env.local`, while hosted builds read the committed public values
