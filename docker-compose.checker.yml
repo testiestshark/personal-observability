@@ -1,0 +1,19 @@
+services:
+  checker:
+    build:
+      context: .
+      dockerfile: scripts/checker/Dockerfile
+    environment:
+      CHECKER_STATE_FILE: /data/checker-state.json
+      CHECKER_IN_DOCKER: "true"
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:-}
+      # The local dev account. Its password opens only a local database (docs/LOCAL_DEV.md).
+      PERSONAL_OBSERVABILITY_APP_EMAIL: ${DEV_LOGIN_EMAIL:-}
+      PERSONAL_OBSERVABILITY_APP_PASSWORD: "12345678"
+      NTFY_TOPIC: ${NTFY_TOPIC:-}
+      CHECKER_PING_URL: ${CHECKER_PING_URL:-}
+    volumes:
+      - ./.checker:/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

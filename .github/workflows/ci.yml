@@ -82,7 +82,7 @@ jobs:
       # install is conditional rather than a failure.
       - name: Python worker tests
         run: |
-          for worker in garmin hevy github goodreads; do
+          for worker in garmin hevy github goodreads checker; do
             echo "::group::$worker"
             cd "scripts/$worker"
             if [ -f requirements.txt ]; then

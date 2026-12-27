@@ -4,6 +4,7 @@
 .hevy-sync
 .github-sync
 .goodreads-sync
+.checker
 *.csv
 **/*.csv
 .env

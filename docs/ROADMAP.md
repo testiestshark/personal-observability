@@ -51,8 +51,9 @@ GitHub issues** — that is where to look when deciding what to do next.
 
 ## Next
 
-- Alerts when a source breaks, and a weekly backup of hand-entered data (#167), after
-  the data-source hardening in #161.
+- Alerts when something breaks, and a weekly backup of Irreplaceable data (#167). The checker that
+  messages the owner about a broken source is built (#252) but not live (#257). See
+  [integrations/CHECKER.md](integrations/CHECKER.md).
 
 ## Later (unordered, one per data domain in [PRODUCT.md](PRODUCT.md))
 

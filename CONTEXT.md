@@ -127,6 +127,10 @@ _Avoid_: Sync (alone), watch sync (ambiguous with **Worker run**)
 A source whose latest **Worker run** is older than its threshold, meaning something of ours has stopped. A quiet day is never stale, and an old **Device sync** is not stale: it only prompts a nudge to the owner.
 _Avoid_: Out of date, outdated, offline
 
+**Broken source**:
+A source with no good **Worker run** for 24 hours, or that has never had one. The owner is sent a message about it. Not the same as **Stale**, which is a label in the app with a shorter threshold.
+_Avoid_: Stale (for the message), down
+
 ### Backup
 
 **Irreplaceable data**:

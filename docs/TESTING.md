@@ -15,7 +15,7 @@ on GitHub.
 
 ### Python workers
 
-The sync workers in `scripts/garmin/`, `scripts/hevy/`, `scripts/github/` and `scripts/goodreads/` have `unittest` suites that CI
+The sync workers in `scripts/garmin/`, `scripts/hevy/`, `scripts/github/` and `scripts/goodreads/`, and the checker in `scripts/checker/`, have `unittest` suites that CI
 runs as the last step of the same CI job (not part of `bun run verify`). To run one
 locally, from inside the worker's folder, because the tests import the worker by bare name:
 

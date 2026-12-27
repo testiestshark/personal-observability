@@ -26,6 +26,9 @@ coverage
 .github-sync/
 .goodreads-sync/
 
+# What a local checker has already sent.
+.checker/
+
 # Data exports, such as the Goodreads one, which holds private notes and reviews (#224).
 *.csv
 
