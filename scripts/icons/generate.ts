@@ -1,10 +1,9 @@
 /**
  * Draws every icon file from `public/favicon.svg`, the one source image (#219).
  *
- * The rasteriser is not a dependency of the app. To redraw the icons after changing
- * the SVG:
+ * The rasteriser is a dev dependency: the app itself never loads it. To redraw the
+ * icons after changing the SVG:
  *
- *   bun add --no-save @resvg/resvg-js
  *   bun scripts/icons/generate.ts
  *
  * The mark in the SVG is the outline of "f(r)" in STIX Two Text Italic (weight 500),
