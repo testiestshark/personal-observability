@@ -52,6 +52,8 @@ READ = "read"
 # The most recently finished first, so on a shelf of over 100 books a new finish is among those sent.
 SHELF_ORDER = {READ: {"sort": "date_read", "order": "d"}}
 COVER_HOSTS = (".gr-assets.com", ".goodreads.com", ".media-amazon.com")
+LOCAL_HOSTS = {"127.0.0.1", "localhost"}
+DOCKER_HOST = "host.docker.internal"
 CONNECTION_ATTEMPTS = 4
 CONNECTION_BACKOFF_SECONDS = 1
 
@@ -66,12 +68,12 @@ def docker_host_url(value: str, in_docker: bool) -> str:
         return value.rstrip("/")
 
     parsed = urlsplit(value)
-    if parsed.hostname not in {"127.0.0.1", "localhost"}:
+    if parsed.hostname not in LOCAL_HOSTS:
         return value.rstrip("/")
 
     port = f":{parsed.port}" if parsed.port else ""
     return urlunsplit(
-        (parsed.scheme, f"host.docker.internal{port}", parsed.path, parsed.query, parsed.fragment)
+        (parsed.scheme, f"{DOCKER_HOST}{port}", parsed.path, parsed.query, parsed.fragment)
     ).rstrip("/")
 
 
@@ -517,7 +519,6 @@ EXPORT_COLUMNS = {"Book Id", "Title", "Author", "Date Read", "Exclusive Shelf"}
 EXPORT_DATE = re.compile(r"(\d{4})/(\d{2})/(\d{2})")
 # The export adds a book's series to its title, as in "Title (Series, #2)". The widget does not.
 SERIES = re.compile(r"\s*\([^()]*#[^()]*\)$")
-LOCAL_HOSTS = {"127.0.0.1", "localhost", "host.docker.internal"}
 
 
 def parse_export(content: bytes) -> list[dict[str, str | None]]:
@@ -626,7 +627,7 @@ def _latest_read_through(book: dict[str, Any]) -> dict[str, Any] | None:
 def target_database(base_url: str) -> str:
     """Names the database from its address, which is what decides where the writes go."""
     host = urlsplit(base_url).hostname
-    return "the LOCAL database" if host in LOCAL_HOSTS else f"the HOSTED database ({host})"
+    return "the LOCAL database" if host in LOCAL_HOSTS | {DOCKER_HOST} else f"the HOSTED database ({host})"
 
 
 def run_import(
@@ -643,6 +644,10 @@ def run_import(
     for read_through_id, day in plan.dates.items():
         supabase.set_finish_date(read_through_id, day, session)
     print("Done.")
+    _print_titles(
+        "Dated the 1st of a month, which is also how Goodreads exports a date with no day",
+        [book["title"] for book in exported if (book["finished_on"] or "").endswith("-01")],
+    )
     _print_titles("In the export, but not stored as finished (nothing was added)", plan.not_stored)
     _print_titles("Finished books that still have no date", plan.undated)
 
@@ -653,7 +658,7 @@ def _print_titles(heading: str, titles: list[str]) -> None:
         print(f"  - {title}")
 
 
-def import_export(path: Path) -> None:
+def import_from_export(path: Path) -> None:
     try:
         content = path.read_bytes()
     except OSError as error:
@@ -684,7 +689,7 @@ def main() -> int:
         elif args.command == "sync":
             sync()
         elif args.command == "import":
-            import_export(args.file)
+            import_from_export(args.file)
         else:
             suite = unittest.defaultTestLoader.discover(
                 str(Path(__file__).parent), pattern="test_goodreads_sync.py"

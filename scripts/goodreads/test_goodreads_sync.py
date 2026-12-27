@@ -502,6 +502,7 @@ class ParseExportTests(unittest.TestCase):
         cases = {
             "not a Goodreads export": export({}, columns=["Title", "Author", "My Review"]),
             "not text": b"\xff\xfe\x00",
+            "not a valid CSV": export({}) + b'"SECRET',
             "no finished books": export({"Exclusive Shelf": "to-read"}),
             "date": export({"Date Read": "SECRET"}),
             "real date": export({"Date Read": "2026/02/30"}),
@@ -600,6 +601,15 @@ class RunImportTests(unittest.TestCase):
         self.assertNotIn("SECRET", first)
         self.run_import(export({}), books)
         self.assertEqual(self.writes, [])
+
+    def test_points_out_a_date_that_may_be_only_a_month(self) -> None:
+        books = [stored(), stored("2", "Sure")]
+        output = self.run_import(
+            export({"Date Read": "2026/03/01"}, {"Book Id": "2", "Title": "Sure"}), books
+        )
+        section = output.split("Dated the 1st")[1].split("\n\n")[0]
+        self.assertIn("The Tin Lighthouse", section)
+        self.assertNotIn("Sure", section)
 
     def test_refuses_to_import_before_the_first_sync(self) -> None:
         with self.assertRaisesRegex(SyncError, "sync"):

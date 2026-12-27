@@ -120,7 +120,7 @@ Run the sync first, so the books are stored. Add `--live` to write to the hosted
 `bun run goodreads:setup:live` once and after the reading tables exist there (#227). The
 command says which database it writes to, taken from the address it uses.
 
-- Only finished books are read, and only their book id, title, author and read date. The
+- Only finished books are read, and only their book id, title, author and `Date Read`. The
   ratings, reviews and private notes in the file are never stored or printed.
 - A book is matched by its book id. One left over is matched by title and author, ignoring the
   series the export adds to a title, and only if exactly one book fits.
@@ -135,7 +135,7 @@ Checked on 2026-12-27 against the owner's real export:
 - all 58 finished books in it matched by book id, so the ids in cover addresses are the ids in
   the export;
 - **a date with only a month on Goodreads is exported as the 1st of that month.** The import
-  cannot tell it from a real one. Set the day on Goodreads if it matters;
+  cannot tell it from a real one, so it lists every date on a 1st. Set the day on Goodreads if it matters;
 - a book read twice can have a date on the site and still be blank in the export, when its other
   reading has none.
 
