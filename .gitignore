@@ -26,6 +26,9 @@ coverage
 .github-sync/
 .goodreads-sync/
 
+# Data exports, such as the Goodreads one, which holds private notes and reviews (#224).
+*.csv
+
 # Environment variables (real credentials — use .env.example for the template)
 .env
 

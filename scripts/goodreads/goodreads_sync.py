@@ -8,7 +8,9 @@ as browser requests. The profile id is private configuration: no message may con
 from __future__ import annotations
 
 import argparse
+import csv
 import getpass
+import io
 import json
 import os
 import re
@@ -16,8 +18,11 @@ import secrets
 import stat
 import sys
 import time
+import unicodedata
 import unittest
-from datetime import datetime, timezone
+from collections import Counter
+from dataclasses import dataclass
+from datetime import date, datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, Callable
@@ -47,6 +52,8 @@ READ = "read"
 # The most recently finished first, so on a shelf of over 100 books a new finish is among those sent.
 SHELF_ORDER = {READ: {"sort": "date_read", "order": "d"}}
 COVER_HOSTS = (".gr-assets.com", ".goodreads.com", ".media-amazon.com")
+LOCAL_HOSTS = {"127.0.0.1", "localhost"}
+DOCKER_HOST = "host.docker.internal"
 CONNECTION_ATTEMPTS = 4
 CONNECTION_BACKOFF_SECONDS = 1
 
@@ -61,12 +68,12 @@ def docker_host_url(value: str, in_docker: bool) -> str:
         return value.rstrip("/")
 
     parsed = urlsplit(value)
-    if parsed.hostname not in {"127.0.0.1", "localhost"}:
+    if parsed.hostname not in LOCAL_HOSTS:
         return value.rstrip("/")
 
     port = f":{parsed.port}" if parsed.port else ""
     return urlunsplit(
-        (parsed.scheme, f"host.docker.internal{port}", parsed.path, parsed.query, parsed.fragment)
+        (parsed.scheme, f"{DOCKER_HOST}{port}", parsed.path, parsed.query, parsed.fragment)
     ).rstrip("/")
 
 
@@ -249,6 +256,7 @@ class GoodreadsClient:
             with self._open_url(request, timeout=30) as response:
                 text = response.read().decode("utf-8")
         except HTTPError as error:
+            error.close()
             raise SyncError(f"Goodreads request failed ({error.code}).") from None
         except OSError as error:
             raise SyncError(f"Could not reach Goodreads ({type(error).__name__}).") from None
@@ -315,7 +323,8 @@ class SupabaseSession:
                     raw = response.read()
                 break
             except HTTPError as error:
-                detail = error.read().decode("utf-8", errors="replace")
+                with error:
+                    detail = error.read().decode("utf-8", errors="replace")
                 try:
                     parsed = json.loads(detail)
                     detail = parsed.get("message") or parsed.get("msg") or parsed.get("error_description") or detail
@@ -405,6 +414,24 @@ class SupabaseSession:
             extra_headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
         )
 
+    def stored_books(self, session: dict[str, Any]) -> list[dict[str, Any]]:
+        """Every stored book of this owner, each with its Read-throughs."""
+        query = urlencode({
+            "select": "goodreads_book_id,title,author,read_throughs(id,finished_on,created_at)",
+            "order": "title,id",
+        })
+        return self._request(
+            "GET", f"/rest/v1/books?{query}", access_token=self._access_token(session)
+        )
+
+    def set_finish_date(self, read_through_id: str, day: str, session: dict[str, Any]) -> None:
+        self._request(
+            "PATCH",
+            "/rest/v1/read_throughs?" + urlencode({"id": f"eq.{read_through_id}"}),
+            {"finished_on": day},
+            access_token=self._access_token(session),
+        )
+
     def sync_shelves(
         self, shelves: dict[str, list[Book]], day: str, session: dict[str, Any]
     ) -> None:
@@ -488,6 +515,160 @@ def sync() -> None:
     run_sync(supabase, goodreads, session, datetime.now(timezone.utc))
 
 
+EXPORT_COLUMNS = {"Book Id", "Title", "Author", "Date Read", "Exclusive Shelf"}
+EXPORT_DATE = re.compile(r"(\d{4})/(\d{2})/(\d{2})")
+# The export adds a book's series to its title, as in "Title (Series, #2)". The widget does not.
+SERIES = re.compile(r"\s*\([^()]*#[^()]*\)$")
+
+
+def parse_export(content: bytes) -> list[dict[str, str | None]]:
+    """The finished books in a Goodreads CSV export, with only the facts the import needs.
+
+    The file also holds ratings, reviews and private notes. They go no further than here,
+    and no error quotes the file.
+    """
+    try:
+        rows = csv.DictReader(io.StringIO(content.decode("utf-8-sig"), newline=""), strict=True)
+        if not EXPORT_COLUMNS <= set(rows.fieldnames or ()):
+            raise SyncError("The file is not a Goodreads export: a column is missing.")
+        finished = [row for row in rows if row["Exclusive Shelf"] == READ]
+    except UnicodeDecodeError:
+        raise SyncError("The file is not a Goodreads export: it is not text.") from None
+    except csv.Error:
+        raise SyncError("The file is not a Goodreads export: it is not a valid CSV.") from None
+    if not finished:
+        raise SyncError("The export has no finished books.")
+
+    books: list[dict[str, str | None]] = []
+    for number, row in enumerate(finished, start=1):
+        book_id, title, author, day = (
+            " ".join((row[column] or "").split())
+            for column in ("Book Id", "Title", "Author", "Date Read")
+        )
+        if not (book_id and title and author):
+            raise SyncError(f"Finished book {number} in the export has no id, title or author.")
+        books.append({
+            "book_id": book_id,
+            "title": title,
+            "author": author,
+            "finished_on": _export_day(day, number) if day else None,
+        })
+    return books
+
+
+def _export_day(value: str, number: int) -> str:
+    match = EXPORT_DATE.fullmatch(value)
+    if not match:
+        raise SyncError(f"The date of finished book {number} in the export is not YYYY/MM/DD.")
+    try:
+        return date(*map(int, match.groups())).isoformat()
+    except ValueError:
+        raise SyncError(f"The date of finished book {number} in the export is not a real date.") from None
+
+
+@dataclass
+class ImportPlan:
+    # The new Finish date for each Read-through that needs one, by its id.
+    dates: dict[str, str]
+    # Titles of the stored finished books that will still have no date.
+    undated: list[str]
+    # Titles of the finished books in the export that have no stored Read-through.
+    not_stored: list[str]
+
+
+def _title_and_author(book: dict[str, Any]) -> tuple[str, str]:
+    title, author = (
+        " ".join(unicodedata.normalize("NFKC", book[name]).casefold().split())
+        for name in ("title", "author")
+    )
+    return SERIES.sub("", title), author
+
+
+def plan_import(exported: list[dict[str, Any]], stored: list[dict[str, Any]]) -> ImportPlan:
+    """What an import would change: the latest Read-through of each book it has a date for.
+
+    A book is matched by its Goodreads id. One left over is matched by title and author, but
+    only when no other book left over has the same ones, so it never guesses between two.
+    """
+    by_id = {book["goodreads_book_id"]: book for book in stored if book["goodreads_book_id"]}
+    matches = [(book, by_id.get(book["book_id"])) for book in exported]
+
+    matched_ids = {book["book_id"] for book, match in matches if match}
+    left_stored = [book for book in stored if book["goodreads_book_id"] not in matched_ids]
+    stored_keys = Counter(map(_title_and_author, left_stored))
+    exported_keys = Counter(_title_and_author(book) for book, match in matches if not match)
+    by_key = {
+        key: book
+        for book in left_stored
+        if stored_keys[key := _title_and_author(book)] == 1 and exported_keys[key] == 1
+    }
+
+    plan = ImportPlan(dates={}, undated=[], not_stored=[])
+    for book, match in matches:
+        match = match or by_key.get(_title_and_author(book))
+        latest = _latest_read_through(match) if match else None
+        if latest is None:
+            plan.not_stored.append(book["title"])
+        elif book["finished_on"] and book["finished_on"] != latest["finished_on"]:
+            plan.dates[latest["id"]] = book["finished_on"]
+
+    for book in stored:
+        latest = _latest_read_through(book)
+        if latest and not latest["finished_on"] and latest["id"] not in plan.dates:
+            plan.undated.append(book["title"])
+    return plan
+
+
+def _latest_read_through(book: dict[str, Any]) -> dict[str, Any] | None:
+    """The one recorded last. Its date cannot decide this: it may be unknown, or wrong."""
+    return max(book["read_throughs"], key=lambda found: found["created_at"], default=None)
+
+
+def target_database(base_url: str) -> str:
+    """Names the database from its address, which is what decides where the writes go."""
+    host = urlsplit(base_url).hostname
+    return "the LOCAL database" if host in LOCAL_HOSTS | {DOCKER_HOST} else f"the HOSTED database ({host})"
+
+
+def run_import(
+    supabase: SupabaseSession, exported: list[dict[str, Any]], session: dict[str, Any]
+) -> None:
+    """Store the dates one by one. A run that stops half way is finished by running it again."""
+    stored = supabase.stored_books(session)
+    if not stored:
+        raise SyncError("No books are stored yet. Run the Goodreads sync first, then the import.")
+    plan = plan_import(exported, stored)
+
+    print(f"Finished books in the export: {len(exported)}.")
+    print(f"Writing {len(plan.dates)} Finish date(s) to {target_database(supabase.base_url)}.")
+    for read_through_id, day in plan.dates.items():
+        supabase.set_finish_date(read_through_id, day, session)
+    print("Done.")
+    _print_titles(
+        "Dated the 1st of a month, which is also how Goodreads exports a date with no day",
+        [book["title"] for book in exported if (book["finished_on"] or "").endswith("-01")],
+    )
+    _print_titles("In the export, but not stored as finished (nothing was added)", plan.not_stored)
+    _print_titles("Finished books that still have no date", plan.undated)
+
+
+def _print_titles(heading: str, titles: list[str]) -> None:
+    print(f"\n{heading}: {len(titles)}")
+    for title in titles:
+        print(f"  - {title}")
+
+
+def import_from_export(path: Path) -> None:
+    try:
+        content = path.read_bytes()
+    except OSError as error:
+        raise SyncError(f"The export could not be opened ({type(error).__name__}).") from None
+    # Read in full first, so a bad file fails before anything is signed in to.
+    exported = parse_export(content)
+    supabase = configuration()
+    run_import(supabase, exported, session_for_sync(supabase))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Sync Goodreads shelves into Personal Observability."
@@ -495,6 +676,10 @@ def main() -> int:
     subcommands = parser.add_subparsers(dest="command", required=True)
     subcommands.add_parser("setup", help="Sign in once to the app and store its session.")
     subcommands.add_parser("sync", help="Store the currently-reading and read shelves.")
+    importer = subcommands.add_parser(
+        "import", help="Take the Finish dates of past books from a Goodreads CSV export."
+    )
+    importer.add_argument("file", type=Path)
     subcommands.add_parser("test", help="Run the worker unit tests.")
     args = parser.parse_args()
 
@@ -503,6 +688,8 @@ def main() -> int:
             setup()
         elif args.command == "sync":
             sync()
+        elif args.command == "import":
+            import_from_export(args.file)
         else:
             suite = unittest.defaultTestLoader.discover(
                 str(Path(__file__).parent), pattern="test_goodreads_sync.py"
