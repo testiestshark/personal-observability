@@ -77,7 +77,8 @@ begin
   from jsonb_array_elements(read_books) with ordinality as item (book, place)
   where item.book ->> 'goodreads_review_id' = any (was_read);
 
-  -- `read` goes second, so it wins for a book that moved between the two requests.
+  -- `read` goes second, so it wins for a book on both lists. The worker refuses to send a
+  -- run in which a book moved, so this is only a safeguard.
   foreach current_shelf in array array['currently-reading', 'read']
   loop
     insert into public.books as stored_books

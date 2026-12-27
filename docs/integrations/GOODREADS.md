@@ -59,7 +59,7 @@ rests on one test, with a book taken off a shelf.
 full, then stores them through `sync_reading_shelves(p_shelves, p_day)`, in one transaction,
 and then records its time in `sync_runs`.
 
-- A book that has left `currently-reading` unfinished is deleted, so it stops showing.
+- A book that has left `currently-reading` and was never finished is deleted, so it stops showing.
 - A book on `read` with no Read-through gets one. `p_day`, the Local day of the run, is its
   Finish date.
 - A book the last sync saw being read, and that is now on `read`, gets a new Read-through even

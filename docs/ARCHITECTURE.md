@@ -200,9 +200,9 @@ For the reading migration (#222), repeat steps 1 and 2, and also run
 can't be shown, and is sent with `no-store`.
 
 For the finished books migrations (#223, the one after it that drops ratings, and #225), do the
-same. They replace the function the worker
-calls, so the worker must be built from the same commit or later. Until it is applied, `/` and
-`/reading` say that finished books can't be shown.
+same. They replace the function the worker calls, so the worker must be built from the same
+commit or later. Until the first two are applied, `/` and `/reading` say that finished books
+can't be shown. Until the #225 one is, the CSV import fails.
 
 Until step 3, `/` says that each section can't be shown; between steps 3 and 4 it says
 nothing is published yet.

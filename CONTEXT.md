@@ -94,7 +94,7 @@ One reading of a **Book** from start to finish. A book read twice has two, each 
 _Avoid_: Read (as a noun), re-read (for the record itself)
 
 **Finish date**:
-The **Local day** a **Read-through** ended: the day the book was first seen on the `read` shelf, or the date in a Goodreads export. It can be unknown, and is then said to be unknown, never guessed.
+The **Local day** a **Read-through** ended: the day the book was first seen on the `read` shelf, or seen back on it after a re-read, or the date in a Goodreads export. It can be unknown, and is then said to be unknown, never guessed.
 _Avoid_: Date read, completed date, date added
 
 **Want to read**:

@@ -489,7 +489,7 @@ def setup() -> None:
 
 
 def local_day(now: datetime) -> str:
-    """The London date at `now`, which a book first seen on `read` was finished on."""
+    """The London date at `now`, which a book new to `read`, or back on it, was finished on."""
     return now.astimezone(LONDON).date().isoformat()
 
 
@@ -504,11 +504,11 @@ def run_sync(
     is read again at the end, and must hold the same books.
     """
     shelves = {shelf: goodreads.shelf(shelf) for shelf in (CURRENTLY_READING, READ)}
-    before, after = (
+    reading_before, reading_after = (
         {book["goodreads_review_id"] for book in books}
         for books in (shelves[CURRENTLY_READING], goodreads.shelf(CURRENTLY_READING))
     )
-    if before != after:
+    if reading_before != reading_after:
         raise SyncError("A book moved while the shelves were being read. Nothing was changed.")
     supabase.sync_shelves(shelves, local_day(now), session)
     supabase.record_sync_run(now.isoformat(), session)
@@ -628,7 +628,7 @@ def plan_import(exported: list[dict[str, Any]], stored: list[dict[str, Any]]) ->
 
 
 def _latest_read_through(book: dict[str, Any]) -> dict[str, Any] | None:
-    """The one recorded last. Its date cannot decide this: it may be unknown, or wrong."""
+    """The one recorded last, as in sync_reading_shelves. Its date cannot decide this: it may be unknown, or wrong."""
     return max(book["read_throughs"], key=lambda found: found["created_at"], default=None)
 
 
