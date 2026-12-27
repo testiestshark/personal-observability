@@ -127,6 +127,12 @@ _Avoid_: Sync (alone), watch sync (ambiguous with **Worker run**)
 A source whose latest **Worker run** is older than its threshold, meaning something of ours has stopped. A quiet day is never stale, and an old **Device sync** is not stale: it only prompts a nudge to the owner.
 _Avoid_: Out of date, outdated, offline
 
+### Backup
+
+**Irreplaceable data**:
+The part of the private record that no **Worker run** can fetch again: weigh-ins, **Unpublished days**, **Calories eaten** and **Macros** delivered by the phone, and **Books** with their **Read-throughs**. It is what a backup holds. Everything else can be synced again from its source.
+_Avoid_: Hand-entered data (nutrition and books are not), manual data
+
 ### Time
 
 **Local day**:
