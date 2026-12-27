@@ -38,9 +38,10 @@ JavaScript that holds escaped HTML. Probed on 2026-12-27 against public profiles
 
 ### How soon a shelf change shows up
 
-At the worker's next hourly run, because each request uses a new `widget_id`.
+Expected at the worker's next hourly run, because each request uses a new `widget_id`. This
+rests on one test, with a book taken off a shelf.
 
-#222 planned one fixed id per shelf. Measured on 2026-12-27 by taking a book off a shelf:
+#222 planned one fixed id per shelf. Measured on 2026-12-27:
 
 - the fixed id still listed the book 8 minutes later, when the measuring stopped. How long
   Goodreads keeps a saved list is not known;

@@ -176,7 +176,7 @@ def parse_shelf(
 
     Storing a shelf deletes the books missing from it, so anything short of a full reading
     of the right shelf is an error: a book that cannot be read, anything in the widget the
-    parser does not recognise, or a widget for another shelf or profile.
+    parser does not recognise, or a widget for another shelf, profile or widget id.
     """
     widget = _WidgetParser()
     widget.feed(_widget_html(response))
@@ -213,7 +213,7 @@ def parse_shelf(
 
 
 def new_widget_id() -> str:
-    """A ten-digit widget id that has not been used before.
+    """A random ten-digit widget id, so almost certainly one never used before.
 
     Goodreads saves the settings and the books it first sent for an id, and sends them again
     after the shelf has changed. Only an id it has not seen gets the shelf as it is now.
