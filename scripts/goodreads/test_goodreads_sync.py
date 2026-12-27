@@ -13,7 +13,6 @@ from goodreads_sync import (
     GoodreadsClient,
     SupabaseSession,
     SyncError,
-    WIDGET_IDS,
     configuration,
     goodreads_profile_id,
     parse_shelf,
@@ -25,7 +24,7 @@ from goodreads_sync import (
 # Everything below is invented: the profile, the review ids and the books.
 PROFILE = "1234567"
 SHELF = "currently-reading"
-WIDGET = WIDGET_IDS[SHELF]
+WIDGET = "1500000001"
 COVER = "https://i.gr-assets.com/images/S/compressed.photo.goodreads.com/books/1500000000l/{}._SX98_.jpg"
 NO_PHOTO = "https://s.gr-assets.com/assets/nophoto/book/111x148-abc.png"
 
@@ -80,7 +79,7 @@ def script(html):
 
 
 def parse(text):
-    return parse_shelf(text, SHELF, PROFILE)
+    return parse_shelf(text, SHELF, PROFILE, WIDGET)
 
 
 class ParseShelfTests(unittest.TestCase):
@@ -216,30 +215,50 @@ class FakeResponse(io.BytesIO):
         return False
 
 
+def answer(request, text):
+    """`text` as the response to `request`, under the widget id it asked for."""
+    [widget_id] = parse_qs(urlsplit(request.full_url).query)["widget_id"]
+    return FakeResponse(text.replace(WIDGET, widget_id).encode())
+
+
 class GoodreadsClientTests(unittest.TestCase):
-    def test_asks_for_the_shelf_under_its_own_fixed_widget_id(self) -> None:
+    def test_asks_for_the_shelf_and_no_review_text(self) -> None:
         requests = []
 
         def open_url(request, timeout):
             requests.append(request)
-            return FakeResponse(widget(book()).encode())
+            return answer(request, widget(book()))
 
-        client = GoodreadsClient(PROFILE, open_url=open_url)
-        self.assertEqual(len(client.shelf(SHELF)), 1)
-        client.shelf(SHELF)
+        self.assertEqual(len(GoodreadsClient(PROFILE, open_url=open_url).shelf(SHELF)), 1)
 
-        self.assertEqual(requests[0].full_url, requests[1].full_url)
         url = urlsplit(requests[0].full_url)
         self.assertEqual(url.netloc, "www.goodreads.com")
         self.assertEqual(url.path, f"/review/custom_widget/{PROFILE}")
         query = parse_qs(url.query)
-        self.assertEqual(query["widget_id"], [WIDGET])
         self.assertEqual(query["shelf"], [SHELF])
         self.assertEqual(query["num_books"], ["100"])
         self.assertEqual(query["show_review"], ["0"])
 
-    def test_every_shelf_has_a_different_widget_id(self) -> None:
-        self.assertEqual(len(set(WIDGET_IDS.values())), len(WIDGET_IDS))
+    def test_a_book_that_leaves_the_shelf_is_gone_on_the_next_read(self) -> None:
+        """Goodreads keeps the list it first sent for a widget id, and sends it again."""
+        saved = {}
+        on_shelf = [book(), book("901", "Salt Roads")]
+
+        def open_url(request, timeout):
+            [widget_id] = parse_qs(urlsplit(request.full_url).query)["widget_id"]
+            return answer(request, saved.setdefault(widget_id, widget(*on_shelf)))
+
+        client = GoodreadsClient(PROFILE, open_url=open_url)
+        self.assertEqual(len(client.shelf(SHELF)), 2)
+        on_shelf.pop()
+        self.assertEqual([found["title"] for found in client.shelf(SHELF)], ["The Tin Lighthouse"])
+
+    def test_a_response_for_a_widget_it_did_not_ask_for_fails(self) -> None:
+        def open_url(request, timeout):
+            return FakeResponse(widget(book(), widget_id="1").encode())
+
+        with self.assertRaisesRegex(SyncError, "different widget"):
+            GoodreadsClient(PROFILE, open_url=open_url).shelf(SHELF)
 
     def test_a_failed_request_does_not_repeat_the_profile_id(self) -> None:
         url = f"https://www.goodreads.com/review/custom_widget/{PROFILE}"
@@ -282,7 +301,7 @@ class RunSyncTests(unittest.TestCase):
 
     def sync(self, supabase, response):
         client = GoodreadsClient(
-            PROFILE, open_url=lambda request, timeout: FakeResponse(response.encode())
+            PROFILE, open_url=lambda request, timeout: answer(request, response)
         )
         output = io.StringIO()
         with redirect_stdout(output):

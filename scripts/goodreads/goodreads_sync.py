@@ -12,6 +12,7 @@ import getpass
 import json
 import os
 import re
+import secrets
 import stat
 import sys
 import time
@@ -27,10 +28,6 @@ from urllib.request import Request, urlopen
 
 SOURCE = "goodreads"
 WIDGET_URL = "https://www.goodreads.com/review/custom_widget"
-# Goodreads remembers the first settings it sees for a widget id, `shelf` and WIDGET_SETTINGS
-# included, and ignores later ones. So each shelf has an id of its own, and a change to the
-# settings needs a new id.
-WIDGET_IDS = {"currently-reading": "1798222001"}
 WIDGET_SETTINGS = {
     "num_books": "100",
     "cover_size": "medium",
@@ -172,7 +169,9 @@ class _WidgetParser(HTMLParser):
             self.books[-1][self._section] += data
 
 
-def parse_shelf(response: str, shelf: str, profile_id: str) -> list[dict[str, str | None]]:
+def parse_shelf(
+    response: str, shelf: str, profile_id: str, widget_id: str
+) -> list[dict[str, str | None]]:
     """The books of a widget response, in Goodreads' order. An empty shelf is a real answer.
 
     Storing a shelf deletes the books missing from it, so anything short of a full reading
@@ -187,7 +186,7 @@ def parse_shelf(response: str, shelf: str, profile_id: str) -> list[dict[str, st
         raise _unreadable("the profile is unknown or private, or the format has changed")
     address = urlsplit(widget.shelf_address)
     owner = LIST_PATH.match(address.path)
-    if widget.widget_id != WIDGET_IDS[shelf] or not owner or owner[1] != profile_id:
+    if widget.widget_id != widget_id or not owner or owner[1] != profile_id:
         raise _unreadable("the response is for a different widget or profile")
     if parse_qs(address.query).get("shelf") != [shelf]:
         raise _unreadable(f"the response is for a different shelf than {shelf}")
@@ -213,6 +212,15 @@ def parse_shelf(response: str, shelf: str, profile_id: str) -> list[dict[str, st
     return books
 
 
+def new_widget_id() -> str:
+    """A ten-digit widget id that has not been used before.
+
+    Goodreads saves the settings and the books it first sent for an id, and sends them again
+    after the shelf has changed. Only an id it has not seen gets the shelf as it is now.
+    """
+    return str(1_000_000_000 + secrets.randbelow(1_000_000_000))
+
+
 class GoodreadsClient:
     """Reads one profile's shelves from the public widget."""
 
@@ -221,7 +229,8 @@ class GoodreadsClient:
         self._open_url = open_url
 
     def shelf(self, shelf: str) -> list[dict[str, str | None]]:
-        query = urlencode({"shelf": shelf, **WIDGET_SETTINGS, "widget_id": WIDGET_IDS[shelf]})
+        widget_id = new_widget_id()
+        query = urlencode({"shelf": shelf, **WIDGET_SETTINGS, "widget_id": widget_id})
         request = Request(f"{WIDGET_URL}/{self._profile_id}?{query}", method="GET")
         # The address holds the profile id and an error can quote it, so neither is passed on.
         try:
@@ -233,7 +242,7 @@ class GoodreadsClient:
             raise SyncError(f"Could not reach Goodreads ({type(error).__name__}).") from None
         except UnicodeDecodeError:
             raise _unreadable("the response is not text") from None
-        return parse_shelf(text, shelf, self._profile_id)
+        return parse_shelf(text, shelf, self._profile_id, widget_id)
 
 
 def goodreads_profile_id() -> str:

@@ -26,8 +26,8 @@ sent. A review id leads to the profile, so it is stored but never published.
 JavaScript that holds escaped HTML. Probed on 2026-12-27 against public profiles:
 
 - **It remembers the first settings it sees for a `widget_id`** and ignores later ones: the
-  shelf, the cover size, everything. Each shelf therefore has its own fixed id
-  (`WIDGET_IDS` in the worker). To change any setting, change the id as well.
+  shelf, the cover size, everything. It saves the list of books too (see below). The worker
+  therefore makes up a new id for every request.
 - An unknown or private profile answers `200` with "widget is not correct".
 - A shelf that does not exist answers like an empty one.
 - `show_review=0` keeps review text out of the response, so the worker never receives any.
@@ -38,7 +38,14 @@ JavaScript that holds escaped HTML. Probed on 2026-12-27 against public profiles
 
 ### How soon a shelf change shows up
 
-Being measured; see #222.
+At the worker's next hourly run, because each request uses a new `widget_id`.
+
+#222 planned one fixed id per shelf. Measured on 2026-12-27 by taking a book off a shelf:
+
+- the fixed id still listed the book 8 minutes later, when the measuring stopped. How long
+  Goodreads keeps a saved list is not known;
+- other parameters, added or changed, made no difference;
+- an id that had never been used was right on the first try, 80 seconds after the change.
 
 ## How the sync works
 
