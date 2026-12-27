@@ -32,9 +32,9 @@ describe("HealthTiles", () => {
     const tile = eatenTile();
     expect(tile.getByText("2,000 kcal")).toBeInTheDocument();
     for (const [label, value] of [
-      ["Protein eaten", "150 g"],
-      ["Carbohydrates eaten", "210 g"],
-      ["Fat eaten", "0 g"],
+      ["Protein", "150 g"],
+      ["Carbohydrates", "210 g"],
+      ["Fat", "0 g"],
     ] as const) {
       expect(tile.getByText(label).nextElementSibling).toHaveTextContent(value);
     }
@@ -44,6 +44,6 @@ describe("HealthTiles", () => {
     render(<HealthTiles health={{ ...health, macros: null }} day={day} today={day} />);
 
     expect(eatenTile().getByText("2,000 kcal")).toBeInTheDocument();
-    expect(screen.queryByText(/protein|carbohydrates|fat eaten/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/protein|carbohydrates|fat/i)).not.toBeInTheDocument();
   });
 });

@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { clearTables, tables } from "@/test/fake-tables";
+import { clearTables, OWNER_ID, tables } from "@/test/fake-tables";
 
 import { Route } from "./integrations";
 
@@ -13,24 +13,15 @@ vi.mock("@/lib/github/github.functions", () => ({
   getGithubStatus: async () => ({ accounts: [], contributions: [] }),
 }));
 
-vi.mock("@tanstack/react-start", () => {
-  type Validate = (data: unknown) => unknown;
-  const serverFn = (validate: Validate = (data) => data) => ({
-    validator: serverFn,
-    inputValidator: serverFn,
-    handler: (run: (ctx: { data: unknown }) => unknown) => async (options?: { data: unknown }) =>
-      run({ data: validate(options?.data) }),
-  });
-  return { createServerFn: () => serverFn() };
-});
+vi.mock("@tanstack/react-start", () => import("@/test/fake-start"));
 
 const run = (source: string, last_succeeded_at: string) => ({
-  user_id: "owner-id",
+  user_id: OWNER_ID,
   source,
   last_succeeded_at,
 });
 const garminDay = (day: string, synced_at: string) => ({
-  user_id: "owner-id",
+  user_id: OWNER_ID,
   source: "garmin",
   day,
   synced_at,
@@ -117,8 +108,8 @@ describe("Sources page", () => {
 
   it("shows when the phone last delivered nutrition, whichever day it was for (#239)", async () => {
     tables["daily_nutrition"] = [
-      { user_id: "owner-id", day: "2026-12-24", received_at: "2026-12-26T14:05:00Z" },
-      { user_id: "owner-id", day: "2026-12-25", received_at: "2026-12-26T09:00:00Z" },
+      { user_id: OWNER_ID, day: "2026-12-24", received_at: "2026-12-26T14:05:00Z" },
+      { user_id: OWNER_ID, day: "2026-12-25", received_at: "2026-12-26T09:00:00Z" },
     ];
 
     await renderPage();
@@ -128,7 +119,7 @@ describe("Sources page", () => {
 
   it("never calls nutrition Stale, however long the phone has been quiet (#239)", async () => {
     tables["daily_nutrition"] = [
-      { user_id: "owner-id", day: "2026-11-01", received_at: "2026-11-01T14:05:00Z" },
+      { user_id: OWNER_ID, day: "2026-11-01", received_at: "2026-11-01T14:05:00Z" },
     ];
 
     await renderPage();

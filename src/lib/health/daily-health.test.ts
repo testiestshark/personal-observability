@@ -6,16 +6,7 @@ import { getDailyHealth } from "./health.functions";
 
 vi.mock("@/lib/auth/supabase-request.server", () => import("@/test/fake-tables"));
 
-vi.mock("@tanstack/react-start", () => {
-  type Validate = (data: unknown) => unknown;
-  const serverFn = (validate: Validate = (data) => data) => ({
-    validator: serverFn,
-    inputValidator: serverFn,
-    handler: (run: (ctx: { data: unknown }) => unknown) => async (options?: { data: unknown }) =>
-      run({ data: validate(options?.data) }),
-  });
-  return { createServerFn: () => serverFn() };
-});
+vi.mock("@tanstack/react-start", () => import("@/test/fake-start"));
 
 const garmin = (day: string, consumed: number | null) => ({
   user_id: OWNER_ID,

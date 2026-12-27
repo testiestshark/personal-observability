@@ -85,17 +85,17 @@ export function HealthTiles({
   );
 }
 
-/** The day's Macros in grams. There are no goals for them. */
+/** The day's Macros in grams, with no goals. The tile's own label says they were eaten. */
 function MacrosList({ macros }: { macros: Macros }) {
   const rows = [
-    { label: "Protein eaten", grams: macros.proteinG },
-    { label: "Carbohydrates eaten", grams: macros.carbohydratesG },
-    { label: "Fat eaten", grams: macros.fatG },
+    { label: "Protein", grams: macros.proteinG },
+    { label: "Carbohydrates", grams: macros.carbohydratesG },
+    { label: "Fat", grams: macros.fatG },
   ];
   return (
-    <dl className="mt-3 grid gap-1 border-t border-border pt-2 text-[11px]">
+    <dl className="mt-3 grid gap-1 border-t border-border pt-2 text-[10px]">
       {rows.map(({ label, grams }) => (
-        <div key={label} className="flex items-baseline justify-between gap-2">
+        <div key={label} className="flex min-w-0 items-baseline justify-between gap-2">
           <dt className="min-w-0 truncate text-muted-foreground">{label}</dt>
           <dd className="shrink-0 tabular-nums text-foreground">
             {grams.toLocaleString("en-GB")} g

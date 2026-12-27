@@ -34,18 +34,7 @@ const { getUser, from, getAuthenticatorAssuranceLevel } = vi.hoisted(() => ({
 const client = { auth: { getUser, mfa: { getAuthenticatorAssuranceLevel } }, from };
 vi.mock("./supabase-request.server", () => ({ createSupabaseRequestClient: () => client }));
 
-// A server function needs TanStack Start's compiler and runtime. Here it is what the server
-// does with one: validate the input, then run the handler.
-vi.mock("@tanstack/react-start", () => {
-  type Validate = (data: unknown) => unknown;
-  const serverFn = (validate: Validate = (data) => data) => ({
-    validator: serverFn,
-    inputValidator: serverFn,
-    handler: (run: (ctx: { data: unknown }) => unknown) => async (options?: { data: unknown }) =>
-      run({ data: validate(options?.data) }),
-  });
-  return { createServerFn: () => serverFn() };
-});
+vi.mock("@tanstack/react-start", () => import("@/test/fake-start"));
 
 const signedOut = { data: { user: null }, error: null };
 const withAuthenticator = {
