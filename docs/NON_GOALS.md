@@ -162,3 +162,7 @@ raised again as oversights. Outstanding work lives in GitHub issues.
   owner does not want them stored or shown. Ratings were briefly stored locally in #223 and
   then deleted. The worker asks Goodreads not to send either, and the CSV import (#224) must
   skip both.
+- **Book start dates, or a "Finished" label on the date.** Decided on 2026-12-27 (#165). The one
+  date under a book on `/reading` is its Finish date, and the owner is happy with it unlabelled.
+  Goodreads gives no start date in the shelf widget or the export, so the worker could only
+  record the day it first saw a book being read.
