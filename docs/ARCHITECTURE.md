@@ -84,13 +84,9 @@ only from views in the `published` schema:
   one row per Local day Garmin has a row for, and whether it is an **Untracked food day**
   (`CONTEXT.md`). The view works the flag out from the last successful Garmin **Worker run** and when
   the day was fetched; both times stay private.
-- `published.daily_github` (#183): contributions per type, one row per **GitHub day** (UTC)
-  and detail level, plus the names of public repositories for the full-detail account.
-  Account labels, logins and commit headlines are private. A repository is named only
-  while it is stored as public and the GitHub worker has re-checked it in the last 3 hours
-  (`github_accounts.last_synced_at`); otherwise the counts stay and the names go.
-  So a repository made private can still be named until the next hourly run, or for up to
-  3 hours if runs are failing, plus the page cache.
+- `published.daily_github` (#183, #245): how many contributions, one row per **GitHub day**
+  (UTC) and detail level. The split by type, repository names, account labels, logins and
+  commit headlines are private.
 - `published.runs` and `published.run_laps` (#181): each run's stats, run weather, start
   time and laps. The activity's name is private, because Garmin puts the town in it, and so
   is its Garmin Connect id. The public pages title a run by its type instead. Run weather is
@@ -181,15 +177,9 @@ For the daily calories migration (#180), repeat steps 1 and 2. If step 4 is alre
 its values are public as soon as the migration is applied, so check the result of step 2
 straight away. Until it is applied, `/` says that calories can't be shown.
 
-For the GitHub migration (#183), deploy the worker first. It is what re-checks which
-repositories are public, and an older worker stamps `last_synced_at` without doing so.
-Confirm that Railway's `github-sync` runs a build with #183 and has had one good run for
-the full-detail account, then repeat steps 1 and 2. As with #179, the data is public at
-once if step 4 is done. Check that the only names listed are ones you expect:
-
-```sql
-select distinct unnest(repositories) from published.daily_github;
-```
+For the GitHub migrations (#183, #245), repeat steps 1 and 2. As with #179, the data is
+public at once if step 4 is done. The page reads the `contributions` column that #245
+adds, so until that migration is applied, `/` says that GitHub can't be shown.
 
 For the published runs migration (#181), repeat steps 1 and 2. Until it is applied, `/runs`
 says that runs can't be shown.

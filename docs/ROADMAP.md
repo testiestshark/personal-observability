@@ -15,7 +15,7 @@ GitHub issues** — that is where to look when deciding what to do next.
 - Published daily health (#179): weight, sleep, resting heart rate and VO2 max on the public page.
 - Published calories (#180): calories eaten, expended and goal on the public page, with a
   line on days food went untracked.
-- Published GitHub contributions (#183): daily counts for both accounts on the public page, with the names of public repositories only.
+- Published GitHub contributions (#183): one daily count for each account on the public page, with no split by type and no repository names (#245).
 - Published runs (#181): a public run list and run pages, with laps and run weather.
 - Published workouts (#182): `/workouts` lists every Hevy workout, each with a page of its exercises, sets and notes.
 - Reading (#222 to #226, and #236), local only: an hourly worker reads the Goodreads shelves. The public page shows the books being read and those finished on each day, and `/reading` shows every finished book by year, then the ones the owner wants to read. Past finish dates come from a Goodreads export. A book read twice has an entry for each reading. Going live follows in #227. See [integrations/GOODREADS.md](integrations/GOODREADS.md).

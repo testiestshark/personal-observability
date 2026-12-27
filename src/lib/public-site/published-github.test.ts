@@ -9,39 +9,29 @@ import {
 const row = (over: Partial<PublishedGithubRow>): PublishedGithubRow => ({
   day: "2026-10-25",
   detail: "full",
-  commits: 0,
-  pull_requests: 0,
-  reviews: 0,
-  issues: 0,
-  unsplit: 0,
-  repositories: [],
+  contributions: 0,
   ...over,
 });
 
 describe("publishedGithubDays", () => {
   it("puts both accounts under their day, newest day first", () => {
     const days = publishedGithubDays([
-      row({ day: "2026-10-24", commits: 1 }),
-      row({ detail: "counts_only", commits: 2 }),
-      row({ commits: 3, repositories: ["o/a"] }),
+      row({ day: "2026-10-24", contributions: 1 }),
+      row({ detail: "counts_only", contributions: 2 }),
+      row({ contributions: 3 }),
     ]);
 
     expect(days.map(({ day }) => day)).toEqual(["2026-10-25", "2026-10-24"]);
     expect(days[0]?.accounts).toEqual([
-      { name: "Personal account", total: 3, breakdown: ["3 commits"], repositories: ["o/a"] },
-      { name: "Work account", total: 2, breakdown: ["2 commits"], repositories: [] },
+      { name: "Personal account", total: 3 },
+      { name: "Work account", total: 2 },
     ]);
     expect(days[1]?.accounts.map(({ name }) => name)).toEqual(["Personal account"]);
   });
 
-  it("totals every type, and names only the ones that are not zero", () => {
-    const [day] = publishedGithubDays([
-      row({ commits: 1, pull_requests: 2, issues: 1, unsplit: 4 }),
-    ]);
-    expect(day?.accounts[0]).toMatchObject({
-      total: 8,
-      breakdown: ["1 commit", "2 pull requests", "1 issue", "4 of unknown type"],
-    });
+  it("publishes a count for each account and nothing else", () => {
+    const [day] = publishedGithubDays([row({ contributions: 8 })]);
+    expect(day?.accounts[0]).toEqual({ name: "Personal account", total: 8 });
   });
 
   it("keeps the most recent days when there are more than the page lists", () => {

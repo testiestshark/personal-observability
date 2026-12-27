@@ -550,18 +550,10 @@ function GithubCard({ day, context }: { day: PublicDay; context: Context }) {
           />
           {day.github.length > 0 ? (
             <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
-              {day.github.map(({ name, total: count, breakdown, repositories }) => (
+              {day.github.map(({ name, total: count }) => (
                 <div key={name} className="min-w-0">
                   <dt className="text-muted-foreground">{name}</dt>
                   <dd className="mt-0.5 font-medium tabular-nums">{formatCount(count)}</dd>
-                  {breakdown.length > 0 ? (
-                    <dd className="mt-0.5 text-muted-foreground">{breakdown.join(" · ")}</dd>
-                  ) : null}
-                  {repositories.length > 0 ? (
-                    <dd className="mt-0.5 break-words text-muted-foreground">
-                      In {repositories.join(", ")}
-                    </dd>
-                  ) : null}
                 </div>
               ))}
             </dl>

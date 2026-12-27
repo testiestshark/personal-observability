@@ -71,13 +71,8 @@ const SOURCES: PublicSources = {
     {
       day: "2026-10-25",
       accounts: [
-        {
-          name: "Personal account",
-          total: 3,
-          breakdown: ["2 commits", "1 review"],
-          repositories: ["someone/project"],
-        },
-        { name: "Work account", total: 4, breakdown: ["4 commits"], repositories: [] },
+        { name: "Personal account", total: 3 },
+        { name: "Work account", total: 4 },
       ],
     },
   ],
@@ -219,15 +214,15 @@ describe("PublicDayLog", () => {
     expect(valueOf(calories, "Expended")).toBe("2,400 kcal");
   });
 
-  it("totals GitHub across the accounts and names only the repositories given", () => {
+  it("totals GitHub across the accounts, with no split by type and no repository names", () => {
     show(SOURCES);
 
     const github = card("GitHub");
     expect(github).toHaveTextContent("7 contributions");
     expect(valueOf(github, "Personal account")).toBe("3");
-    expect(github).toHaveTextContent("2 commits · 1 review");
-    expect(github).toHaveTextContent("In someone/project");
     expect(valueOf(github, "Work account")).toBe("4");
+    expect(github).not.toHaveTextContent(/commit|pull request|review|issue/);
+    expect(github).not.toHaveTextContent(/\bIn\b/);
   });
 
   it("links the day's run and workout to their own pages", () => {

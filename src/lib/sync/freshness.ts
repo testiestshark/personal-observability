@@ -1,8 +1,7 @@
 const HOUR_MS = 60 * 60 * 1000;
 
 /**
- * How long since a Worker run before a source counts as Stale. See CONTEXT.md. The
- * published.daily_github view repeats this limit in SQL: change both together.
+ * How long since a Worker run before a source counts as Stale. See CONTEXT.md.
  */
 export const WORKER_STALE_THRESHOLD_MS = 3 * HOUR_MS;
 
