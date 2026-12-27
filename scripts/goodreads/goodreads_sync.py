@@ -36,7 +36,8 @@ WIDGET_SETTINGS = {
     "cover_size": "medium",
     "show_author": "1",
     "show_cover": "1",
-    "show_rating": "1",
+    # The owner does not want their ratings kept, so Goodreads is asked not to send them.
+    "show_rating": "0",
     "show_review": "0",
     "show_tags": "0",
     "show_title": "1",
@@ -70,7 +71,7 @@ def docker_host_url(value: str, in_docker: bool) -> str:
 
 
 # A book as the database function takes it.
-Book = dict[str, str | float | None]
+Book = dict[str, str | None]
 
 WIDGET_CODE = re.compile(r"var widget_code = '((?:[^'\\]|\\.)*)'\s*var widget_div\b", re.DOTALL)
 JS_ESCAPE = re.compile(r"\\(.)", re.DOTALL)
@@ -81,8 +82,6 @@ CONTENT_SECTIONS = {"header", "book_container", "rating", "title", "author", "re
 WRAPPER_SECTIONS = {"container", "each_container"}
 REVIEW_PATH = re.compile(r"/review/show/(\d+)")
 LIST_PATH = re.compile(r"/review/list/(\d+)(?:-|$)")
-STAR = re.compile(r"/gr_flat_red_star_(active|75pct|50pct|25pct|inactive)\.png$")
-STAR_VALUE = {"active": 1.0, "75pct": 0.75, "50pct": 0.5, "25pct": 0.25, "inactive": 0.0}
 COVER_BOOK_ID = re.compile(r"/books/\d+[a-z]*/(\d+)\.")
 # "._SX98_" asks the image server for a cover 98 pixels wide. Without it, it sends full size.
 COVER_SIZE = re.compile(r"\._S[A-Z]\d+_(?=\.\w+$)")
@@ -119,14 +118,6 @@ def _cover(address: str) -> tuple[str | None, str | None]:
     return COVER_SIZE.sub("", address), book_id[1] if book_id else None
 
 
-def _rating(stars: list[str]) -> float | None:
-    """The owner's stars, in quarters, from the five images. None at all is unrated."""
-    found = [STAR.search(star) for star in stars]
-    if len(found) != 5 or not all(found):
-        raise _unreadable("a rating is not five known stars")
-    return sum(STAR_VALUE[star[1]] for star in found if star) or None
-
-
 class _WidgetParser(HTMLParser):
     """Collects a widget's shelf address and its books, by the class of each <div>."""
 
@@ -135,8 +126,6 @@ class _WidgetParser(HTMLParser):
         self.widget_id: str | None = None
         self.shelf_address = ""
         self.books: list[dict[str, str]] = []
-        # The star images of each book, in step with `books`.
-        self.stars: list[list[str]] = []
         # Every review linked to, in or out of a book the parser recognised.
         self.review_ids: set[str] = set()
         # Whether the widget held anything outside the parts and footer Goodreads is known to send.
@@ -160,7 +149,6 @@ class _WidgetParser(HTMLParser):
                 self.widget_id = match[2]
             elif self._section == "each_container":
                 self.books.append({"id": "", "title": "", "author": "", "cover": ""})
-                self.stars.append([])
             elif self._section in ("title", "author") and self.books:
                 # A second one would belong to a book whose start was not recognised.
                 self.unrecognised |= bool(self.books[-1][self._section])
@@ -178,8 +166,6 @@ class _WidgetParser(HTMLParser):
                     self.books[-1]["id"] = review[1]
         elif tag == "img" and self.books and self._section == "book_container":
             self.books[-1]["cover"] = values.get("src", "")
-        elif tag == "img" and self.stars and self._section == "rating":
-            self.stars[-1].append(values.get("src", ""))
 
     def handle_endtag(self, tag: str) -> None:
         if tag == "a":
@@ -220,7 +206,7 @@ def parse_shelf(
         raise _unreadable("the widget holds something unrecognised, so its format has changed")
 
     books: list[Book] = []
-    for number, (found, stars) in enumerate(zip(widget.books, widget.stars), start=1):
+    for number, found in enumerate(widget.books, start=1):
         title, author = (" ".join(found[name].split()) for name in ("title", "author"))
         if not (found["id"] and title and author):
             raise _unreadable(f"book {number} has no id, title or author")
@@ -231,7 +217,6 @@ def parse_shelf(
             "title": title,
             "author": author,
             "cover_url": cover_url,
-            "rating": _rating(stars),
         })
     if len(books) != len(widget.review_ids):
         raise _unreadable("the books found do not match the books linked to")

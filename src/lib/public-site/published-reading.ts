@@ -19,7 +19,6 @@ export type FinishedBookRow = {
   title: string;
   author: string;
   cover_url: string | null;
-  rating: number | null;
   goodreads_book_id: string | null;
 };
 
@@ -28,8 +27,6 @@ export type FinishedBook = {
   title: string;
   author: string;
   coverUrl: string | null;
-  /** In quarter stars. Null is unrated, which is not 0. */
-  rating: number | null;
   /** The Finish date, a Local day. Null is unknown. */
   finishedOn: string | null;
   /** The book's own page on Goodreads, never the owner's copy of it. */
@@ -41,7 +38,6 @@ export function toFinishedBook(row: FinishedBookRow): FinishedBook {
     title: row.title,
     author: row.author,
     coverUrl: row.cover_url,
-    rating: row.rating,
     finishedOn: row.finished_on,
     goodreadsUrl:
       row.goodreads_book_id === null
