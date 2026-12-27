@@ -1,3 +1,4 @@
+import { SITE_NAME } from "@/lib/public-site/brand";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent, type ReactNode } from "react";
 
@@ -19,8 +20,8 @@ import { SIGNUP_ENABLED } from "@/lib/auth/signup-policy";
 export const Route = createFileRoute("/login")({
   head: () => ({
     meta: [
-      { title: "Sign in — Personal Observability" },
-      { name: "description", content: "Sign in to your private observability workspace." },
+      { title: `Sign in — ${SITE_NAME}` },
+      { name: "description", content: "Sign in to your private workspace." },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -258,11 +259,7 @@ function LoginFrame({ children }: { children: ReactNode }) {
     <div className="grid min-h-screen place-items-center bg-background px-5 py-12">
       <div className="w-full max-w-sm">
         <div className="mb-8">
-          <p className="font-display text-lg leading-tight text-foreground">
-            Personal
-            <br />
-            Observability
-          </p>
+          <p className="font-display text-lg leading-tight text-foreground">{SITE_NAME}</p>
           <p className="mt-2 text-xs text-muted-foreground">Private workspace</p>
         </div>
 

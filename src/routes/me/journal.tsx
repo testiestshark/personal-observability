@@ -1,3 +1,4 @@
+import { SITE_NAME } from "@/lib/public-site/brand";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { PageHeader, Placeholder } from "@/components/app-shell";
@@ -5,12 +6,12 @@ import { PageHeader, Placeholder } from "@/components/app-shell";
 export const Route = createFileRoute("/me/journal")({
   head: () => ({
     meta: [
-      { title: "Journal — Personal Observability" },
+      { title: `Journal — ${SITE_NAME}` },
       {
         name: "description",
         content: "Private journal entries, daily reflections and weekly personal reviews.",
       },
-      { property: "og:title", content: "Journal — Personal Observability" },
+      { property: "og:title", content: `Journal — ${SITE_NAME}` },
       {
         property: "og:description",
         content: "Private journal entries, daily reflections and weekly reviews.",

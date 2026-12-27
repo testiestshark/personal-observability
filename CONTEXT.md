@@ -143,8 +143,12 @@ A live, filtered window onto the private record, and the only thing the public s
 _Avoid_: Snapshot, copy, export, public data
 
 **Public site**:
-The pages anyone can open without signing in.
+The pages anyone can open without signing in. They carry the **Site name**, as the private pages do.
 _Avoid_: Public profile, front end (for the whole app)
+
+**Site name**:
+"Rhys Frampton", the owner's name. It is what every page title, the home-screen app and the icon carry. "Personal Observability" names the project and its repository, never the site.
+_Avoid_: Personal Observability (for anything a visitor or the owner's phone shows), Observability (as an app label)
 
 **Unpublished day**:
 A **Local day** the owner has hidden from the public site. Everything that counts towards it is withheld from the published views, including the GitHub day with the same date, while the private record keeps it. It can be republished. Reading is the one exception: an Unpublished day never affects it, so a book finished on that day still shows.

@@ -1,4 +1,7 @@
-/** What the public site is called. The private app keeps its own name. */
+/**
+ * The site name: what every page title, the installed app and the sign-in page carry,
+ * private pages included. "Personal Observability" names the project, never the site.
+ */
 export const SITE_NAME = "Rhys Frampton";
 
 /**

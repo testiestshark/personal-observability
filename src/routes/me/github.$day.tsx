@@ -1,3 +1,4 @@
+import { SITE_NAME } from "@/lib/public-site/brand";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ChevronLeft, Lock } from "lucide-react";
 import { z } from "zod";
@@ -11,7 +12,7 @@ const daySchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-([12]\d|3[01]|0[1-9])
 
 export const Route = createFileRoute("/me/github/$day")({
   head: () => ({
-    meta: [{ title: "GitHub — Personal Observability" }],
+    meta: [{ title: `GitHub — ${SITE_NAME}` }],
   }),
   params: {
     parse: (params) => ({ day: daySchema.parse(params.day) }),

@@ -1,3 +1,4 @@
+import { SITE_NAME } from "@/lib/public-site/brand";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 
@@ -28,7 +29,7 @@ const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 export const Route = createFileRoute("/me/weight")({
   head: () => ({
     meta: [
-      { title: "Weight — Personal Observability" },
+      { title: `Weight — ${SITE_NAME}` },
       { name: "description", content: "Record and review your weight over time." },
     ],
   }),

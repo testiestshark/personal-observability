@@ -1,3 +1,4 @@
+import { SITE_NAME } from "@/lib/public-site/brand";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
@@ -9,11 +10,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-border bg-sidebar px-4 py-6 md:flex">
         <div className="px-2">
-          <p className="font-display text-lg leading-tight text-foreground">
-            Personal
-            <br />
-            Observability
-          </p>
+          <p className="font-display text-lg leading-tight text-foreground">{SITE_NAME}</p>
           <p className="mt-2 text-xs text-muted-foreground">Private workspace</p>
         </div>
 
