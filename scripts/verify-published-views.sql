@@ -144,7 +144,7 @@ begin
      'daily_health.resting_heart_rate_bpm, daily_health.vo2_max, '
      'daily_steps.day, daily_steps.steps, '
      'finished_books.finished_on, finished_books.title, finished_books.author, '
-     'finished_books.cover_url, finished_books.rating, finished_books.goodreads_book_id, '
+     'finished_books.cover_url, finished_books.goodreads_book_id, '
      'run_laps.run_id, run_laps.position, run_laps.distance_meters, run_laps.duration_seconds, '
      'run_laps.average_heart_rate_bpm, run_laps.elevation_gain_meters, '
      'run_laps.elevation_loss_meters, '
@@ -933,14 +933,14 @@ $$;
 -- and nobody else's. The owner has hidden today, the day the books were stored and one was
 -- finished, and that must change nothing.
 insert into public.books
-  (user_id, goodreads_review_id, goodreads_book_id, shelf, position, title, author, cover_url, rating)
+  (user_id, goodreads_review_id, goodreads_book_id, shelf, position, title, author, cover_url)
 values
-  (current_setting('test.owner_id')::uuid, '2', null, 'currently-reading', 1, 'owner-second', 'a', null, null),
-  (current_setting('test.owner_id')::uuid, '1', null, 'currently-reading', 0, 'owner-first', 'a', 'https://example.com/1.jpg', null),
-  (current_setting('test.owner_id')::uuid, '3', '77', 'read', 0, 'owner-today', 'a', null, 4.25),
-  (current_setting('test.owner_id')::uuid, '4', null, 'read', 1, 'owner-undated', 'a', null, null),
-  (current_setting('test.other_id')::uuid, '1', null, 'currently-reading', 0, 'other-first', 'a', null, null),
-  (current_setting('test.other_id')::uuid, '3', null, 'read', 0, 'other-finished', 'a', null, null);
+  (current_setting('test.owner_id')::uuid, '2', null, 'currently-reading', 1, 'owner-second', 'a', null),
+  (current_setting('test.owner_id')::uuid, '1', null, 'currently-reading', 0, 'owner-first', 'a', 'https://example.com/1.jpg'),
+  (current_setting('test.owner_id')::uuid, '3', '77', 'read', 0, 'owner-today', 'a', null),
+  (current_setting('test.owner_id')::uuid, '4', null, 'read', 1, 'owner-undated', 'a', null),
+  (current_setting('test.other_id')::uuid, '1', null, 'currently-reading', 0, 'other-first', 'a', null),
+  (current_setting('test.other_id')::uuid, '3', null, 'read', 0, 'other-finished', 'a', null);
 
 insert into public.read_throughs (user_id, book_id, finished_on)
 select user_id, id,
@@ -957,10 +957,10 @@ create function pg_temp.published_reading() returns text language sql as $$
 $$;
 
 create function pg_temp.published_finished() returns text language sql as $$
-  select string_agg(format('%s/%s/%s/%s', title,
+  select string_agg(format('%s/%s/%s', title,
       case finished_on when (now() at time zone 'Europe/London')::date then 'today'
         else coalesce(finished_on::text, 'unknown') end,
-      coalesce(rating::text, 'unrated'), coalesce(goodreads_book_id, 'no id')), ', ' order by title)
+      coalesce(goodreads_book_id, 'no id')), ', ' order by title)
   from published.finished_books
 $$;
 
@@ -972,7 +972,7 @@ begin
       pg_temp.published_reading();
   end if;
   if pg_temp.published_finished() is distinct from
-     'owner-today/today/4.25/77, owner-undated/unknown/unrated/no id' then
+     'owner-today/today/77, owner-undated/unknown/no id' then
     raise exception 'anon does not see exactly the books the published owner has finished: %',
       pg_temp.published_finished();
   end if;

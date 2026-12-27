@@ -36,7 +36,7 @@ export const getFinishedBooks = createServerFn({ method: "GET" }).handler(
     const { createPublishedClient } = await import("./published-client.server");
     const { data, error } = await createPublishedClient()
       .from("finished_books")
-      .select("finished_on, title, author, cover_url, rating, goodreads_book_id")
+      .select("finished_on, title, author, cover_url, goodreads_book_id")
       .order("finished_on", { ascending: false, nullsFirst: false })
       .order("title");
 

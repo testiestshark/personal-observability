@@ -158,3 +158,7 @@ raised again as oversights. Outstanding work lives in GitHub issues.
   logins. The worker reads the public shelf widget instead
   ([GOODREADS.md](integrations/GOODREADS.md)). If the widget is retired, the fallback is
   entering books by hand.
+- **Keeping the owner's Goodreads ratings or reviews.** Decided on 2026-12-27 (#165). The
+  owner does not want them stored or shown. Ratings were briefly stored locally in #223 and
+  then deleted. The worker asks Goodreads not to send either, and the CSV import (#224) must
+  skip both.

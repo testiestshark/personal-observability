@@ -144,7 +144,6 @@ describe("publicLog", () => {
       title,
       author: "Ada Example",
       coverUrl: null,
-      rating: null,
       finishedOn,
       goodreadsUrl: null,
     });

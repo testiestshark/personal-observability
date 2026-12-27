@@ -7,7 +7,6 @@ const row = {
   title: "Salt Roads",
   author: "Bo Sample",
   cover_url: null,
-  rating: 4.25,
   goodreads_book_id: "77",
 };
 
@@ -22,10 +21,9 @@ describe("toFinishedBook", () => {
     expect(toFinishedBook(row).goodreadsUrl).toBe("https://www.goodreads.com/book/show/77");
   });
 
-  it("has no link without a book id, and no rating without one", () => {
-    const found = toFinishedBook({ ...row, goodreads_book_id: null, rating: null });
+  it("has no link without a book id", () => {
+    const found = toFinishedBook({ ...row, goodreads_book_id: null });
     expect(found.goodreadsUrl).toBeNull();
-    expect(found.rating).toBeNull();
   });
 });
 

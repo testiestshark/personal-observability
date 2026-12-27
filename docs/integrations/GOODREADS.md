@@ -37,9 +37,8 @@ JavaScript that holds escaped HTML. Probed on 2026-12-27 against public profiles
 - At most 100 books, and no dates.
 - `sort` and `order` work. The worker asks for `read` by `date_read`, most recent first, so that on
   a shelf of over 100 books a new finish is among those sent.
-- A rating is five star images, each full, empty or a quarter, half or three quarters full,
-  because Goodreads has had quarter stars since October 2026. Five empty stars mean unrated,
-  which is stored as no rating.
+- `show_rating=0` keeps the owner's star ratings out of it too. They are not wanted anywhere
+  in the app ([NON_GOALS.md](../NON_GOALS.md)).
 
 ### How soon a shelf change shows up
 
@@ -79,7 +78,7 @@ right shelves fails the run and changes nothing:
 
 - a response that is not a complete widget;
 - a widget for another shelf, profile or `widget_id`;
-- a book with no id, title or author, or a rating that is not five known stars;
+- a book with no id, title or author;
 - an empty `read` shelf when finished books are stored;
 - anything in the widget the parser does not recognise: another part, a link or text outside
   the known parts, or a link to a book it did not find. Otherwise an error message or renamed
@@ -98,7 +97,7 @@ day never affects reading, so the reading views do not use the shared filter, an
 `scripts/verify-published-views.sql` exempts each by name.
 
 `published.finished_books`, one row for each Read-through: Finish date, title, author, cover
-address, rating and Goodreads' book id. `/reading` shows them all, and the home page's day log
+address and Goodreads' book id. `/reading` shows them all, and the home page's day log
 shows each on its Finish date. The book id makes the link to the book's page. It is the same
 for everyone, unlike the review id.
 

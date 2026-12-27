@@ -101,7 +101,7 @@ only from views in the `published` schema:
 - `published.currently_reading` (#222): title, author, cover address and position of each
   book being read. Goodreads' ids are private, except that a cover's address holds the
   book's. Unpublished days do not apply to it.
-- `published.finished_books` (#223): Finish date, title, author, cover address, rating and
+- `published.finished_books` (#223): Finish date, title, author, cover address and
   Goodreads' book id of each Read-through. The review id, which leads to the owner's profile,
   is private. Unpublished days do not apply to it.
 
@@ -199,7 +199,8 @@ For the reading migration (#222), repeat steps 1 and 2, and also run
 `scripts/verify-reading-rls.sql`. Until it is applied, `/` says that the books being read
 can't be shown, and is sent with `no-store`.
 
-For the finished books migration (#223), do the same. It replaces the function the worker
+For the finished books migrations (#223, and the one after it that drops ratings), do the
+same. They replace the function the worker
 calls, so the worker must be built from the same commit or later. Until it is applied, `/` and
 `/reading` say that finished books can't be shown.
 

@@ -1,5 +1,3 @@
-import { Star } from "lucide-react";
-
 import { formatShortDay } from "@/lib/public-site/public-days";
 import { booksByYear, type FinishedBook } from "@/lib/public-site/published-reading";
 
@@ -48,7 +46,6 @@ export function FinishedBooks({ books }: { books: FinishedBook[] | null }) {
                   <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground sm:text-sm">
                     {book.author}
                   </p>
-                  {book.rating === null ? null : <Rating rating={book.rating} />}
                   {book.finishedOn === null ? null : (
                     <time
                       dateTime={book.finishedOn}
@@ -63,40 +60,6 @@ export function FinishedBooks({ books }: { books: FinishedBook[] | null }) {
           </section>
         );
       })}
-    </div>
-  );
-}
-
-/** Five stars, filled as far as the rating goes: Goodreads rates in quarters. */
-function Rating({ rating }: { rating: number }) {
-  return (
-    <div
-      role="img"
-      aria-label={`Rated ${rating} out of 5`}
-      className="relative mt-1.5 w-fit text-primary"
-    >
-      <Stars className="fill-transparent opacity-30" />
-      <div
-        className="absolute inset-y-0 left-0 overflow-hidden"
-        style={{ width: `${(rating / 5) * 100}%` }}
-      >
-        <Stars className="fill-current" />
-      </div>
-    </div>
-  );
-}
-
-/** No gaps between them, so a share of the row's width is the same share of the stars. */
-function Stars({ className }: { className: string }) {
-  return (
-    <div className="flex">
-      {[1, 2, 3, 4, 5].map((star) => (
-        <Star
-          key={star}
-          aria-hidden="true"
-          className={`size-3.5 shrink-0 sm:size-4 ${className}`}
-        />
-      ))}
     </div>
   );
 }

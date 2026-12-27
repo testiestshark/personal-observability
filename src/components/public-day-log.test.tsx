@@ -109,7 +109,6 @@ const SOURCES: PublicSources = {
       title: "Salt Roads",
       author: "Bo Sample",
       coverUrl: null,
-      rating: null,
       finishedOn: "2026-10-24",
       goodreadsUrl: null,
     },

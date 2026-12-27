@@ -128,12 +128,12 @@ begin
   -- A later sync does not move a Finish date, and a finished book keeps its row.
   perform pg_temp.sync(
     jsonb_build_array(pg_temp.book('3', 'three')),
-    jsonb_build_array(pg_temp.book('2', 'two again') || '{"rating": 4.25}',
+    jsonb_build_array(pg_temp.book('2', 'two again'),
                       pg_temp.book('4', 'four'), pg_temp.book('10', 'old')), '2026-07-15');
   perform pg_temp.expect('third sync, finished', pg_temp.finished(),
     'four=2026-07-14, old=unknown, two again=2026-07-15');
-  if not exists (select 1 from public.books where id = kept and shelf = 'read' and rating = 4.25) then
-    raise exception 'a finished book is not the same row, on read, with its rating';
+  if not exists (select 1 from public.books where id = kept and shelf = 'read') then
+    raise exception 'a finished book is not the same row, on read';
   end if;
 
   -- A finished book being read again keeps its Read-through, and so does one then taken off
@@ -160,10 +160,6 @@ begin
       jsonb_build_array(pg_temp.book('5', 'five'), pg_temp.book('6', ' '))),
     jsonb_build_object('currently-reading', none, 'read',
       jsonb_build_array(pg_temp.book('5', 'five'), pg_temp.book('5', 'five'))),
-    jsonb_build_object('currently-reading', none, 'read',
-      jsonb_build_array(pg_temp.book('5', 'five') || '{"rating": 0}')),
-    jsonb_build_object('currently-reading', none, 'read',
-      jsonb_build_array(pg_temp.book('5', 'five') || '{"rating": 4.1}')),
     jsonb_build_object('currently-reading', jsonb_build_array('{}'::jsonb), 'read',
       pg_temp.books(10, 10))
   ]

@@ -30,29 +30,13 @@ COVER = "https://i.gr-assets.com/images/S/compressed.photo.goodreads.com/books/1
 NO_PHOTO = "https://s.gr-assets.com/assets/nophoto/book/111x148-abc.png"
 
 
-UNRATED = ("inactive",) * 5
-
-
-def book(
-    review="900",
-    title="The Tin Lighthouse",
-    author="Ada Example",
-    cover=COVER.format(4242),
-    stars=UNRATED,
-):
+def book(review="900", title="The Tin Lighthouse", author="Ada Example", cover=COVER.format(4242)):
     """One book of a widget, laid out as Goodreads sends it."""
-    images = "".join(
-        f'<img alt="" src="https://s.gr-assets.com/images/layout/gr_flat_red_star_{star}.png" />'
-        for star in stars
-    )
     link = f"https://www.goodreads.com/review/show/{review}?utm_medium=api&amp;utm_source=custom_widget"
     return f"""
       <div class="gr_custom_each_container_{WIDGET}">
           <div class="gr_custom_book_container_{WIDGET}">
             <a title="{title}" rel="nofollow" href="{link}"><img alt="{title}" border="0" src="{cover}" /></a>
-          </div>
-          <div class="gr_custom_rating_{WIDGET}">
-            <span class=" staticStars notranslate">{images}</span>
           </div>
           <div class="gr_custom_title_{WIDGET}">
             <a rel="nofollow" href="{link}">{title}</a>
@@ -109,7 +93,6 @@ class ParseShelfTests(unittest.TestCase):
                     "title": "The Tin Lighthouse",
                     "author": "Ada Example",
                     "cover_url": COVER.format(4242).replace("._SX98_", ""),
-                    "rating": None,
                 },
                 {
                     "goodreads_review_id": "901",
@@ -117,7 +100,6 @@ class ParseShelfTests(unittest.TestCase):
                     "title": "Salt Roads",
                     "author": "Bo Sample",
                     "cover_url": COVER.format(77).replace("._SX98_", ""),
-                    "rating": None,
                 },
             ],
         )
@@ -129,22 +111,11 @@ class ParseShelfTests(unittest.TestCase):
         self.assertEqual(found["title"], "Ada's & Bo's \\ \"Night\" <3")
         self.assertEqual(found["author"], "Zoë O'Sample")
 
-    def test_reads_the_rating_in_quarter_stars(self) -> None:
-        for stars, rating in (
-            (("active",) * 5, 5),
-            (("active",) * 4 + ("inactive",), 4),
-            (("active",) * 4 + ("25pct",), 4.25),
-            (("active",) * 3 + ("50pct", "inactive"), 3.5),
-            (("active",) * 4 + ("75pct",), 4.75),
-            (UNRATED, None),
-        ):
-            with self.subTest(stars=stars):
-                self.assertEqual(parse(widget(book(stars=stars)))[0]["rating"], rating)
-
-    def test_a_rating_it_does_not_know_fails_rather_than_reading_as_unrated(self) -> None:
-        for stars in ((), ("active",) * 4, ("active",) * 4 + ("10pct",)):
-            with self.subTest(stars=stars), self.assertRaisesRegex(SyncError, "rating"):
-                parse(widget(book(stars=stars)))
+    def test_a_rating_sent_anyway_is_not_kept(self) -> None:
+        rating = f'<div class="gr_custom_rating_{WIDGET}"><img src="star.png" /></div>'
+        title = f'<div class="gr_custom_title_{WIDGET}">'
+        rated = book().replace(title, rating + title)
+        self.assertEqual(parse(widget(rated)), parse(widget(book())))
 
     def test_an_empty_shelf_has_no_books(self) -> None:
         self.assertEqual(parse(widget()), [])
@@ -255,7 +226,7 @@ def answer(request, text):
 
 
 class GoodreadsClientTests(unittest.TestCase):
-    def test_asks_for_the_shelf_and_no_review_text(self) -> None:
+    def test_asks_for_the_shelf_and_no_review_text_or_rating(self) -> None:
         requests = []
 
         def open_url(request, timeout):
@@ -271,6 +242,7 @@ class GoodreadsClientTests(unittest.TestCase):
         self.assertEqual(query["shelf"], [SHELF])
         self.assertEqual(query["num_books"], ["100"])
         self.assertEqual(query["show_review"], ["0"])
+        self.assertEqual(query["show_rating"], ["0"])
 
     def test_asks_for_the_most_recently_finished_first(self) -> None:
         """A shelf of over 100 books is cut short, and a new finish must not be cut off."""
@@ -421,7 +393,7 @@ class SupabaseWriteTests(unittest.TestCase):
         return FakeResponse(b"")
 
     def test_stores_the_shelves_through_the_database_function(self) -> None:
-        shelves = {"currently-reading": [], "read": [{"title": "T", "rating": 4.25}]}
+        shelves = {"currently-reading": [], "read": [{"title": "T"}]}
         with patch("goodreads_sync.urlopen", self.open_url):
             self.supabase.sync_shelves(shelves, "2026-07-15", self.SESSION)
 
