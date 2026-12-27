@@ -156,7 +156,7 @@ begin
   perform pg_temp.expect('finished after reading again', pg_temp.finished(),
     'four=2026-07-14, old=unknown, two again=2026-07-15');
 
-  -- Anything that cannot be stored in full changes nothing, on either shelf.
+  -- Anything that cannot be stored in full changes nothing, on any shelf.
   foreach bad in array array[
     null, 'null'::jsonb, '{}'::jsonb, '[]'::jsonb,
     '{"to-read": [], "currently-reading": []}'::jsonb,

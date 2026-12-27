@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { toWantedBook } from "@/lib/public-site/published-reading";
+import { toLinkedBook } from "@/lib/public-site/published-reading";
 
 import { WantToRead } from "./want-to-read";
 
@@ -15,7 +15,7 @@ const row = {
 describe("WantToRead", () => {
   it("shows each book in the order given, linked to its Goodreads page", () => {
     render(
-      <WantToRead books={[toWantedBook(row), toWantedBook({ ...row, title: "Salt Roads" })]} />,
+      <WantToRead books={[toLinkedBook(row), toLinkedBook({ ...row, title: "Salt Roads" })]} />,
     );
 
     const section = within(screen.getByRole("region", { name: "Want to read" }));
@@ -30,7 +30,7 @@ describe("WantToRead", () => {
 
   it("shows a book with no cover and no book id, without a link", () => {
     const { container } = render(
-      <WantToRead books={[toWantedBook({ ...row, cover_url: null, goodreads_book_id: null })]} />,
+      <WantToRead books={[toLinkedBook({ ...row, cover_url: null, goodreads_book_id: null })]} />,
     );
 
     expect(screen.getByRole("listitem")).toHaveTextContent("The Tin Lighthouse");

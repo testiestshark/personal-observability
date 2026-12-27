@@ -1,4 +1,4 @@
-import type { WantedBook } from "@/lib/public-site/published-reading";
+import type { LinkedBook } from "@/lib/public-site/published-reading";
 
 import { BookGrid } from "./book-grid";
 
@@ -6,7 +6,7 @@ import { BookGrid } from "./book-grid";
  * The books the owner wants to read, in the order given. Nothing at all when there are none;
  * null means they could not be read, which is said instead.
  */
-export function WantToRead({ books }: { books: WantedBook[] | null }) {
+export function WantToRead({ books }: { books: LinkedBook[] | null }) {
   if (books?.length === 0) return null;
 
   return (

@@ -1,10 +1,10 @@
 import { formatShortDay } from "@/lib/public-site/public-days";
-import type { FinishedBook, WantedBook } from "@/lib/public-site/published-reading";
+import type { LinkedBook } from "@/lib/public-site/published-reading";
 
 import { BookCover } from "./book-cover";
 
 /** Books as covers, 3 per row on every screen. A finished one also shows its Finish date. */
-export function BookGrid({ books }: { books: (WantedBook | FinishedBook)[] }) {
+export function BookGrid({ books }: { books: (LinkedBook & { finishedOn?: string | null })[] }) {
   return (
     <ul className="mt-4 grid grid-cols-3 gap-x-3 gap-y-8 sm:gap-x-8 sm:gap-y-10">
       {books.map((book, index) => (
@@ -31,7 +31,7 @@ export function BookGrid({ books }: { books: (WantedBook | FinishedBook)[] }) {
           <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground sm:text-sm">
             {book.author}
           </p>
-          {"finishedOn" in book && book.finishedOn !== null ? (
+          {book.finishedOn ? (
             <time
               dateTime={book.finishedOn}
               className="mt-1 block text-xs text-muted-foreground sm:text-sm"

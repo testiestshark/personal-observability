@@ -27,8 +27,8 @@ export type WantToReadRow = LinkedBookRow & { position: number };
 /** A row of `published.finished_books`: one Read-through. */
 export type FinishedBookRow = LinkedBookRow & { finished_on: string | null };
 
-/** A book the owner wants to read, as anyone may see it. */
-export type WantedBook = {
+/** A book on /reading, as anyone may see it. */
+export type LinkedBook = {
   title: string;
   author: string;
   coverUrl: string | null;
@@ -37,12 +37,12 @@ export type WantedBook = {
 };
 
 /** A finished book, as anyone may see it. */
-export type FinishedBook = WantedBook & {
+export type FinishedBook = LinkedBook & {
   /** The Finish date, a Local day. Null is unknown. */
   finishedOn: string | null;
 };
 
-export function toWantedBook(row: LinkedBookRow): WantedBook {
+export function toLinkedBook(row: LinkedBookRow): LinkedBook {
   return {
     title: row.title,
     author: row.author,
@@ -55,7 +55,7 @@ export function toWantedBook(row: LinkedBookRow): WantedBook {
 }
 
 export function toFinishedBook(row: FinishedBookRow): FinishedBook {
-  return { ...toWantedBook(row), finishedOn: row.finished_on };
+  return { ...toLinkedBook(row), finishedOn: row.finished_on };
 }
 
 /**

@@ -5,8 +5,8 @@ import {
   type FinishedBook,
   toCurrentBook,
   toFinishedBook,
-  toWantedBook,
-  type WantedBook,
+  toLinkedBook,
+  type LinkedBook,
 } from "./published-reading";
 
 /**
@@ -52,7 +52,7 @@ export const getFinishedBooks = createServerFn({ method: "GET" }).handler(
 
 /** The books the owner wants to read, newest added first. Null when the read fails. */
 export const getWantToRead = createServerFn({ method: "GET" }).handler(
-  async (): Promise<WantedBook[] | null> => {
+  async (): Promise<LinkedBook[] | null> => {
     const { createPublishedClient } = await import("./published-client.server");
     const { data, error } = await createPublishedClient()
       .from("want_to_read")
@@ -60,9 +60,9 @@ export const getWantToRead = createServerFn({ method: "GET" }).handler(
       .order("position");
 
     if (error) {
-      console.error("Could not load the books to read:", error.message);
+      console.error("Could not load Want to read:", error.message);
       return null;
     }
-    return data.map(toWantedBook);
+    return data.map(toLinkedBook);
   },
 );

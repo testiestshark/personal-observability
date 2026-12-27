@@ -91,8 +91,9 @@ right shelves fails the run and changes nothing:
   the known parts, or a link to a book it did not find. Otherwise an error message or renamed
   markup could look like an empty shelf.
 
-An empty `currently-reading` or `to-read` shelf is valid. A shelf of over 100 books would show only the
-first 100, which is all the widget sends; nobody reads that many at once. A missing cover never fails a run.
+An empty `currently-reading` or `to-read` shelf is valid. A
+`currently-reading` shelf of over 100 would show only the first 100, which is all the widget sends;
+nobody reads that many at once. A missing cover never fails a run.
 
 A failed run exits non-zero and leaves `sync_runs` alone. After 3 hours Goodreads is Stale
 on Today and on the Sources page, and the public site keeps the last known books.

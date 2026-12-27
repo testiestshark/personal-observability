@@ -14,7 +14,8 @@ export const Route = createFileRoute("/reading")({
   },
   headers: ({ loaderData }) =>
     publicPageHeaders(loaderData?.finished != null && loaderData.wanted !== null),
-  head: () => publicHead("Every finished book, by year, and the ones to read next.", "Reading"),
+  head: () =>
+    publicHead("Every finished book, by year, and the books the owner wants to read.", "Reading"),
   component: PublicReading,
 });
 
