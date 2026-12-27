@@ -2,6 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+import { eatenOnDay, type Macros } from "@/lib/nutrition/calories-eaten";
+
 import {
   RUN_WEATHER_COLUMNS,
   type ShownRunWeather,
@@ -14,12 +16,15 @@ export const activityIdSchema = z.string().uuid();
 
 const daySchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-([12]\d|3[01]|0[1-9])$/);
 
+/** One day from Garmin, with what was eaten from the phone once it delivers. */
 export type DailyHealth = {
   day: string;
   steps: number | null;
   activeCaloriesKcal: number | null;
   totalCaloriesKcal: number | null;
-  consumedCaloriesKcal: number | null;
+  caloriesEatenKcal: number | null;
+  /** Null before the switch-over day, and on a day the phone missed. */
+  macros: Macros | null;
   calorieGoalKcal: number | null;
   sleepStartAt: string | null;
   sleepEndAt: string | null;
@@ -27,7 +32,8 @@ export type DailyHealth = {
   restingHeartRateBpm: number | null;
   vo2Max: number | null;
   sourceSyncedAt: string | null;
-  syncedAt: string;
+  /** When Garmin's row was stored; null when only the phone has the day. */
+  syncedAt: string | null;
 };
 
 export type FitnessActivity = {
@@ -165,33 +171,62 @@ export const getDailyHealth = createServerFn({ method: "GET" })
   .handler(async ({ data }): Promise<DailyHealth | null> => {
     const { requireUser } = await import("@/lib/auth/require-user.server");
     const { supabase, userId } = await requireUser();
-    const { data: row, error } = await supabase
-      .from("daily_health_metrics")
-      .select(
-        "day, steps, active_calories_kcal, total_calories_kcal, consumed_calories_kcal, calorie_goal_kcal, sleep_start_at, sleep_end_at, total_sleep_seconds, resting_heart_rate_bpm, vo2_max, source_synced_at, synced_at",
-      )
-      .eq("user_id", userId)
-      .eq("day", data.day)
-      .eq("source", "garmin")
-      .maybeSingle();
+    const [garmin, phone, firstDelivered] = await Promise.all([
+      supabase
+        .from("daily_health_metrics")
+        .select(
+          "steps, active_calories_kcal, total_calories_kcal, consumed_calories_kcal, calorie_goal_kcal, sleep_start_at, sleep_end_at, total_sleep_seconds, resting_heart_rate_bpm, vo2_max, source_synced_at, synced_at",
+        )
+        .eq("user_id", userId)
+        .eq("day", data.day)
+        .eq("source", "garmin")
+        .maybeSingle(),
+      supabase
+        .from("daily_nutrition")
+        .select("calories_kcal, protein_g, carbohydrates_g, fat_g")
+        .eq("user_id", userId)
+        .eq("day", data.day)
+        .maybeSingle(),
+      supabase
+        .from("daily_nutrition")
+        .select("day")
+        .eq("user_id", userId)
+        .order("day", { ascending: true })
+        .limit(1)
+        .maybeSingle(),
+    ]);
 
+    // A failed nutrition read fails the day: without it, Garmin's figure could show as if
+    // the phone had never delivered.
+    const error = garmin.error ?? phone.error ?? firstDelivered.error;
     if (error) throw new Error(error.message);
-    if (!row) return null;
+    const row = garmin.data;
+    if (!row && !phone.data) return null;
 
     return {
-      day: row.day,
-      steps: row.steps,
-      activeCaloriesKcal: row.active_calories_kcal,
-      totalCaloriesKcal: row.total_calories_kcal,
-      consumedCaloriesKcal: row.consumed_calories_kcal,
-      calorieGoalKcal: row.calorie_goal_kcal,
-      sleepStartAt: row.sleep_start_at,
-      sleepEndAt: row.sleep_end_at,
-      totalSleepSeconds: row.total_sleep_seconds,
-      restingHeartRateBpm: row.resting_heart_rate_bpm,
-      vo2Max: row.vo2_max,
-      sourceSyncedAt: row.source_synced_at,
-      syncedAt: row.synced_at,
+      day: data.day,
+      steps: row?.steps ?? null,
+      activeCaloriesKcal: row?.active_calories_kcal ?? null,
+      totalCaloriesKcal: row?.total_calories_kcal ?? null,
+      ...eatenOnDay({
+        day: data.day,
+        switchOverDay: firstDelivered.data?.day ?? null,
+        phone: phone.data && {
+          caloriesKcal: phone.data.calories_kcal,
+          proteinG: phone.data.protein_g,
+          carbohydratesG: phone.data.carbohydrates_g,
+          fatG: phone.data.fat_g,
+        },
+        garminCaloriesKcal: row?.consumed_calories_kcal ?? null,
+      }),
+      calorieGoalKcal: row?.calorie_goal_kcal ?? null,
+      sleepStartAt: row?.sleep_start_at ?? null,
+      sleepEndAt: row?.sleep_end_at ?? null,
+      totalSleepSeconds: row?.total_sleep_seconds ?? null,
+      restingHeartRateBpm: row?.resting_heart_rate_bpm ?? null,
+      vo2Max: row?.vo2_max ?? null,
+      sourceSyncedAt: row?.source_synced_at ?? null,
+      syncedAt: row?.synced_at ?? null,
     };
   });
 

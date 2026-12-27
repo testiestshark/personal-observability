@@ -272,7 +272,7 @@ otherwise stop a run that nobody is watching.
 5. Put the right token back, tap ▶, and see `stored` again.
 6. Delete the Show Result and tap ▶ once more. Nothing appears. That is success.
 
-Send only real figures to the live site. The earliest day it receives will become the first day
+Send only real figures to the live site. The earliest day it receives is the first day
 it trusts the phone over Garmin (#239).
 
 ## 4. Make the automation
@@ -304,8 +304,8 @@ Apple moved automations into the shortcut itself:
 
 ### Check it
 
-The site's answer is the quickest thing to check. Put **Show
-Notification** with `[Contents of URL]` just after Get Contents of URL. Then:
+Today shows the figures, and Sources when they were last received. To see the answer itself, put
+**Show Notification** with `[Contents of URL]` just after Get Contents of URL. Then:
 
 1. Open MyFitnessPal, change something you logged, and swipe up to the Home Screen.
 2. A notification shows `stored`, with no tap from you.
