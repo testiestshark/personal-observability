@@ -60,7 +60,7 @@ function Integrations() {
       />
 
       <div className="grid gap-4">
-        <section className="rounded-xl border border-border bg-card p-4">
+        <section className="rounded-3xl border border-border bg-card p-5">
           <h2 className="text-sm font-medium">GitHub</h2>
           <div className="mt-2">
             {githubAccounts.length === 0 ? (
@@ -83,7 +83,7 @@ function Integrations() {
           </div>
         </section>
 
-        <section className="rounded-xl border border-border bg-card p-4">
+        <section className="rounded-3xl border border-border bg-card p-5">
           <h2 className="text-sm font-medium">Planned sources</h2>
           <div className="mt-2">
             <PlaceholderRow label="Hevy workouts" value={formatWorkerStatus(hevyRun, now)} />

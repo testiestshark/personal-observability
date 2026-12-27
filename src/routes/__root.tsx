@@ -16,6 +16,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AppShell } from "../components/app-shell";
 import { DevBadge } from "../components/dev-badge";
+import { APPLY_STORED_THEME } from "../lib/theme/theme";
 import { getCurrentUser, getLocalDevInfo } from "../lib/auth/auth.functions";
 import { guardRedirect, homePath, isPublicPath, readsSession } from "../lib/auth/route-guard";
 
@@ -114,7 +115,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "robots", content: "noindex" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "theme-color", content: "#0b1220" },
+      // The page background, so the browser's own bars match it in either scheme.
+      { name: "theme-color", content: "#f5f6f8", media: "(prefers-color-scheme: light)" },
+      { name: "theme-color", content: "#070709", media: "(prefers-color-scheme: dark)" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-title", content: SITE_NAME },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
@@ -128,7 +131,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap",
       },
       // The tab has a heavier cut of the icon than the phone does; the PNG is for
       // browsers that do not take an SVG icon.
@@ -147,8 +150,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    // The script below may set data-theme before React starts, which the server's
+    // markup does not have.
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: APPLY_STORED_THEME }} />
         <HeadContent />
       </head>
       <body>
@@ -167,7 +173,8 @@ function RootComponent() {
   const content = isPublicPath(pathname) ? (
     <Outlet />
   ) : (
-    <AppShell>
+    // The day view fills the width, as the public home page does.
+    <AppShell wide={pathname === "/me" || pathname === "/me/"}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
     </AppShell>

@@ -33,7 +33,7 @@ export function AuthenticatorSetup({
   }
 
   return (
-    <section className="rounded-xl border border-border bg-card p-4">
+    <section className="rounded-3xl border border-border bg-card p-5">
       <h2 className="text-sm font-medium">Authenticator</h2>
       {isSetUp ? (
         <p className="mt-2 text-sm text-muted-foreground">

@@ -32,7 +32,7 @@ function PublicWorkout() {
   const header = workoutHeader(workout);
 
   return (
-    <main className="public-site min-h-screen bg-background px-5 py-12 text-foreground">
+    <main className="min-h-screen bg-background px-5 py-12 text-foreground">
       <div className="mx-auto w-full max-w-xl">
         <Link
           to="/workouts"

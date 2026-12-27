@@ -44,7 +44,7 @@ function RunNotFound() {
 
 function RunPage({ children }: { children: ReactNode }) {
   return (
-    <main className="public-site min-h-screen bg-background px-5 py-12 text-foreground">
+    <main className="min-h-screen bg-background px-5 py-12 text-foreground">
       <div className="mx-auto w-full max-w-3xl">
         <Link
           to="/runs"

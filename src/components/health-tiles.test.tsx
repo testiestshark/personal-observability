@@ -23,14 +23,14 @@ const health: DailyHealth = {
   syncedAt: null,
 };
 
-const eatenTile = () => within(screen.getByText("Calories eaten").closest("article")!);
+const eatenTile = () => within(screen.getByRole("region", { name: "Calories eaten" }));
 
 describe("HealthTiles", () => {
   it("shows the Macros in whole grams under Calories eaten", () => {
     render(<HealthTiles health={health} day={day} today={day} />);
 
     const tile = eatenTile();
-    expect(tile.getByText("2,000 kcal")).toBeInTheDocument();
+    expect(tile.getByText("2,000")).toBeInTheDocument();
     for (const [label, value] of [
       ["Protein", "150 g"],
       ["Carbohydrates", "210 g"],
@@ -43,7 +43,7 @@ describe("HealthTiles", () => {
   it("shows nothing in their place when the day has none", () => {
     render(<HealthTiles health={{ ...health, macros: null }} day={day} today={day} />);
 
-    expect(eatenTile().getByText("2,000 kcal")).toBeInTheDocument();
+    expect(eatenTile().getByText("2,000")).toBeInTheDocument();
     expect(screen.queryByText(/protein|carbohydrates|fat/i)).not.toBeInTheDocument();
   });
 });

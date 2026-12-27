@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { CurrentlyReading } from "@/components/currently-reading";
 import { PublicDayLog } from "@/components/public-day-log";
+import { ThemeSwitch } from "@/components/theme-switch";
 import { publicHead, SITE_NAME } from "@/lib/public-site/brand";
 import { PUBLIC_PAGE_MAX_AGE_SECONDS, publicPageHeaders } from "@/lib/public-site/cache";
 import { dayFromSearch, publicLog } from "@/lib/public-site/public-days";
@@ -66,20 +67,23 @@ function PublicHome() {
   const { day } = Route.useSearch();
 
   return (
-    <main className="public-site min-h-screen bg-background pb-16 text-foreground">
+    <main className="min-h-screen bg-background pb-16 text-foreground">
       <header className="mx-auto flex w-full max-w-5xl flex-wrap items-end justify-between gap-x-8 gap-y-5 px-5 pt-14 pb-8 sm:pt-20 sm:pb-10">
         <h1 className="text-4xl font-semibold tracking-[-0.04em] sm:text-6xl">{SITE_NAME}</h1>
-        <nav aria-label="Sections" className="flex gap-2">
-          <Link to="/runs" className={sectionLinkClass}>
-            Runs
-          </Link>
-          <Link to="/workouts" className={sectionLinkClass}>
-            Workouts
-          </Link>
-          <Link to="/reading" className={sectionLinkClass}>
-            Reading
-          </Link>
-        </nav>
+        <div className="flex items-center gap-2">
+          <nav aria-label="Sections" className="flex gap-2">
+            <Link to="/runs" className={sectionLinkClass}>
+              Runs
+            </Link>
+            <Link to="/workouts" className={sectionLinkClass}>
+              Workouts
+            </Link>
+            <Link to="/reading" className={sectionLinkClass}>
+              Reading
+            </Link>
+          </nav>
+          <ThemeSwitch />
+        </div>
       </header>
       <CurrentlyReading books={reading} />
       <PublicDayLog log={log} wanted={day} />

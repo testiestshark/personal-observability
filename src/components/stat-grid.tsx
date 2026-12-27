@@ -9,7 +9,7 @@ export function StatGrid({
   return (
     <section
       aria-label={label}
-      className="grid grid-cols-2 gap-3 rounded-2xl border border-border bg-card p-4 md:grid-cols-4 md:p-5"
+      className="grid grid-cols-2 gap-3 rounded-3xl border border-border bg-card p-5 md:grid-cols-4 md:p-6"
     >
       {tiles.map((tile) => (
         <div key={tile.label} className="min-w-0">

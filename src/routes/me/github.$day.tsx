@@ -43,7 +43,7 @@ function GithubDay() {
       <PageHeader eyebrow={formatDayLabel(day)} title="GitHub commits" />
 
       {itemised.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border bg-muted/30 px-4 py-8 text-center text-xs text-muted-foreground">
+        <div className="rounded-2xl border border-dashed border-border bg-muted/30 px-4 py-8 text-center text-xs text-muted-foreground">
           No itemised commits for this day.
         </div>
       ) : (
