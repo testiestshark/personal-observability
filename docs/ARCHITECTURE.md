@@ -55,7 +55,7 @@ Detailed planned designs:
 - [Nutrition from the phone](integrations/NUTRITION.md)
 - [Garmin health and wellness integration](integrations/GARMIN.md)
 - [Railway-hosted Garmin sync](integrations/RAILWAY.md)
-- [The checker](integrations/CHECKER.md), which messages the owner when a source breaks, a Garmin field goes missing or a GitHub token nears expiry
+- [The checker](integrations/CHECKER.md), which messages the owner when a source breaks, a Garmin field goes missing, a GitHub token nears expiry or the public site is down
 - [GitHub activity, two accounts](integrations/GITHUB_MULTI_ACCOUNT.md) (supersedes [GitHub integration](integrations/GITHUB.md))
 
 ### The `weather` schema
@@ -140,6 +140,8 @@ How it works:
   page is served to everyone, so it must not depend on who asked: the root route does not
   look the user up on them (`readsSession` in `src/lib/auth/route-guard.ts`),
   because router context is written into the HTML.
+  The home page also says in `X-Published-Data` whether its data was read, for
+  [the checker](integrations/CHECKER.md).
 
 **Owner steps on hosted**, once, in this order:
 

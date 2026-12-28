@@ -1,6 +1,7 @@
 # The checker
 
-**Status: live on Railway since 2026-12-28 (#252, #253). The last go-live checks are in #257.**
+**Status: live on Railway since 2026-12-28 (#252, #253, #254). The last go-live checks, and
+switching on the public site check, are in #257.**
 
 A small worker that messages the owner when something has stopped working, so that nobody has to
 open the app to notice. The agreed design is in the comment of 2026-12-27 on
@@ -8,7 +9,7 @@ open the app to notice. The agreed design is in the comment of 2026-12-27 on
 [CONTEXT.md](../../CONTEXT.md).
 
 ```text
-sync_runs, daily_health_metrics, github_accounts
+sync_runs, daily_health_metrics, github_accounts, the public site
           -> hourly checker -> ntfy -> the owner's phone
                             -> ping service -> an email if the pings stop
 ```
@@ -23,6 +24,7 @@ Level Security applies to what it reads.
 | Broken source         | Garmin, Hevy, GitHub or Goodreads has had no good **Worker run** for 24 hours or more, or has never had one                                                                                          | Each morning |
 | Missing Garmin field  | Steps, resting heart rate, sleep or **Calories expended** is empty on each of the last 3 ended **Local days**, and was present on most (8 or more) of the 14 before; then until it has a value again | Each morning |
 | GitHub token expiring | A **GitHub account**'s token expires within 7 days, or has expired                                                                                                                                   | Each morning |
+| Site down             | The **Public site**'s home page does not load, or loads without its published data, twice in a row                                                                                                   | Every run    |
 
 A quiet day, an old **Device sync** and missing nutrition never give a message.
 
@@ -45,16 +47,34 @@ expiry date whatever the time of day. It continues after the token has expired, 
 worker records a later date. A token with no recorded expiry gives no message. The
 account's label is sent to ntfy, so keep it neutral.
 
+### The public site
+
+The page can load while its data cannot be read, so the home page says which in a response header:
+`X-Published-Data` is `read` or `unavailable` (`homePageHeaders` in `src/lib/public-site/cache.ts`).
+It is `unavailable` if any part of the page could not be read, which the page already says in words.
+A day with no records, or an **Unpublished day**, was still read. A page without the header counts as
+a failure, because it is not our page.
+
+Shared caches may keep the page for five minutes, so each check asks for an address with a new
+`?check=` number, which no cache has a copy of.
+
+The check is off until `PUBLIC_SITE_URL` is set, and each run's log then says that the site was not
+checked. Set it on Railway only once the published site sends the header, or the checker says the site is down.
+
 ## When it sends a message
 
 - The worker runs hourly. The first run from 08:00 London time does the morning check, once per
   **Local day**. If that run is missed, the next one that day does it.
 - A problem gives one message a day until it is fixed, then one "working again" at the next
   morning check. There is no "all fine" message.
-- A message ntfy refuses is tried again an hour later, or the next morning if the day has ended. The check is done afresh, so what is
+- A site failure is looked for on every run. The first is only logged. The second in a row sends a
+  message at once, day or night, repeated at 08:00 each day while the site is down. "Working again"
+  is sent on the first good check.
+- A message ntfy refuses is tried again an hour later. One from the morning check waits for the next
+  morning if the day has ended. The check is done afresh, so what is
   sent is still true: a problem that has cleared by then is not reported.
-- A message names the source or field and how long it has been, or the GitHub account's label and the
-  expiry date, and nothing else.
+- A message names the source or field and how long it has been, the GitHub account's label and the
+  expiry date, or how the site failed, and nothing else.
 
 What was sent is kept in a small state file on the worker's volume. Each run reads
 and saves it before it sends anything. If either fails, nothing is sent and the run fails, because the
@@ -85,7 +105,8 @@ A new source needs a line in `SOURCES` in `checker.py`, or nothing watches it. A
 watch needs one in `GARMIN_FIELDS`.
 
 For another kind of problem, write a function that returns every current `Problem` of its kind, and add it to the list in
-`morning_checks()` as a `Check`. Repeats, "working again", retries and the ping then work as above. A problem's
+`morning_checks()` as a `Check`. For one done on every run, set `is_hourly` and add it in `main()`; `finds_needed` waits for
+that many finds in a row. Repeats, "working again", retries and the ping then work as above. A problem's
 `name` and `detail` are sent to ntfy, so keep personal data out of them. If a check cannot find
 out, it must raise: returning no problems means "working again".
 
@@ -100,8 +121,10 @@ bun run checker:test-message   # send a test message now
 bun run checker:test           # the unit tests, in the image Railway builds
 ```
 
-- Before 08:00, or when that day's check is done, a run has nothing to check. Delete
+- Before 08:00, or when that day's check is done, a run checks only the site. Delete
   `.checker/` (gitignored), which holds the state, to have it check again.
+- To check the site too, put `PUBLIC_SITE_URL=http://localhost:8080` in `.env.local` while `bun run local`
+  is running. Without it a run says that the site was not checked.
 - Local data is a copy, so its Worker runs are usually old and every source is reported.
 - To see a token message, set `token_expires_at` in the local `github_accounts` to a date under 7 days
   away.
