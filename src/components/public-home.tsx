@@ -44,7 +44,6 @@ import {
 } from "@/lib/public-site/public-days";
 import type { CurrentBook } from "@/lib/public-site/published-reading";
 import { runSummaryLine, workoutSummaryLine } from "@/lib/public-site/summary-lines";
-import type { Look, LookRoute } from "@/lib/variations/load";
 import { formatWeight } from "@/lib/weight/units";
 
 const UNAVAILABLE = "Can't be shown right now.";
@@ -59,15 +58,13 @@ function formatOneDecimal(value: number): string {
 
 /** What every card needs to draw its chart and to say that its source failed. */
 type Context = {
-  look: Look;
-  to: LookRoute;
   days: PublicDay[];
   selected: string;
   newest: string;
   unavailable: PublicSource[];
 };
 
-/** A count for a section link, split so a look can show the number alone. */
+/** A count for a section link, split so the number can stand on its own. */
 type Stat = { count: number; rest: string } | null;
 
 function trainingStat(log: PublicLog, source: "runs" | "workouts"): Stat {
@@ -76,7 +73,7 @@ function trainingStat(log: PublicLog, source: "runs" | "workouts"): Stat {
   return { count, rest: `in ${log.days.length} days` };
 }
 
-/** Lets a look's backdrop follow the mouse: where the pointer is, measured from the element. */
+/** Lets a backdrop follow the mouse: where the pointer is, measured from the element. */
 function trackPointer(event: PointerEvent<HTMLDivElement>) {
   if (event.pointerType !== "mouse") return;
   const box = event.currentTarget.getBoundingClientRect();
@@ -85,34 +82,26 @@ function trackPointer(event: PointerEvent<HTMLDivElement>) {
 }
 
 /**
- * The public home page in the "Signal" look (0), or one of the variations on it. The
- * layout, the data and the words are the home page's own; only the class names differ, so
- * a stylesheet can restyle all of it.
+ * The public home page. Anyone can open it, so it is given only what the published views
+ * hold. Its look is in public-home.css, which the route loads.
  */
-export function LookHome({
-  look,
-  to,
+export function PublicHome({
   log,
   reading,
   wanted,
 }: {
-  look: Look;
-  to: LookRoute;
   log: PublicLog;
   reading: CurrentBook[] | null;
   wanted: string | undefined;
 }) {
-  const selected = pickDay(log.days, wanted);
   return (
-    <main className={`vh vh-s vh-${look}${look === 0 ? "" : " vh-v"}`}>
-      <div className="vh-head" onPointerMove={look === 1 || look === 4 ? trackPointer : undefined}>
-        <div aria-hidden="true" className="vh-backdrop">
-          {look === 3 && selected ? <Skyline days={log.days} selected={selected.day} /> : null}
-        </div>
-        <header className="vh-top vh-wrap">
-          <h1 className="vh-name">{SITE_NAME}</h1>
-          <div className="vh-tools">
-            <nav aria-label="Sections" className="vh-nav">
+    <main className="ph">
+      <div className="ph-head" onPointerMove={trackPointer}>
+        <div aria-hidden="true" className="ph-backdrop" />
+        <header className="ph-top ph-wrap">
+          <h1 className="ph-name">{SITE_NAME}</h1>
+          <div className="ph-tools">
+            <nav aria-label="Sections" className="ph-nav">
               <SectionLink
                 to="/runs"
                 name="Runs"
@@ -136,13 +125,13 @@ export function LookHome({
           </div>
         </header>
       </div>
-      <Reading books={reading} />
-      <DayLog look={look} to={to} log={log} wanted={wanted} />
+      <CurrentlyReading books={reading} />
+      <DayLog log={log} wanted={wanted} />
     </main>
   );
 }
 
-/** A link to one of the site's sections. Look 0 shows only its name. */
+/** A link to one of the site's sections, with a count where there is one. */
 function SectionLink({
   to,
   name,
@@ -155,55 +144,38 @@ function SectionLink({
   stat: Stat;
 }) {
   return (
-    <Link to={to}>
-      <span className="vh-navicon">
+    <Link to="/">
+      <span className="ph-navicon">
         <Icon aria-hidden="true" />
       </span>
-      <span className="vh-navtext">
-        <span className="vh-navname">{name}</span>
+      <span className="ph-navtext">
+        <span className="ph-navname">{name}</span>
         {stat ? (
-          <span className="vh-navstat">
+          <span className="ph-navstat">
             {" "}
-            <span className="vh-navcount">{stat.count}</span>
-            <span className="vh-navrest"> {stat.rest}</span>
+            <span className="ph-navcount">{stat.count}</span>
+            <span className="ph-navrest"> {stat.rest}</span>
           </span>
         ) : null}
       </span>
-      <ArrowUpRight aria-hidden="true" className="vh-navarrow" />
+      <ArrowUpRight aria-hidden="true" className="ph-navarrow" />
     </Link>
   );
 }
 
-/** The steps of every day in the log as a skyline: behind the name in look 3, and along
- * the top edge of the day log in look 5. */
-function Skyline({ days, selected }: { days: PublicDay[]; selected: string }) {
-  const oldestFirst = [...days].reverse();
-  const shares = barShares(
-    oldestFirst.map(({ steps }) => steps),
-    false,
-  );
-  return (
-    <div className="vh-sky">
-      {oldestFirst.map((day, position) => (
-        <span
-          key={day.day}
-          data-selected={day.day === selected || undefined}
-          style={{ height: `${(shares[position] ?? 0) * 100}%` }}
-        />
-      ))}
-    </div>
-  );
-}
-
-function Reading({ books }: { books: CurrentBook[] | null }) {
+/**
+ * The books being read now. Nothing at all when there are none; null means they could not
+ * be read, which is said instead.
+ */
+export function CurrentlyReading({ books }: { books: CurrentBook[] | null }) {
   if (books?.length === 0) return null;
   return (
-    <section aria-labelledby="currently-reading" className="vh-reading vh-wrap">
-      <h2 id="currently-reading" className="vh-label">
+    <section aria-labelledby="currently-reading" className="ph-reading ph-wrap">
+      <h2 id="currently-reading" className="ph-label">
         Currently reading
       </h2>
       {books === null ? (
-        <p className="vh-note">{UNAVAILABLE}</p>
+        <p className="ph-note">{UNAVAILABLE}</p>
       ) : (
         <ul>
           {books.map((book, index) => (
@@ -212,11 +184,11 @@ function Reading({ books }: { books: CurrentBook[] | null }) {
                 key={book.coverUrl}
                 title={book.title}
                 coverUrl={book.coverUrl}
-                className="vh-cover"
+                className="ph-cover"
               />
               <div>
-                <p className="vh-book">{book.title}</p>
-                <p className="vh-author">{book.author}</p>
+                <p className="ph-book">{book.title}</p>
+                <p className="ph-author">{book.author}</p>
               </div>
             </li>
           ))}
@@ -226,24 +198,14 @@ function Reading({ books }: { books: CurrentBook[] | null }) {
   );
 }
 
-function DayLog({
-  look,
-  to,
-  log,
-  wanted,
-}: {
-  look: Look;
-  to: LookRoute;
-  log: PublicLog;
-  wanted: string | undefined;
-}) {
+function DayLog({ log, wanted }: { log: PublicLog; wanted: string | undefined }) {
   const { days, unavailable } = log;
   const selected = pickDay(days, wanted);
   const newest = days[0];
 
   if (!selected || !newest) {
     return (
-      <p className="vh-wrap vh-note">
+      <p className="ph-wrap ph-note">
         {unavailable.length > 0 ? "The log can't be shown right now." : "Nothing is published yet."}
       </p>
     );
@@ -253,8 +215,6 @@ function DayLog({
   const older = days[index + 1];
   const newer = days[index - 1];
   const context: Context = {
-    look,
-    to,
     days,
     selected: selected.day,
     newest: newest.day,
@@ -262,26 +222,24 @@ function DayLog({
   };
 
   return (
-    <div className="vh-log" onPointerMove={look === 4 ? trackPointer : undefined}>
-      <div aria-hidden="true" className="vh-logdrop">
-        {look === 5 ? <Skyline days={days} selected={selected.day} /> : null}
-      </div>
+    <div className="ph-log" onPointerMove={trackPointer}>
+      <div aria-hidden="true" className="ph-logdrop" />
       <Strip context={context} />
-      <div className="vh-wrap">
-        <div className="vh-dayhead">
+      <div className="ph-wrap">
+        <div className="ph-dayhead">
           <div>
-            <p className="vh-eyebrow">
+            <p className="ph-eyebrow">
               {index === 0
                 ? "Latest"
                 : `${index} ${index === 1 ? "day" : "days"} before the latest`}
             </p>
-            <h2 className="vh-date">
+            <h2 className="ph-date">
               <time dateTime={selected.day}>{formatLongDay(selected.day)}</time>
             </h2>
           </div>
-          <div className="vh-steps">
-            {look !== 0 && index > 0 ? (
-              <Link to={to} search={{ day: undefined }} resetScroll={false} className="vh-latest">
+          <div className="ph-steps">
+            {index > 0 ? (
+              <Link to="/" search={{ day: undefined }} resetScroll={false} className="ph-latest">
                 Latest
               </Link>
             ) : null}
@@ -290,11 +248,11 @@ function DayLog({
           </div>
         </div>
         {isEmptyDay(selected) ? (
-          <p className="vh-note">Nothing is published for this day.</p>
+          <p className="ph-note">Nothing is published for this day.</p>
         ) : null}
         <FinishedOnDay day={selected} unavailable={unavailable} />
 
-        <div className="vh-grid">
+        <div className="ph-grid">
           <TrainingCard day={selected} unavailable={unavailable} />
           <StepsCard day={selected} context={context} />
           <ReadingCard
@@ -344,7 +302,7 @@ function DayLog({
 }
 
 /** The days as a row of buttons, newest at the right-hand end. */
-function Strip({ context: { to, days, selected, newest } }: { context: Context }) {
+function Strip({ context: { days, selected, newest } }: { context: Context }) {
   const list = useRef<HTMLOListElement>(null);
   const current = useRef<HTMLAnchorElement>(null);
 
@@ -361,9 +319,9 @@ function Strip({ context: { to, days, selected, newest } }: { context: Context }
   }, [selected]);
 
   return (
-    <nav aria-label="Days" className="vh-strip">
+    <nav aria-label="Days" className="ph-strip">
       {/* Reversed, so the list starts scrolled to the newest day and reads left to right. */}
-      <ol ref={list} className="vh-wrap">
+      <ol ref={list} className="ph-wrap">
         {days.map((day) => {
           const isSelected = day.day === selected;
           const marked = day.runs.length > 0 || day.workouts.length > 0;
@@ -372,7 +330,7 @@ function Strip({ context: { to, days, selected, newest } }: { context: Context }
             <li key={day.day}>
               <Link
                 ref={isSelected ? current : undefined}
-                to={to}
+                to="/"
                 search={searchFor(day.day, newest)}
                 resetScroll={false}
                 aria-current={isSelected ? "date" : undefined}
@@ -381,9 +339,9 @@ function Strip({ context: { to, days, selected, newest } }: { context: Context }
                 data-faint={isEmptyDay(day) || undefined}
                 data-marked={marked || undefined}
               >
-                <span className="vh-weekday">{weekday}</span>
-                <span className="vh-dom">{dayOfMonth}</span>
-                <span className="vh-mark" />
+                <span className="ph-weekday">{weekday}</span>
+                <span className="ph-dom">{dayOfMonth}</span>
+                <span className="ph-mark" />
               </Link>
             </li>
           );
@@ -394,7 +352,7 @@ function Strip({ context: { to, days, selected, newest } }: { context: Context }
 }
 
 function Step({
-  context: { to, newest },
+  context: { newest },
   day,
   label,
   icon: Icon,
@@ -406,18 +364,18 @@ function Step({
 }) {
   if (!day) {
     return (
-      <span aria-hidden="true" className="vh-step" data-inert>
+      <span aria-hidden="true" className="ph-step" data-inert>
         <Icon />
       </span>
     );
   }
   return (
     <Link
-      to={to}
+      to="/"
       search={searchFor(day, newest)}
       resetScroll={false}
       aria-label={label}
-      className="vh-step"
+      className="ph-step"
     >
       <Icon aria-hidden="true" />
     </Link>
@@ -426,11 +384,11 @@ function Step({
 
 function FinishedOnDay({ day, unavailable }: { day: PublicDay; unavailable: PublicSource[] }) {
   if (unavailable.includes("finishedBooks")) {
-    return <p className="vh-note">Finished books can't be shown right now.</p>;
+    return <p className="ph-note">Finished books can't be shown right now.</p>;
   }
   if (day.finishedBooks.length === 0) return null;
   return (
-    <ul className="vh-finished">
+    <ul className="ph-finished">
       {day.finishedBooks.map((book, index) => (
         <li key={index}>
           <BookCheck aria-hidden="true" />
@@ -460,8 +418,8 @@ function Card({
 }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className={`vh-card vh-card-${kind}`}>
-      <h3 id={id} className="vh-label">
+    <section aria-labelledby={id} className={`ph-card ph-card-${kind}`}>
+      <h3 id={id} className="ph-label">
         <Icon aria-hidden="true" />
         {title}
       </h3>
@@ -473,16 +431,16 @@ function Card({
 /** A card's headline number. Without a value it is a dash, which is not a 0. */
 function Figure({ value, unit }: { value: string | null; unit?: string | undefined }) {
   return (
-    <p className="vh-fig">
+    <p className="ph-fig">
       {value === null ? (
-        <span className="vh-none">—</span>
+        <span className="ph-none">—</span>
       ) : (
         <>
           {value}
           {unit ? (
             <>
               {" "}
-              <span className="vh-unit">{unit}</span>
+              <span className="ph-unit">{unit}</span>
             </>
           ) : null}
         </>
@@ -492,17 +450,17 @@ function Figure({ value, unit }: { value: string | null; unit?: string | undefin
 }
 
 function Note({ children }: { children: ReactNode }) {
-  return <p className="vh-note">{children}</p>;
+  return <p className="ph-note">{children}</p>;
 }
 
 /**
  * One value across every day of the log, oldest on the left, with the selected day
  * marked and the average drawn across. Decoration for a sighted reader: each column goes
  * to its day, which the strip already offers by keyboard, so the columns are kept out of
- * the tab order. Outside look 0, pointing at a column names its day and value below.
+ * the tab order. Pointing at a column names its day and value below.
  */
 function Trend({
-  context: { look, to, days, selected, newest },
+  context: { days, selected, newest },
   pick,
   format,
   relative = false,
@@ -528,10 +486,10 @@ function Trend({
   const pointedValue = pointed === null ? null : (values[pointed] ?? null);
 
   return (
-    <div aria-hidden="true" className="vh-chart">
-      <div className="vh-plot" onMouseLeave={() => setPointed(null)}>
+    <div aria-hidden="true" className="ph-chart">
+      <div className="ph-plot" onMouseLeave={() => setPointed(null)}>
         {usualShare === null ? null : (
-          <span className="vh-avg" style={{ bottom: `${usualShare * 100}%` }} />
+          <span className="ph-avg" style={{ bottom: `${usualShare * 100}%` }} />
         )}
         {oldestFirst.map((day, position) => {
           const value = values[position] ?? null;
@@ -539,28 +497,28 @@ function Trend({
           return (
             <Link
               key={day.day}
-              to={to}
+              to="/"
               search={searchFor(day.day, newest)}
               resetScroll={false}
               tabIndex={-1}
-              onMouseEnter={look === 0 ? undefined : () => setPointed(position)}
+              onMouseEnter={() => setPointed(position)}
               title={`${formatShortDay(day.day)}: ${value === null ? "nothing recorded" : format(value)}`}
-              className="vh-col"
+              className="ph-col"
               data-selected={day.day === selected || undefined}
               data-empty={share === null || undefined}
             >
               <span
-                className="vh-bar"
+                className="ph-bar"
                 style={share === null ? undefined : { ["--h" as string]: `${share * 100}%` }}
               />
             </Link>
           );
         })}
       </div>
-      <div className="vh-axis">
+      <div className="ph-axis">
         <span>{first ? formatShortDay(first.day) : null}</span>
         {pointedDay ? (
-          <span className="vh-readout">
+          <span className="ph-readout">
             {formatShortDay(pointedDay.day)} ·{" "}
             {pointedValue === null ? "nothing recorded" : format(pointedValue)}
           </span>
@@ -631,7 +589,7 @@ function ReadingCard({
 
 function Pairs({ items, columns }: { items: { name: string; value: string }[]; columns: number }) {
   return (
-    <dl className="vh-pairs" style={{ ["--columns" as string]: columns }}>
+    <dl className="ph-pairs" style={{ ["--columns" as string]: columns }}>
       {items.map(({ name, value }) => (
         <div key={name}>
           <dt>{name}</dt>
@@ -658,7 +616,7 @@ function CaloriesCard({ day, context }: { day: PublicDay; context: Context }) {
       ) : (
         <>
           {calories?.untrackedFoodDay ? (
-            <p className="vh-aside">Rhys was being lazy and didn't track his food.</p>
+            <p className="ph-aside">Rhys was being lazy and didn't track his food.</p>
           ) : (
             <>
               <Figure
@@ -670,7 +628,7 @@ function CaloriesCard({ day, context }: { day: PublicDay; context: Context }) {
                 unit="kcal eaten"
               />
               {progress === null ? null : (
-                <div className="vh-meter">
+                <div className="ph-meter">
                   <div style={{ width: `${progress * 100}%` }} />
                 </div>
               )}
@@ -739,11 +697,11 @@ function GithubCard({ day, context }: { day: PublicDay; context: Context }) {
 function RowText({ title, detail }: { title: string; detail: string }) {
   return (
     <>
-      <span className="vh-rowtext">
-        <span className="vh-rowtitle">{title}</span>
-        <span className="vh-rowdetail">{detail}</span>
+      <span className="ph-rowtext">
+        <span className="ph-rowtitle">{title}</span>
+        <span className="ph-rowdetail">{detail}</span>
       </span>
-      <ChevronRight aria-hidden="true" className="vh-chevron" />
+      <ChevronRight aria-hidden="true" className="ph-chevron" />
     </>
   );
 }
@@ -757,13 +715,13 @@ function TrainingCard({ day, unavailable }: { day: PublicDay; unavailable: Publi
   return (
     <Card title="Training" kind="training" icon={Activity}>
       {nothing && !noRuns && !noWorkouts ? (
-        <p className="vh-aside vh-quiet">No run or workout on this day.</p>
+        <p className="ph-aside ph-quiet">No run or workout on this day.</p>
       ) : (
-        <ul className="vh-rows">
+        <ul className="ph-rows">
           {day.runs.map((run) => (
             <li key={run.id}>
               <Link to="/runs/$id" params={{ id: run.id }}>
-                <span className="vh-badge">
+                <span className="ph-badge">
                   <Footprints aria-hidden="true" />
                 </span>
                 <RowText
@@ -778,7 +736,7 @@ function TrainingCard({ day, unavailable }: { day: PublicDay; unavailable: Publi
           {day.workouts.map((workout) => (
             <li key={workout.id}>
               <Link to="/workouts/$id" params={{ id: workout.id }}>
-                <span className="vh-badge">
+                <span className="ph-badge">
                   <Dumbbell aria-hidden="true" />
                 </span>
                 <RowText
@@ -794,7 +752,7 @@ function TrainingCard({ day, unavailable }: { day: PublicDay; unavailable: Publi
       )}
       {noRuns ? <Note>Runs can't be shown right now.</Note> : null}
       {noWorkouts ? <Note>Workouts can't be shown right now.</Note> : null}
-      <div className="vh-all">
+      <div className="ph-all">
         <Link to="/runs">All runs</Link>
         <Link to="/workouts">All workouts</Link>
       </div>
