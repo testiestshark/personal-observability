@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { formatLongDay, publicLog, type PublicSources } from "@/lib/public-site/public-days";
 
-import { PublicDayLog } from "./public-day-log";
+import { PublicHome } from "./public-home";
 
 type LinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & {
   to: string;
@@ -120,7 +120,7 @@ const SOURCES: PublicSources = {
 };
 
 function show(sources: PublicSources, wanted?: string) {
-  render(<PublicDayLog log={publicLog(sources)} wanted={wanted} />);
+  render(<PublicHome log={publicLog(sources)} reading={[]} wanted={wanted} />);
 }
 
 function card(name: string) {
@@ -134,7 +134,7 @@ function valueOf(region: HTMLElement, name: string) {
 
 const LAZY_LINE = /being lazy/i;
 
-describe("PublicDayLog", () => {
+describe("PublicHome", () => {
   it("shows the newest day when the URL names none", () => {
     show(SOURCES);
 
@@ -293,6 +293,43 @@ describe("PublicDayLog", () => {
     expect(card("Training")).not.toHaveTextContent(/no run or workout/i);
     // The rest of the day is still shown.
     expect(card("Sleep")).toHaveTextContent("7h 30m");
+  });
+
+  it("counts the runs, the workouts and the books being read on the section links", () => {
+    render(
+      <PublicHome
+        log={publicLog(SOURCES)}
+        reading={[{ title: "The Tin Lighthouse", author: "Ada Example", coverUrl: null }]}
+        wanted={undefined}
+      />,
+    );
+    const sections = within(screen.getByRole("navigation", { name: "Sections" }));
+
+    expect(sections.getByRole("link", { name: /^Runs/ })).toHaveTextContent("Runs 1 in 30 days");
+    expect(sections.getByRole("link", { name: /^Workouts/ })).toHaveTextContent(
+      "Workouts 1 in 30 days",
+    );
+    expect(sections.getByRole("link", { name: /^Reading/ })).toHaveTextContent(
+      "Reading 1 on the go",
+    );
+  });
+
+  it("leaves the count off a section link whose source could not be read", () => {
+    show({ ...SOURCES, runs: null });
+    const sections = within(screen.getByRole("navigation", { name: "Sections" }));
+
+    expect(sections.getByRole("link", { name: /^Runs/ })).toHaveTextContent(/^Runs$/);
+    expect(sections.getByRole("link", { name: /^Reading/ })).toHaveTextContent(/^Reading$/);
+  });
+
+  it("offers the way back to the latest day from an older one only", () => {
+    show(SOURCES, "2026-10-24");
+    expect(screen.getByRole("link", { name: "Latest" })).toHaveAttribute("href", "/");
+  });
+
+  it("has no link to the latest day on the latest day", () => {
+    show(SOURCES);
+    expect(screen.queryByRole("link", { name: "Latest" })).not.toBeInTheDocument();
   });
 
   it("says nothing is published when no source has a day", () => {
