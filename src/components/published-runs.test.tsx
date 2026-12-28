@@ -117,7 +117,7 @@ describe("PublishedRunView", () => {
 
   it("heads the page with the run's day and start time, and leads back to the list", () => {
     render(<PublishedRunView result={{ status: "found", run: RUN, lapsLoaded: true }} />);
-    const banner = within(screen.getByRole("banner"));
+    const banner = within(screen.getByRole("heading", { level: 1 }).closest("header")!);
     expect(banner.getByText(/00:30/)).toBeInTheDocument();
     expect(banner.getByRole("link", { name: "All runs" })).toBeInTheDocument();
     expect(banner.getByRole("button", { name: /light and dark/i })).toBeInTheDocument();

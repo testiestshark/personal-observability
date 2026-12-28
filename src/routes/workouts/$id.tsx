@@ -26,7 +26,16 @@ export const Route = createFileRoute("/workouts/$id")({
     links: publicPageLinks,
   }),
   component: PublicWorkout,
+  notFoundComponent: WorkoutNotFound,
 });
+
+function WorkoutNotFound() {
+  return (
+    <PublicPage back={{ to: "/workouts", label: "All workouts" }} title="Workout not found">
+      <p className="ph-note">There is no published workout here.</p>
+    </PublicPage>
+  );
+}
 
 /** One published workout, as the private page shows it but without the way into `/me`. */
 function PublicWorkout() {

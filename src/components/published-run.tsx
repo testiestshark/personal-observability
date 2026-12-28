@@ -26,7 +26,7 @@ export function PublishedRunView({
       title={header.title}
     >
       <GarminActivityMetrics activity={result.run} />
-      {!result.lapsLoaded && <p className="ph-note mt-6">Splits can't be shown right now.</p>}
+      {!result.lapsLoaded && <p className="ph-note pp-below">Splits can't be shown right now.</p>}
     </PublicPage>
   );
 }

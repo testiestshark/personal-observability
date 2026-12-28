@@ -102,6 +102,16 @@
   text-transform: uppercase;
 }
 
+/* A list row's figures wrap on a narrow phone; on the home page they are cut short. */
+.pp a.pp-item .ph-rowdetail {
+  white-space: normal;
+}
+
+/* A note under the cards, clear of their shadow. */
+.pp .pp-below {
+  margin-top: 1.5rem;
+}
+
 .pp-pages {
   display: flex;
   justify-content: space-between;
