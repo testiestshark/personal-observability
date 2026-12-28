@@ -12,9 +12,9 @@ import { getPublishedRuns } from "@/lib/public-site/published-runs.functions";
 import { getPublishedSteps } from "@/lib/public-site/published-steps.functions";
 import { getPublishedWorkouts } from "@/lib/public-site/published-workouts.functions";
 
-/** One of the three looks the home page is being tried in. */
-export type Look = 1 | 2 | 3;
-export type LookRoute = "/v/1" | "/v/2" | "/v/3";
+/** Look 0 is "Signal"; 1 to 3 are the variations on it being tried. */
+export type Look = 0 | 1 | 2 | 3;
+export type LookRoute = "/v/0" | "/v/1" | "/v/2" | "/v/3";
 
 export function lookSearch(search: Record<string, unknown>): { day?: string | undefined } {
   return { day: dayFromSearch(search["day"]) };
@@ -46,17 +46,13 @@ export async function loadLook() {
   return { log, reading };
 }
 
-const FONTS: Record<Look, string> = {
-  1: "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap",
-  2: "https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap",
-  3: "https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap",
-};
+const FONT = "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap";
 
 export function lookHead(look: Look, name: string, css: string) {
   return {
     meta: [{ title: `${look}. ${name}` }],
     links: [
-      { rel: "stylesheet", href: FONTS[look] },
+      { rel: "stylesheet", href: FONT },
       { rel: "stylesheet", href: css },
     ],
   };

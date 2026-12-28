@@ -1,7 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import {
   Activity,
+  ArrowUpRight,
   BookCheck,
+  BookOpen,
   ChevronLeft,
   ChevronRight,
   Dumbbell,
@@ -14,7 +16,7 @@ import {
   Scale,
   Wind,
 } from "lucide-react";
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type PointerEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import { BookCover } from "@/components/book-cover";
 import { ThemeSwitch } from "@/components/theme-switch";
@@ -65,9 +67,27 @@ type Context = {
   unavailable: PublicSource[];
 };
 
+/** A count for a section link, split so a look can show the number alone. */
+type Stat = { count: number; rest: string } | null;
+
+function trainingStat(log: PublicLog, source: "runs" | "workouts"): Stat {
+  if (log.days.length === 0 || log.unavailable.includes(source)) return null;
+  const count = log.days.reduce((sum, day) => sum + day[source].length, 0);
+  return { count, rest: `in ${log.days.length} days` };
+}
+
+/** Lets a look's backdrop follow the mouse: where the pointer is, measured from the header. */
+function trackPointer(event: PointerEvent<HTMLDivElement>) {
+  if (event.pointerType !== "mouse") return;
+  const box = event.currentTarget.getBoundingClientRect();
+  event.currentTarget.style.setProperty("--mx", `${event.clientX - box.left}px`);
+  event.currentTarget.style.setProperty("--my", `${event.clientY - box.top}px`);
+}
+
 /**
- * The public home page in one of three looks. The layout, the data and the words are the
- * home page's own; only the class names differ, so a stylesheet can restyle all of it.
+ * The public home page in the "Signal" look (0), or one of three variations on it. The
+ * layout, the data and the words are the home page's own; only the class names differ, so
+ * a stylesheet can restyle all of it.
  */
 export function LookHome({
   look,
@@ -82,22 +102,95 @@ export function LookHome({
   reading: CurrentBook[] | null;
   wanted: string | undefined;
 }) {
+  const selected = pickDay(log.days, wanted);
   return (
-    <main className={`vh vh-${look}`}>
-      <header className="vh-top vh-wrap">
-        <h1 className="vh-name">{SITE_NAME}</h1>
-        <div className="vh-tools">
-          <nav aria-label="Sections" className="vh-nav">
-            <Link to="/runs">Runs</Link>
-            <Link to="/workouts">Workouts</Link>
-            <Link to="/reading">Reading</Link>
-          </nav>
-          <ThemeSwitch />
+    <main className={`vh vh-s vh-${look}`}>
+      <div className="vh-head" onPointerMove={look === 1 ? trackPointer : undefined}>
+        <div aria-hidden="true" className="vh-backdrop">
+          {look === 3 && selected ? <Skyline days={log.days} selected={selected.day} /> : null}
         </div>
-      </header>
+        <header className="vh-top vh-wrap">
+          <h1 className="vh-name">{SITE_NAME}</h1>
+          <div className="vh-tools">
+            <nav aria-label="Sections" className="vh-nav">
+              <SectionLink
+                to="/runs"
+                name="Runs"
+                icon={Footprints}
+                stat={trainingStat(log, "runs")}
+              />
+              <SectionLink
+                to="/workouts"
+                name="Workouts"
+                icon={Dumbbell}
+                stat={trainingStat(log, "workouts")}
+              />
+              <SectionLink
+                to="/reading"
+                name="Reading"
+                icon={BookOpen}
+                stat={reading?.length ? { count: reading.length, rest: "on the go" } : null}
+              />
+            </nav>
+            <ThemeSwitch />
+          </div>
+        </header>
+      </div>
       <Reading books={reading} />
       <DayLog look={look} to={to} log={log} wanted={wanted} />
     </main>
+  );
+}
+
+/** A link to one of the site's sections. Look 0 shows only its name. */
+function SectionLink({
+  to,
+  name,
+  icon: Icon,
+  stat,
+}: {
+  to: "/runs" | "/workouts" | "/reading";
+  name: string;
+  icon: LucideIcon;
+  stat: Stat;
+}) {
+  return (
+    <Link to={to}>
+      <span className="vh-navicon">
+        <Icon aria-hidden="true" />
+      </span>
+      <span className="vh-navtext">
+        <span className="vh-navname">{name}</span>
+        {stat ? (
+          <span className="vh-navstat">
+            {" "}
+            <span className="vh-navcount">{stat.count}</span>
+            <span className="vh-navrest"> {stat.rest}</span>
+          </span>
+        ) : null}
+      </span>
+      <ArrowUpRight aria-hidden="true" className="vh-navarrow" />
+    </Link>
+  );
+}
+
+/** Look 3's backdrop: the steps of every day in the log as a skyline behind the name. */
+function Skyline({ days, selected }: { days: PublicDay[]; selected: string }) {
+  const oldestFirst = [...days].reverse();
+  const shares = barShares(
+    oldestFirst.map(({ steps }) => steps),
+    false,
+  );
+  return (
+    <div className="vh-sky">
+      {oldestFirst.map((day, position) => (
+        <span
+          key={day.day}
+          data-selected={day.day === selected || undefined}
+          style={{ height: `${(shares[position] ?? 0) * 100}%` }}
+        />
+      ))}
+    </div>
   );
 }
 
@@ -183,6 +276,11 @@ function DayLog({
             </h2>
           </div>
           <div className="vh-steps">
+            {look !== 0 && index > 0 ? (
+              <Link to={to} search={{ day: undefined }} resetScroll={false} className="vh-latest">
+                Latest
+              </Link>
+            ) : null}
             <Step context={context} day={older?.day} label="Earlier day" icon={ChevronLeft} />
             <Step context={context} day={newer?.day} label="Later day" icon={ChevronRight} />
           </div>
@@ -351,7 +449,7 @@ function Card({
   children,
 }: {
   title: string;
-  /** Names the card to the stylesheet: its place in the grid, and its colour in look 3. */
+  /** Names the card to the stylesheet: its place in the grid. */
   kind: string;
   icon: LucideIcon;
   children: ReactNode;
@@ -397,7 +495,7 @@ function Note({ children }: { children: ReactNode }) {
  * One value across every day of the log, oldest on the left, with the selected day
  * marked and the average drawn across. Decoration for a sighted reader: each column goes
  * to its day, which the strip already offers by keyboard, so the columns are kept out of
- * the tab order. Look 2 draws a reading as a line; everything else is bars.
+ * the tab order. Outside look 0, pointing at a column names its day and value below.
  */
 function Trend({
   context: { look, to, days, selected, newest },
@@ -420,26 +518,17 @@ function Trend({
   const scaled = barShares(usual === null ? values : [...values, usual], relative);
   const shares = scaled.slice(0, values.length);
   const usualShare = usual === null ? null : (scaled[values.length] ?? null);
-  const asLine = look === 2 && relative;
   const first = oldestFirst[0];
-
-  const points = shares.flatMap((share, position) =>
-    share === null
-      ? []
-      : [`${((position + 0.5) / shares.length) * 100},${(100 - share * 100).toFixed(1)}`],
-  );
+  const [pointed, setPointed] = useState<number | null>(null);
+  const pointedDay = pointed === null ? undefined : oldestFirst[pointed];
+  const pointedValue = pointed === null ? null : (values[pointed] ?? null);
 
   return (
-    <div aria-hidden="true" className="vh-chart" data-kind={asLine ? "line" : "bars"}>
-      <div className="vh-plot">
+    <div aria-hidden="true" className="vh-chart">
+      <div className="vh-plot" onMouseLeave={() => setPointed(null)}>
         {usualShare === null ? null : (
           <span className="vh-avg" style={{ bottom: `${usualShare * 100}%` }} />
         )}
-        {asLine && points.length > 1 ? (
-          <svg className="vh-line" viewBox="0 0 100 100" preserveAspectRatio="none">
-            <polyline points={points.join(" ")} vectorEffect="non-scaling-stroke" />
-          </svg>
-        ) : null}
         {oldestFirst.map((day, position) => {
           const value = values[position] ?? null;
           const share = shares[position] ?? null;
@@ -450,6 +539,7 @@ function Trend({
               search={searchFor(day.day, newest)}
               resetScroll={false}
               tabIndex={-1}
+              onMouseEnter={look === 0 ? undefined : () => setPointed(position)}
               title={`${formatShortDay(day.day)}: ${value === null ? "nothing recorded" : format(value)}`}
               className="vh-col"
               data-selected={day.day === selected || undefined}
@@ -465,7 +555,14 @@ function Trend({
       </div>
       <div className="vh-axis">
         <span>{first ? formatShortDay(first.day) : null}</span>
-        {caption ? <span>{caption}</span> : null}
+        {pointedDay ? (
+          <span className="vh-readout">
+            {formatShortDay(pointedDay.day)} ·{" "}
+            {pointedValue === null ? "nothing recorded" : format(pointedValue)}
+          </span>
+        ) : caption ? (
+          <span>{caption}</span>
+        ) : null}
         <span>{formatShortDay(newest)}</span>
       </div>
     </div>

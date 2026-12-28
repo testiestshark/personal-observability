@@ -5,11 +5,11 @@ import { loadLook, lookHead, lookSearch } from "@/lib/variations/load";
 
 import css from "./-looks.css?url";
 
-/** The home page in look 3, "Track". Dev server only. */
+/** The home page in variation 3, "Skyline". Dev server only. */
 export const Route = createFileRoute("/v/3")({
   validateSearch: lookSearch,
   loader: () => loadLook(),
-  head: () => lookHead(3, "Track", css),
+  head: () => lookHead(3, "Skyline", css),
   component: Page,
 });
 

@@ -6,7 +6,7 @@ const PUBLIC_SITE_PATHS: ReadonlySet<string> = new Set(["/", "/reading", "/runs"
 const PUBLIC_RECORD_PATH = /^\/(runs|workouts)\/[^/]+$/;
 
 // The redesign variations at /v: dev server only, and compiled out of a production build.
-const VARIATION_PATH = /^\/v(\/[123]?)?$/;
+const VARIATION_PATH = /^\/v(\/[0-3]?)?$/;
 
 function isPublicSitePath(pathname: string): boolean {
   return (

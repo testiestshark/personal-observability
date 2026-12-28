@@ -5,11 +5,11 @@ import { loadLook, lookHead, lookSearch } from "@/lib/variations/load";
 
 import css from "./-looks.css?url";
 
-/** The home page in look 1, "Signal". Dev server only. */
+/** The home page in variation 1, "Grid". Dev server only. */
 export const Route = createFileRoute("/v/1")({
   validateSearch: lookSearch,
   loader: () => loadLook(),
-  head: () => lookHead(1, "Signal", css),
+  head: () => lookHead(1, "Grid", css),
   component: Page,
 });
 
