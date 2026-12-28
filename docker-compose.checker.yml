@@ -13,6 +13,7 @@ services:
       PERSONAL_OBSERVABILITY_APP_PASSWORD: "12345678"
       NTFY_TOPIC: ${NTFY_TOPIC:-}
       CHECKER_PING_URL: ${CHECKER_PING_URL:-}
+      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-}
     volumes:
       - ./.checker:/data
     extra_hosts:

@@ -10,3 +10,12 @@ export function publicPageHeaders(loaded: boolean): Record<string, string> {
     "Cache-Control": loaded ? `public, max-age=${PUBLIC_PAGE_MAX_AGE_SECONDS}` : "no-store",
   };
 }
+
+/**
+ * The home page's headers. They also say whether its published data could be read, which
+ * the page itself says in words, so that the checker need not read those. A day with no
+ * records was still read. `scripts/checker/checker.py` looks for this name and value.
+ */
+export function homePageHeaders(loaded: boolean): Record<string, string> {
+  return { ...publicPageHeaders(loaded), "X-Published-Data": loaded ? "read" : "unavailable" };
+}
