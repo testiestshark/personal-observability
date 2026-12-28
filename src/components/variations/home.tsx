@@ -76,7 +76,7 @@ function trainingStat(log: PublicLog, source: "runs" | "workouts"): Stat {
   return { count, rest: `in ${log.days.length} days` };
 }
 
-/** Lets a look's backdrop follow the mouse: where the pointer is, measured from the header. */
+/** Lets a look's backdrop follow the mouse: where the pointer is, measured from the element. */
 function trackPointer(event: PointerEvent<HTMLDivElement>) {
   if (event.pointerType !== "mouse") return;
   const box = event.currentTarget.getBoundingClientRect();
@@ -85,7 +85,7 @@ function trackPointer(event: PointerEvent<HTMLDivElement>) {
 }
 
 /**
- * The public home page in the "Signal" look (0), or one of three variations on it. The
+ * The public home page in the "Signal" look (0), or one of the variations on it. The
  * layout, the data and the words are the home page's own; only the class names differ, so
  * a stylesheet can restyle all of it.
  */
@@ -104,8 +104,8 @@ export function LookHome({
 }) {
   const selected = pickDay(log.days, wanted);
   return (
-    <main className={`vh vh-s vh-${look}`}>
-      <div className="vh-head" onPointerMove={look === 1 ? trackPointer : undefined}>
+    <main className={`vh vh-s vh-${look}${look === 0 ? "" : " vh-v"}`}>
+      <div className="vh-head" onPointerMove={look === 1 || look === 4 ? trackPointer : undefined}>
         <div aria-hidden="true" className="vh-backdrop">
           {look === 3 && selected ? <Skyline days={log.days} selected={selected.day} /> : null}
         </div>
@@ -174,7 +174,8 @@ function SectionLink({
   );
 }
 
-/** Look 3's backdrop: the steps of every day in the log as a skyline behind the name. */
+/** The steps of every day in the log as a skyline: behind the name in look 3, and along
+ * the top edge of the day log in look 5. */
 function Skyline({ days, selected }: { days: PublicDay[]; selected: string }) {
   const oldestFirst = [...days].reverse();
   const shares = barShares(
@@ -261,7 +262,10 @@ function DayLog({
   };
 
   return (
-    <>
+    <div className="vh-log" onPointerMove={look === 4 ? trackPointer : undefined}>
+      <div aria-hidden="true" className="vh-logdrop">
+        {look === 5 ? <Skyline days={days} selected={selected.day} /> : null}
+      </div>
       <Strip context={context} />
       <div className="vh-wrap">
         <div className="vh-dayhead">
@@ -335,7 +339,7 @@ function DayLog({
           <GithubCard day={selected} context={context} />
         </div>
       </div>
-    </>
+    </div>
   );
 }
 

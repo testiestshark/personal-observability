@@ -1,5 +1,5 @@
 /*
- * The home page in the "Signal" look, and three variations on it. The markup is one
+ * The home page in the "Signal" look, and five variations on it. The markup is one
  * component (components/variations/home). This file is the layout, then Signal's colours
  * and type, then what each variation changes: its backdrop, its section links and how its
  * buttons respond. Colours use light-dark(), which follows the site's own light and dark
@@ -54,6 +54,18 @@
 
 /* Sits behind the header, above the page's own background. Empty in look 0. */
 .vh-backdrop {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* The day log has a backdrop of its own in looks 4 and 5. */
+.vh-log {
+  position: relative;
+}
+
+.vh-logdrop {
   position: absolute;
   z-index: -1;
   inset: 0;
@@ -767,39 +779,29 @@
 
 /*
  * ---------- The variations ----------
- * On a phone all three put the name and the light and dark switch on one row, and the
+ * On a phone they all put the name and the light and dark switch on one row, and the
  * section links on a row of their own below.
  */
 
-.vh-1 .vh-top,
-.vh-2 .vh-top,
-.vh-3 .vh-top {
+.vh-v .vh-top {
   display: grid;
   grid-template-areas: "name theme" "nav nav";
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
-.vh-1 .vh-tools,
-.vh-2 .vh-tools,
-.vh-3 .vh-tools {
+.vh-v .vh-tools {
   display: contents;
 }
 
-.vh-1 .vh-name,
-.vh-2 .vh-name,
-.vh-3 .vh-name {
+.vh-v .vh-name {
   grid-area: name;
 }
 
-.vh-1 .vh-nav,
-.vh-2 .vh-nav,
-.vh-3 .vh-nav {
+.vh-v .vh-nav {
   grid-area: nav;
 }
 
-.vh-1 .vh-tools > button,
-.vh-2 .vh-tools > button,
-.vh-3 .vh-tools > button {
+.vh-v .vh-tools > button {
   grid-area: theme;
   align-self: start;
 }
@@ -991,7 +993,9 @@
 
 /* ---------- 2. Contour: map lines, one segmented bar, buttons that press ---------- */
 
-.vh-2 {
+.vh-2,
+.vh-4,
+.vh-5 {
   --ink: color-mix(in oklch, var(--foreground) 82%, transparent);
 }
 
@@ -1085,10 +1089,10 @@
 }
 
 /* Every button is a key: it sits proud of the page, lifts under the mouse and goes down. */
-.vh-2 a.vh-step,
-.vh-2 .vh-latest,
-.vh-2 .vh-all a,
-.vh-2 .vh-tools > button {
+:is(.vh-2, .vh-4, .vh-5) a.vh-step,
+:is(.vh-2, .vh-4, .vh-5) .vh-latest,
+:is(.vh-2, .vh-4, .vh-5) .vh-all a,
+:is(.vh-2, .vh-4, .vh-5) .vh-tools > button {
   border-color: var(--ink);
   background: var(--card);
   box-shadow: 2px 2px 0 var(--ink);
@@ -1097,19 +1101,19 @@
     box-shadow 0.1s;
 }
 
-.vh-2 a.vh-step:hover,
-.vh-2 .vh-latest:hover,
-.vh-2 .vh-all a:hover,
-.vh-2 .vh-tools > button:hover {
+:is(.vh-2, .vh-4, .vh-5) a.vh-step:hover,
+:is(.vh-2, .vh-4, .vh-5) .vh-latest:hover,
+:is(.vh-2, .vh-4, .vh-5) .vh-all a:hover,
+:is(.vh-2, .vh-4, .vh-5) .vh-tools > button:hover {
   background: var(--card);
   box-shadow: 4px 4px 0 var(--primary);
   transform: translate(-2px, -2px);
 }
 
-.vh-2 a.vh-step:active,
-.vh-2 .vh-latest:active,
-.vh-2 .vh-all a:active,
-.vh-2 .vh-tools > button:active {
+:is(.vh-2, .vh-4, .vh-5) a.vh-step:active,
+:is(.vh-2, .vh-4, .vh-5) .vh-latest:active,
+:is(.vh-2, .vh-4, .vh-5) .vh-all a:active,
+:is(.vh-2, .vh-4, .vh-5) .vh-tools > button:active {
   box-shadow: 0 0 0 var(--ink);
   transform: translate(2px, 2px);
 }
@@ -1305,5 +1309,448 @@
 
   .vh-3 .vh-tools > button {
     justify-self: end;
+  }
+}
+
+/*
+ * ---------- 4 and 5: Contour, with the others folded in ----------
+ * Both keep Contour's lines behind the header and its buttons that press. Both also put
+ * the day log on a band of its own colour that runs to the foot of the page.
+ */
+
+:is(.vh-4, .vh-5) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+
+:is(.vh-4, .vh-5) .vh-backdrop::before {
+  position: absolute;
+  inset: 0 0 -10rem;
+  background: var(--foreground);
+  content: "";
+  mask-image: url("./-contours.svg"), linear-gradient(to bottom, #000 30%, transparent);
+  mask-composite: intersect;
+  mask-position: center top;
+  mask-repeat: no-repeat;
+  mask-size:
+    max(100%, 90rem) auto,
+    100% 100%;
+  opacity: 0.32;
+}
+
+:is(.vh-4, .vh-5) .vh-log {
+  flex: 1;
+  isolation: isolate;
+  padding-bottom: 5rem;
+  background: var(--band);
+}
+
+:is(.vh-4, .vh-5) .vh-strip {
+  background: var(--band);
+}
+
+/* ---------- 4. Survey: lines and dots that light up, everything raised off the sheet ---------- */
+
+.vh-4 {
+  --band: light-dark(oklch(0.935 0.006 85), oklch(0.105 0.003 85));
+}
+
+/* The same lines in orange, shown only around the pointer, or a fixed spot without one. */
+.vh-4 .vh-backdrop::after {
+  position: absolute;
+  inset: 0 0 -10rem;
+  background: var(--primary);
+  content: "";
+  mask-image:
+    url("./-contours.svg"),
+    radial-gradient(circle 15rem at var(--mx, 78%) var(--my, 5rem), #000, transparent);
+  mask-composite: intersect;
+  mask-position: center top;
+  mask-repeat: no-repeat;
+  mask-size:
+    max(100%, 90rem) auto,
+    100% 100%;
+}
+
+.vh-4 .vh-nav {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+}
+
+.vh-4 .vh-nav a {
+  display: grid;
+  align-items: center;
+  padding: 0.75rem;
+  border-color: var(--ink);
+  border-radius: var(--card-radius);
+  background: var(--card);
+  box-shadow: 3px 3px 0 var(--ink);
+  grid-template-areas: "icon count" "name name" "rest rest";
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.5rem;
+  transition:
+    transform 0.12s,
+    box-shadow 0.12s;
+}
+
+.vh-4 .vh-nav a:hover {
+  background: var(--card);
+  box-shadow: 5px 5px 0 var(--primary);
+  transform: translate(-2px, -2px);
+}
+
+.vh-4 .vh-nav a:active {
+  box-shadow: 0 0 0 var(--ink);
+  transform: translate(3px, 3px);
+}
+
+/* The count stands on its own in the tile, so its wrappers step aside. */
+.vh-4 .vh-navtext,
+.vh-4 .vh-navstat {
+  display: contents;
+}
+
+.vh-4 .vh-navicon {
+  display: flex;
+  width: 2.25rem;
+  height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.5rem;
+  background: var(--muted);
+  grid-area: icon;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+
+.vh-4 .vh-nav a:hover .vh-navicon {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.vh-4 .vh-navcount {
+  font-size: 1.75rem;
+  font-weight: 600;
+  grid-area: count;
+  justify-self: end;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+
+.vh-4 .vh-navname {
+  margin-top: 0.75rem;
+  font-size: 1rem;
+  font-weight: 600;
+  grid-area: name;
+  letter-spacing: -0.02em;
+}
+
+.vh-4 .vh-navrest {
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 400;
+  grid-area: rest;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The sheet under the day: dots, and orange ones around the pointer. */
+.vh-4 .vh-log {
+  border-top: 1px solid var(--ink);
+}
+
+.vh-4 .vh-strip {
+  border-top: 0;
+  border-bottom-color: var(--ink);
+}
+
+.vh-4 .vh-logdrop {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in oklch, var(--foreground) 24%, transparent) 1px,
+    transparent 1.6px
+  );
+  background-position: center top;
+  background-size: 22px 22px;
+}
+
+.vh-4 .vh-logdrop::after {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle, var(--primary) 1.6px, transparent 2.2px);
+  background-position: center top;
+  background-size: 22px 22px;
+  content: "";
+  mask-image: radial-gradient(circle 13rem at var(--mx, 85%) var(--my, 9rem), #000, transparent);
+}
+
+.vh-4 .vh-card {
+  border-color: var(--ink);
+  box-shadow: 4px 4px 0 color-mix(in oklch, var(--foreground) 50%, transparent);
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
+}
+
+@media (hover: hover) {
+  .vh-4 .vh-card:hover {
+    box-shadow: 6px 6px 0 var(--primary);
+    transform: translate(-2px, -2px);
+  }
+}
+
+@media (min-width: 40rem) {
+  .vh-4 .vh-top {
+    row-gap: 2rem;
+  }
+
+  .vh-4 .vh-nav a {
+    padding: 1rem 1.125rem;
+    grid-template-areas: "icon name count" "icon rest count";
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 0.875rem;
+  }
+
+  .vh-4 .vh-navicon {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .vh-4 .vh-navname {
+    align-self: end;
+    margin-top: 0;
+    font-size: 1.125rem;
+  }
+
+  .vh-4 .vh-navrest {
+    align-self: start;
+    font-size: 0.8125rem;
+  }
+
+  .vh-4 .vh-navcount {
+    font-size: 2.25rem;
+  }
+}
+
+/* ---------- 5. Relief: a darker band for the day, with the month's steps as its skyline ---------- */
+
+.vh-5 {
+  --band: light-dark(oklch(0.89 0.009 85), oklch(0.205 0.004 85));
+}
+
+.vh-5 .vh-nav {
+  overflow: hidden;
+  align-items: stretch;
+  gap: 0;
+  border: 1px solid var(--ink);
+  border-radius: 0.625rem;
+  background: var(--card);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.vh-5 .vh-nav a {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  align-items: start;
+  padding: 0.75rem 0.75rem 0.875rem;
+  border: 0;
+  border-radius: 0;
+  /* An orange foot on each segment, which rises to fill it. */
+  background: linear-gradient(var(--primary), var(--primary)) no-repeat bottom / 100% 3px;
+  grid-template-areas: "text arrow";
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 0.5rem;
+  transition:
+    background-size 0.2s,
+    color 0.2s;
+}
+
+.vh-5 .vh-nav a + a {
+  border-left: 1px solid var(--ink);
+}
+
+.vh-5 .vh-nav a:hover {
+  background-size: 100% 100%;
+  color: var(--primary-foreground);
+}
+
+.vh-5 .vh-nav a:focus-visible {
+  outline-offset: -4px;
+}
+
+.vh-5 .vh-navicon {
+  color: var(--primary);
+  grid-area: icon;
+  transition: color 0.2s;
+}
+
+.vh-5 .vh-navtext {
+  min-width: 0;
+  grid-area: text;
+}
+
+.vh-5 .vh-navname {
+  display: block;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.vh-5 .vh-navstat {
+  display: block;
+  overflow: hidden;
+  margin-top: 0.125rem;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 0.2s;
+}
+
+.vh-5 .vh-navarrow {
+  display: none;
+  color: var(--muted-foreground);
+  grid-area: arrow;
+  transition:
+    transform 0.2s,
+    color 0.2s;
+}
+
+.vh-5 .vh-nav a:hover :is(.vh-navicon, .vh-navstat, .vh-navarrow) {
+  color: inherit;
+}
+
+.vh-5 .vh-nav a:hover .vh-navarrow {
+  transform: translate(2px, -2px);
+}
+
+/* Room above the band for its skyline to stand in. */
+.vh-5 .vh-reading {
+  padding-bottom: 6.5rem;
+}
+
+.vh-5 .vh-sky {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: 5rem;
+  padding-top: 0;
+}
+
+.vh-5 .vh-sky span,
+.vh-5 .vh-sky span[data-selected] {
+  border-top: 0;
+  background: var(--band);
+}
+
+.vh-5 .vh-sky span[data-selected] {
+  background: var(--primary);
+}
+
+.vh-5 .vh-logdrop::before {
+  position: absolute;
+  inset: 0;
+  background: var(--foreground);
+  content: "";
+  mask-image: url("./-contours.svg"), linear-gradient(to bottom, #000, transparent 60rem);
+  mask-composite: intersect;
+  mask-position: center top;
+  mask-repeat: no-repeat;
+  mask-size:
+    max(100%, 90rem) auto,
+    100% 100%;
+  opacity: 0.16;
+  transform: scaleX(-1);
+}
+
+.vh-5 .vh-strip {
+  border-top: 0;
+  border-bottom-color: color-mix(in oklch, var(--foreground) 22%, transparent);
+}
+
+/* Orange small print is too faint on the band. */
+.vh-5 .vh-eyebrow {
+  color: var(--foreground);
+}
+
+/* Cards are sunk into the band: the page's own colour, with an orange tab that draws across. */
+.vh-5 .vh-card {
+  position: relative;
+  overflow: hidden;
+  border-color: transparent;
+  background: var(--background);
+}
+
+.vh-5 .vh-card::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 2.5rem;
+  height: 3px;
+  background: var(--primary);
+  content: "";
+  transition: width 0.3s;
+}
+
+@media (hover: hover) {
+  .vh-5 .vh-card:hover::before {
+    width: 100%;
+  }
+}
+
+.vh-5 .vh-rows a {
+  transition: padding-left 0.15s;
+}
+
+.vh-5 .vh-rows a:hover {
+  padding-left: 0.375rem;
+}
+
+@media (min-width: 40rem) {
+  .vh-5 .vh-top {
+    row-gap: 2rem;
+  }
+
+  .vh-5 .vh-nav {
+    max-width: 44rem;
+  }
+
+  .vh-5 .vh-nav a {
+    padding: 0.875rem 1.125rem 1rem;
+    grid-template-areas: "icon text arrow";
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 0.75rem;
+  }
+
+  .vh-5 .vh-navicon {
+    display: flex;
+    margin-top: 0.1875rem;
+  }
+
+  .vh-5 .vh-navarrow {
+    display: block;
+  }
+
+  .vh-5 .vh-navname {
+    font-size: 1.125rem;
+  }
+
+  .vh-5 .vh-navstat {
+    font-size: 0.8125rem;
+  }
+
+  .vh-5 .vh-sky {
+    height: 6rem;
+  }
+
+  .vh-5 .vh-reading {
+    padding-bottom: 8rem;
   }
 }

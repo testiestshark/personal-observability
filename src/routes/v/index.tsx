@@ -11,6 +11,16 @@ export const Route = createFileRoute("/v/")({
 
 const LOOKS = [
   {
+    to: "/v/4",
+    name: "4. Survey",
+    note: "Contour and Grid together: lines that light up under the mouse, the sections as raised tiles, and the day's cards raised over a dotted sheet.",
+  },
+  {
+    to: "/v/5",
+    name: "5. Relief",
+    note: "All three together: contour lines, a segmented bar, and the day's figures on a darker band whose top edge is the month's steps.",
+  },
+  {
     to: "/v/1",
     name: "1. Grid",
     note: "Dotted backdrop that lights up under the mouse; the sections as three tiles.",
@@ -25,7 +35,7 @@ const LOOKS = [
     name: "3. Skyline",
     note: "The month's steps drawn behind the name; the sections as a numbered list.",
   },
-  { to: "/v/0", name: "0. Signal", note: "The look these three start from, unchanged." },
+  { to: "/v/0", name: "0. Signal", note: "The look the others start from, unchanged." },
 ] as const;
 
 function VariationIndex() {
