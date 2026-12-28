@@ -14,10 +14,13 @@ from urllib.parse import parse_qs, urlsplit
 
 import checker
 from checker import (
+    Backup,
+    BackupFolder,
     Check,
     CheckerError,
     Problem,
     StateFile,
+    backup_check,
     broken_sources,
     expiring_tokens,
     missing_fields,
@@ -33,6 +36,19 @@ PASSWORD = "invented-password-31"
 MORNING = datetime(2026, 12, 28, 8, 2, tzinfo=timezone.utc)
 HOUR = timedelta(hours=1)
 DAY = timedelta(days=1)
+MESSAGE = "-----BEGIN PGP MESSAGE-----\n\ninvented+ciphertext\n=abcd\n-----END PGP MESSAGE-----\n"
+
+
+def counts(**rows):
+    """Row counts as the database gives them, with some of every table."""
+    return {
+        "weight_entries": 100,
+        "unpublished_days": 2,
+        "daily_nutrition": 30,
+        "books": 40,
+        "read_throughs": 20,
+        **rows,
+    }
 
 
 def runs(now=MORNING, **ages):
@@ -373,6 +389,19 @@ class RunTests(unittest.TestCase):
             self.run_at(MORNING + hour * HOUR)
         self.assertEqual(self.pings, 0)
 
+    def test_a_problem_can_say_how_it_cleared(self) -> None:
+        self.found = [Problem("rows", "Backup", "fewer", "no fewer than before")]
+        self.run_at(MORNING)
+        self.breaks()
+        self.run_at(MORNING + DAY)
+        self.assertEqual(self.sent, ["Backup: fewer", "Backup: no fewer than before"])
+
+    def test_a_problem_remembered_by_an_older_version_still_clears(self) -> None:
+        told = {"source/garmin": {"name": "Garmin", "last_sent_on": "2026-12-27"}}
+        self.path.write_text(json.dumps({"morning_done_on": "2026-12-27", "problems": told}))
+        self.run_at(MORNING)
+        self.assertEqual(self.sent, ["Garmin: working again"])
+
     def test_a_check_that_fails_stops_the_ping_but_not_the_other_checks(self) -> None:
         def fails():
             raise ValueError("a check broke")
@@ -407,6 +436,157 @@ class RunTests(unittest.TestCase):
         self.assertEqual(self.pings, 0)
 
 
+class BackupTests(unittest.TestCase):
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / "backups"
+        self.folder = BackupFolder(self.path)
+        self.rows = counts()
+        self.fails = False
+        self.tries = 0
+        self.output = ""
+
+    def make(self, day: date) -> Backup:
+        self.tries += 1
+        if self.fails:
+            raise CheckerError("no answer")
+        return Backup(day, MESSAGE, self.rows)
+
+    def morning(self, day: int) -> list[Problem]:
+        """The backup check `day` days after the first morning."""
+        output = io.StringIO()
+        with redirect_stdout(output), redirect_stderr(output):
+            found = backup_check(self.make, self.folder, MORNING + day * DAY).find()
+        self.output = output.getvalue()
+        return found
+
+    def ages(self) -> list[int]:
+        return [(day - MORNING.date()).days for day in self.folder.days()]
+
+    def test_one_is_made_at_once_and_then_every_7_days(self) -> None:
+        for day in range(22):
+            self.assertEqual(self.morning(day), [])
+        self.assertEqual(self.ages(), [0, 7, 14, 21])
+        self.assertEqual(self.tries, 4)
+
+    def test_a_second_check_on_the_same_day_does_not_make_another(self) -> None:
+        self.morning(0)
+        self.morning(0)
+        self.assertEqual(self.tries, 1)
+
+    def test_the_week_is_counted_in_local_days(self) -> None:
+        # 00:30 BST is still the day before in UTC.
+        first = datetime(2027, 6, 1, 0, 30, tzinfo=checker.LONDON)
+        with redirect_stdout(io.StringIO()):
+            backup_check(self.make, self.folder, first).find()
+        self.assertEqual(self.folder.days(), [date(2027, 6, 1)])
+
+    def test_a_failed_one_is_tried_again_the_next_day_and_the_week_starts_from_there(self) -> None:
+        self.morning(0)
+        self.fails = True
+        self.assertEqual(self.morning(7), [])
+        self.assertIn("no answer", self.output)
+        self.fails = False
+        self.assertEqual(self.morning(8), [])
+        self.morning(14)
+        self.morning(15)
+        self.assertEqual(self.ages(), [0, 8, 15])
+
+    def test_a_message_once_the_newest_is_over_8_days_old(self) -> None:
+        self.morning(0)
+        self.fails = True
+        self.assertEqual(self.morning(8), [])
+        self.assertEqual(self.morning(9), [Problem("age", "Backup", "the newest is 9 days old")])
+        self.fails = False
+        self.assertEqual(self.morning(10), [])
+
+    def test_a_message_when_none_has_ever_been_made(self) -> None:
+        self.fails = True
+        self.assertEqual(self.morning(0), [Problem("age", "Backup", "none has been made yet")])
+
+    def test_the_newest_52_are_kept(self) -> None:
+        for week in range(54):
+            self.morning(week * 7)
+        self.assertEqual(self.ages(), [week * 7 for week in range(2, 54)])
+
+    def test_a_partly_written_file_is_not_a_backup(self) -> None:
+        self.morning(0)
+        with patch.object(checker.os, "fsync", side_effect=OSError("disk full")):
+            self.assertEqual(self.morning(7), [])
+        self.assertIn("backup failed", self.output)
+        self.assertEqual(self.ages(), [0])
+        self.morning(8)
+        self.assertEqual(self.ages(), [0, 8])
+        self.assertEqual(len(list(self.path.iterdir())), 2)
+
+    def test_the_file_is_the_message_with_the_counts_as_a_comment(self) -> None:
+        self.morning(0)
+        [file] = self.path.iterdir()
+        self.assertEqual(file.name, "backup-2026-12-28.asc")
+        begin, comment, *rest = file.read_text().splitlines()
+        self.assertEqual("\n".join([begin, *rest, ""]), MESSAGE)
+        self.assertTrue(comment.startswith("Comment: "))
+        self.assertEqual(self.folder.rows(MORNING.date()), self.rows)
+
+    def problems_after(self, before, after) -> list[Problem]:
+        self.setUp()
+        self.rows = before
+        self.assertEqual(self.morning(0), [])
+        self.rows = after
+        return self.morning(7)
+
+    def test_a_message_for_each_table_that_had_rows_and_is_empty(self) -> None:
+        for table, name in checker.BACKUP_TABLES.items():
+            with self.subTest(table=table):
+                [problem] = self.problems_after(counts(), counts(**{table: 0}))
+                self.assertEqual(problem.name, f"Backup of {name}")
+                self.assertIn("none left", problem.detail)
+                self.assertEqual(self.problems_after(counts(**{table: 0}), counts(**{table: 0})), [])
+
+    def test_an_empty_table_is_reported_until_its_rows_are_back(self) -> None:
+        self.problems_after(counts(), counts(weight_entries=0))
+        for day in range(8, 28):
+            self.assertEqual([p.id for p in self.morning(day)], ["weight_entries"], day)
+        self.rows = counts()
+        self.assertEqual(self.morning(28), [])
+
+    def test_no_unpublished_days_is_reported_only_until_the_next_backup(self) -> None:
+        # The owner may have published them all again.
+        [problem] = self.problems_after(counts(), counts(unpublished_days=0))
+        self.assertEqual(problem.id, "unpublished_days")
+        self.assertEqual(self.morning(14), [])
+
+    def test_a_table_the_database_no_longer_sends_counts_as_empty(self) -> None:
+        [problem] = self.problems_after(counts(extra=1), counts())
+        self.assertEqual(problem.name, "Backup of extra")
+
+    def test_a_message_when_weigh_ins_drop_by_more_than_10_percent(self) -> None:
+        for before, after, is_problem in ((100, 90, False), (100, 89, True), (9, 8, True)):
+            with self.subTest(before=before, after=after):
+                found = self.problems_after(
+                    counts(weight_entries=before), counts(weight_entries=after)
+                )
+                self.assertEqual([p.id for p in found], ["weight_entries"] * is_problem)
+                # Counts are personal.
+                self.assertFalse(any(str(after) in p.detail for p in found))
+        self.assertEqual(self.problems_after(counts(books=40), counts(books=10)), [])
+
+    def test_a_drop_is_reported_until_the_next_backup_and_does_not_say_it_is_working(self) -> None:
+        self.problems_after(counts(), counts(weight_entries=50))
+        for day in range(8, 14):
+            [problem] = self.morning(day)
+        self.assertNotIn("working", problem.cleared)
+        self.assertEqual(self.morning(14), [])
+
+    def test_a_damaged_backup_is_an_error_and_not_a_clean_result(self) -> None:
+        self.morning(0)
+        self.morning(7)
+        (self.path / "backup-2027-01-04.asc").write_text("")
+        with self.assertRaisesRegex(CheckerError, "2027-01-04"):
+            self.morning(8)
+
+
 class Response(io.BytesIO):
     status = 200
 
@@ -435,6 +615,7 @@ class CommandTests(unittest.TestCase):
         self.requests: list = []
         self.ntfy = lambda: Response(b'{"event":"message"}')
         self.pinged = lambda: Response(b"OK")
+        self.backup = lambda: Response(json.dumps({"backup": MESSAGE, "rows": counts()}).encode())
 
     def urlopen(self, request, timeout):
         self.requests.append(request)
@@ -445,6 +626,10 @@ class CommandTests(unittest.TestCase):
             return self.pinged()
         if url.path == "/auth/v1/token":
             return Response(b'{"access_token":"token"}')
+        if url.path == "/rest/v1/rpc/create_backup":
+            self.assertEqual(request.get_method(), "POST")
+            return self.backup()
+        self.assertEqual(request.get_method(), "GET")
         table = url.path.removeprefix("/rest/v1/")
         answer = self.tables[table]
         if isinstance(answer, Exception):
@@ -483,9 +668,9 @@ class CommandTests(unittest.TestCase):
         self.tables["sync_runs"] = runs(garmin=30 * HOUR)
         code, _ = self.command()
         self.assertEqual(code, 0)
-        # One sign-in, then one read for each of the three checks.
+        # One sign-in, then one request for each of the four checks.
         supabase = [r for r in self.requests if urlsplit(r.full_url).hostname == "127.0.0.1"]
-        self.assertEqual(len(supabase), 4)
+        self.assertEqual(len(supabase), 5)
         for request in supabase[1:]:
             self.assertEqual(request.get_header("Authorization"), "Bearer token")
         self.assertEqual(self.hosts()[-1], "ping.example.com")
@@ -534,6 +719,42 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(self.command()[0], 1)
         self.assertEqual(len(self.messages()), 2)
         self.assertNotIn("ping.example.com", self.hosts())
+
+    def backups(self):
+        return list((Path(self.env["CHECKER_STATE_FILE"]).parent / "backups").glob("*.asc"))
+
+    def test_a_run_stores_the_backup_beside_the_state_file(self) -> None:
+        self.assertEqual(self.command()[0], 0)
+        self.assertEqual([file.name for file in self.backups()], ["backup-2026-12-28.asc"])
+        self.assertEqual(self.messages(), [])
+
+    def test_a_backup_that_fails_does_not_stop_the_ping(self) -> None:
+        def refused():
+            raise HTTPError("", 400, "", Message(), io.BytesIO(b"no backup key is set"))
+
+        self.backup = refused
+        code, output = self.command()
+        self.assertEqual(code, 0)
+        self.assertIn("The weekly backup failed", output)
+        self.assertIn("ping.example.com", self.hosts())
+        self.assertEqual([m["message"] for m in self.messages()], ["Backup: none has been made yet"])
+
+    def test_an_answer_that_is_not_a_whole_encrypted_message_is_not_stored(self) -> None:
+        for answer in (
+            None,
+            [],
+            {},
+            {"backup": MESSAGE},
+            {"backup": MESSAGE, "rows": {}},
+            {"backup": MESSAGE, "rows": counts(books=None)},
+            {"backup": MESSAGE[:-10], "rows": counts()},
+            {"backup": '{"weight_entries": []}', "rows": counts()},
+        ):
+            with self.subTest(answer=answer):
+                self.setUp()
+                self.backup = lambda: Response(json.dumps(answer).encode())
+                self.assertIn("did not answer with a backup", self.command()[1])
+                self.assertEqual(self.backups(), [])
 
     def test_failures_never_print_a_secret(self) -> None:
         def raises(error):

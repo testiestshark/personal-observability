@@ -14,7 +14,7 @@ sync_runs, daily_health_metrics, github_accounts
 ```
 
 The code is `scripts/checker/checker.py`, standard library only. It signs in as the owner, so Row
-Level Security applies to what it reads.
+Level Security applies to what it reads. The backup is the exception: see [BACKUP.md](../BACKUP.md).
 
 ## What it checks
 
@@ -23,6 +23,7 @@ Level Security applies to what it reads.
 | Broken source         | Garmin, Hevy, GitHub or Goodreads has had no good **Worker run** for 24 hours or more, or has never had one                                                                                          | Each morning |
 | Missing Garmin field  | Steps, resting heart rate, sleep or **Calories expended** is empty on each of the last 3 ended **Local days**, and was present on most (8 or more) of the 14 before; then until it has a value again | Each morning |
 | GitHub token expiring | A **GitHub account**'s token expires within 7 days, or has expired                                                                                                                                   | Each morning |
+| Backup                | The newest is over 8 days old, or a table is empty or weigh-ins fell by over 10% since the one before                                                                                                | Each morning |
 
 A quiet day, an old **Device sync** and missing nutrition never give a message.
 
@@ -45,6 +46,8 @@ expiry date whatever the time of day. It continues after the token has expired, 
 worker records a later date. A token with no recorded expiry gives no message. The
 account's label is sent to ntfy, so keep it neutral.
 
+**Backup.** It also makes the backup, once a week. See [BACKUP.md](../BACKUP.md).
+
 ## When it sends a message
 
 - The worker runs hourly. The first run from 08:00 London time does the morning check, once per
@@ -54,7 +57,7 @@ account's label is sent to ntfy, so keep it neutral.
 - A message ntfy refuses is tried again an hour later, or the next morning if the day has ended. The check is done afresh, so what is
   sent is still true: a problem that has cleared by then is not reported.
 - A message names the source or field and how long it has been, or the GitHub account's label and the
-  expiry date, and nothing else.
+  expiry date, or what is wrong with the backups, and nothing else.
 
 What was sent is kept in a small state file on the worker's volume. Each run reads
 and saves it before it sends anything. If either fails, nothing is sent and the run fails, because the
@@ -84,9 +87,10 @@ its text, which could quote an address.
 A new source needs a line in `SOURCES` in `checker.py`, or nothing watches it. Another Garmin field to
 watch needs one in `GARMIN_FIELDS`.
 
-For another kind of problem, write a function that returns every current `Problem` of its kind, and add it to the list in
+For another kind of problem, write a function that returns every current `Problem` of its kind, and add it to the list of checks in
 `morning_checks()` as a `Check`. Repeats, "working again", retries and the ping then work as above. A problem's
-`name` and `detail` are sent to ntfy, so keep personal data out of them. If a check cannot find
+`name`, `detail` and `cleared` are sent to ntfy, so keep personal data out of them. `cleared` replaces "working again" where that would
+not be true. If a check cannot find
 out, it must raise: returning no problems means "working again".
 
 ## Running it locally
@@ -101,10 +105,11 @@ bun run checker:test           # the unit tests, in the image Railway builds
 ```
 
 - Before 08:00, or when that day's check is done, a run has nothing to check. Delete
-  `.checker/` (gitignored), which holds the state, to have it check again.
+  `.checker/` (gitignored), which holds the state and any local backups, to have it check again.
 - Local data is a copy, so its Worker runs are usually old and every source is reported.
 - To see a token message, set `token_expires_at` in the local `github_accounts` to a date under 7 days
   away.
+- A local backup needs a local key, from `bun run backup:key`. Without one, the run reports that none has been made.
 - Without `CHECKER_PING_URL` a local run says that no ping was sent. Never put the live address there: a
   local ping would hide that the live checker has stopped.
 

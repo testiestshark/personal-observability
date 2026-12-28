@@ -91,13 +91,13 @@ begin
     union all
     select format('authenticated can use schema %s', s.nspname)
     from our_schemas s
-    where s.nspname in ('published', 'publishing', 'ingestion')
+    where s.nspname in ('published', 'publishing', 'ingestion', 'backup')
       and has_schema_privilege('authenticated', s.oid, 'USAGE')
     union all
     select format('authenticated holds %s on %s', p.privilege, r.name)
     from relations r
     cross join privileges p
-    where r.nspname in ('publishing', 'ingestion')
+    where r.nspname in ('publishing', 'ingestion', 'backup')
       and has_table_privilege('authenticated', r.oid, p.privilege)
     union all
     -- Shows that a view uses the shared filter, not that it uses it correctly: each view
@@ -279,6 +279,7 @@ begin
     'select 1 from public.sync_runs',
     'select 1 from public.daily_nutrition',
     'select 1 from ingestion.nutrition_token',
+    'select 1 from backup.public_key',
     'select 1 from public.books',
     'select 1 from public.read_throughs',
     'select 1 from public.fitness_activity_laps',

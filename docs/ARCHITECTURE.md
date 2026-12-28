@@ -56,6 +56,7 @@ Detailed planned designs:
 - [Garmin health and wellness integration](integrations/GARMIN.md)
 - [Railway-hosted Garmin sync](integrations/RAILWAY.md)
 - [The checker](integrations/CHECKER.md), which messages the owner when a source breaks, a Garmin field goes missing or a GitHub token nears expiry
+- [The weekly backup](BACKUP.md), which the checker makes
 - [GitHub activity, two accounts](integrations/GITHUB_MULTI_ACCOUNT.md) (supersedes [GitHub integration](integrations/GITHUB.md))
 
 ### The `weather` schema
@@ -311,13 +312,13 @@ If a genuine second tier is ever needed, it is **data** (a column checked inside
 **Mandatory verification after every migration that touches table privileges or RLS.** This is required, not best-effort — it already caught a real bug once (`weight_entries` shipped with `anon` holding table-level `SELECT`/`INSERT` on hosted that no migration asked for; typechecking and the build were both clean, only direct testing found it). After any `db push` that creates or changes a table:
 
 1. Confirm `anon` has no grant on the table — either run `scripts/verify-table-privileges.sql` (below), or `curl` the table with the anon/publishable key and confirm `42501 permission denied for table`, not `200 []`. A `200` with an empty array means the table is reachable and only RLS is filtering — that's one gate, not two.
-2. Confirm `authenticated` holds exactly `SELECT`, `INSERT`, `UPDATE` and `DELETE` on the table. `TRUNCATE`, `TRIGGER`, `REFERENCES` and `MAINTAIN` come from Supabase's defaults and must not be there; `TRUNCATE` in particular ignores RLS (#97). `scripts/verify-table-privileges.sql` checks this and the `anon` grants for every table in `public` and `weather`; add any new schema of private tables to it. The exceptions are `publishing` and `ingestion`, where `authenticated` holds nothing; `scripts/verify-published-views.sql` checks those. Use it rather than `information_schema.role_table_grants`, which does not list `MAINTAIN`.
+2. Confirm `authenticated` holds exactly `SELECT`, `INSERT`, `UPDATE` and `DELETE` on the table. `TRUNCATE`, `TRIGGER`, `REFERENCES` and `MAINTAIN` come from Supabase's defaults and must not be there; `TRUNCATE` in particular ignores RLS (#97). `scripts/verify-table-privileges.sql` checks this and the `anon` grants for every table in `public` and `weather`; add any new schema of private tables to it. The exceptions are `publishing`, `ingestion` and `backup`, where `authenticated` holds nothing; `scripts/verify-published-views.sql` checks those. Use it rather than `information_schema.role_table_grants`, which does not list `MAINTAIN`.
 3. If the change touches `published` or `publishing`, run `scripts/verify-published-views.sql`. It shows that `anon` can read the published views and nothing else, and that a second user's rows never appear in them.
 4. Confirm ownership isolation with a real second account — sign up a second test user, and confirm it cannot `select`, `insert` (as the first user), `update`, or `delete` the first user's rows. Anonymous (no session) must also see nothing.
 
 Do this locally before pushing, and again against hosted after pushing — the two environments' default privileges are not guaranteed to match (this is exactly how the `weight_entries` gap happened: `db push` runs as `postgres`, and Supabase's default privileges auto-grant more to `anon` on hosted than local ever showed).
 
-The `scripts/verify-*.sql` files roll everything back. None of them needs existing accounts: the `-rls` ones, `verify-nutrition.sql` and `verify-published-views.sql` create two throwaway users inside that transaction, so real accounts and their data do not affect the result, and `verify-table-privileges.sql` uses no users. The `-rls` scripts do not replace the real second account in step 3. Locally, pipe one to the database container:
+The `scripts/verify-*.sql` files roll everything back. None of them needs existing accounts: the `-rls` ones, `verify-nutrition.sql`, `verify-backup.sql` and `verify-published-views.sql` create two throwaway users inside that transaction, so real accounts and their data do not affect the result, and `verify-table-privileges.sql` uses no users. The `-rls` scripts do not replace the real second account in step 3. Locally, pipe one to the database container:
 
 ```powershell
 Get-Content scripts/verify-table-privileges.sql | docker exec -i supabase_db_personal_observability psql -U postgres
@@ -335,6 +336,8 @@ bunx supabase db query --linked -f "$env:TEMP\verify.sql"
 `public.weight_entries` and `public.unpublished_days` have a fifth policy on top of the four ownership ones (#213). It is `restrictive`, so it can only narrow them: when the account has a confirmed authenticator, the session must have passed the code step (`aal2` in its token), or it can read and change nothing. Without it, someone with only the password could skip the app and call the Supabase API directly. An account with no authenticator passes, so the local dev sign-in is unaffected.
 
 The test is `private.second_factor_satisfied()`. `private` is a schema for functions that policies call: it must never be added to the exposed schemas, and `anon` has no access to it.
+
+**One function reads past it.** `public.create_backup()` returns the signed-in user's rows from both tables without the code, but only encrypted, for the weekly backup ([ADR 0004](adr/0004-backup-is-encrypted-by-the-database.md), [BACKUP.md](BACKUP.md)). Any change to it is a security change: run `scripts/verify-backup.sql`.
 
 **Only those two tables have it.** The sync workers sign in with the password alone, so the rule would stop them on any table they read or write. The published views run as their owner and are not affected. A new private table that no worker touches can have the same policy; copy it from `20261227123000_require_second_factor.sql` and add the table to `scripts/verify-second-factor-rls.sql`, which fails if the rule is on any other set of tables. Run that script after any change to these policies.
 

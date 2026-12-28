@@ -1,5 +1,7 @@
 """The checker: tells the owner when something of Personal Observability has stopped working.
 
+It also makes the weekly backup, which reaches it already encrypted (docs/BACKUP.md).
+
 It runs hourly and signs in to Supabase as the app user, like the sync workers. The ntfy topic
 and the ping address are secrets: no message or log line may contain them, so a failed request
 is described only by its status or the type of the error, never by the error's own text.
@@ -48,6 +50,20 @@ BASELINE_DAYS = 14
 # How far back to read Garmin's days. PostgREST returns at most 1,000 rows.
 GARMIN_HISTORY = timedelta(days=365)
 TOKEN_WARNING = timedelta(days=7)
+# How each table in a backup is named in a message. See docs/BACKUP.md.
+BACKUP_TABLES = {
+    "weight_entries": "weigh-ins",
+    "unpublished_days": "Unpublished days",
+    "daily_nutrition": "nutrition",
+    "books": "books",
+    "read_throughs": "Read-throughs",
+}
+BACKUP_EVERY = timedelta(days=7)
+# Leaves time for two more tries before the owner is told.
+BACKUP_OLD_AFTER = timedelta(days=8)
+BACKUPS_KEPT = 52
+PGP_BEGIN = "-----BEGIN PGP MESSAGE-----\n"
+PGP_END = "-----END PGP MESSAGE-----\n"
 LOCAL_HOSTS = {"127.0.0.1", "localhost"}
 DOCKER_HOST = "host.docker.internal"
 
@@ -58,11 +74,13 @@ class CheckerError(RuntimeError):
 
 @dataclass(frozen=True)
 class Problem:
-    """Something wrong now. Its name and detail are sent, so they hold nothing else personal."""
+    """Something wrong now. Its three texts are sent, so they hold nothing else personal."""
 
     id: str
     name: str
     detail: str
+    # What the message says once the problem has gone.
+    cleared: str = "working again"
 
 
 @dataclass(frozen=True)
@@ -146,6 +164,119 @@ def expiring_tokens(rows: list[dict[str, Any]], now: datetime) -> list[Problem]:
     return problems
 
 
+@dataclass(frozen=True)
+class Backup:
+    """One encrypted copy of the Irreplaceable data, with how many rows it has of each table."""
+
+    day: date
+    text: str
+    rows: dict[str, int]
+
+
+class BackupFolder:
+    """The backups kept, one file for each Local day one was made.
+
+    The row counts are in the file as a comment, which `gpg` ignores when it opens the file.
+    """
+
+    _COMMENT = "Comment: rows "
+
+    def __init__(self, path: Path) -> None:
+        self._path = path
+
+    def days(self) -> list[date]:
+        """The days that have a backup, oldest first."""
+        try:
+            names = [entry.name for entry in self._path.iterdir()]
+        except FileNotFoundError:
+            return []
+        except OSError as error:
+            raise CheckerError(
+                f"The backups could not be listed ({type(error).__name__})."
+            ) from None
+        matches = (re.fullmatch(r"backup-(\d{4}-\d{2}-\d{2})\.asc", name) for name in names)
+        return sorted(date.fromisoformat(match[1]) for match in matches if match)
+
+    def rows(self, day: date) -> dict[str, int]:
+        try:
+            comment = self._file(day).read_text(encoding="utf-8").splitlines()[1]
+            return json.loads(comment.removeprefix(self._COMMENT))
+        except (OSError, ValueError, IndexError):
+            raise CheckerError(f"The backup of {day} could not be read.") from None
+
+    def add(self, backup: Backup) -> None:
+        """Store a backup, then delete the oldest ones over the limit."""
+        comment = f"{self._COMMENT}{json.dumps(backup.rows)}\n"
+        # Only a whole file ever gets a backup's name.
+        temporary = self._path / "unfinished.tmp"
+        try:
+            self._path.mkdir(parents=True, exist_ok=True)
+            with temporary.open("w", encoding="utf-8", newline="\n") as file:
+                file.write(PGP_BEGIN + comment + backup.text.removeprefix(PGP_BEGIN))
+                file.flush()
+                os.fsync(file.fileno())
+            temporary.replace(self._file(backup.day))
+            for day in self.days()[:-BACKUPS_KEPT]:
+                self._file(day).unlink()
+        except OSError as error:
+            raise CheckerError(
+                f"The backup folder could not be written ({type(error).__name__})."
+            ) from None
+
+    def _file(self, day: date) -> Path:
+        return self._path / f"backup-{day}.asc"
+
+
+def new_backup(answer: Any, day: date) -> Backup:
+    """A backup from what the database answered. Raises unless it is whole and encrypted."""
+    text = answer.get("backup") if isinstance(answer, dict) else None
+    rows = answer.get("rows") if isinstance(answer, dict) else None
+    if (
+        not isinstance(text, str)
+        or not (text.startswith(PGP_BEGIN) and text.endswith(PGP_END))
+        or not isinstance(rows, dict)
+        or not BACKUP_TABLES.keys() <= rows.keys()
+        or not all(type(count) is int for count in rows.values())
+    ):
+        raise CheckerError("Supabase did not answer with a backup.")
+    return Backup(day, text, rows)
+
+
+def backup_problems(folder: BackupFolder, today: date) -> list[Problem]:
+    """What is wrong with the backups kept: too old, or missing rows that earlier ones have."""
+    days = folder.days()
+    if not days:
+        return [Problem("age", "Backup", "none has been made yet")]
+    problems = []
+    age = today - days[-1]
+    if age > BACKUP_OLD_AFTER:
+        problems.append(Problem("age", "Backup", f"the newest is {age.days} days old"))
+    if len(days) < 2:
+        return problems
+
+    *earlier, newest = [folder.rows(day) for day in days]
+    previous = earlier[-1]
+    # In the order of the tables, with any the database has stopped sending after them.
+    for table in dict.fromkeys(table for rows in [BACKUP_TABLES, *earlier] for table in rows):
+        before, now = previous.get(table, 0), newest.get(table, 0)
+        # Any kept backup counts, or the message would stop after a week with the rows still gone.
+        # Only Unpublished days can rightly go down to none.
+        had_rows = before > 0 or (
+            table != "unpublished_days" and any(rows.get(table, 0) > 0 for rows in earlier)
+        )
+        if had_rows and now == 0:
+            detail = "none left, and an earlier backup has some"
+        # In whole numbers, so that exactly 10% is not over it.
+        elif table == "weight_entries" and (before - now) * 10 > before:
+            detail = "over 10% fewer than in the backup before"
+        else:
+            continue
+        # A drop clears after the next backup, which does not mean the rows are back.
+        name = f"Backup of {BACKUP_TABLES.get(table, table)}"
+        problems.append(Problem(table, name, detail, "no such loss in the newest backup"))
+    return problems
+
+
 class StateFile:
     """What the checker remembers between runs.
 
@@ -155,6 +286,10 @@ class StateFile:
 
     def __init__(self, path: Path) -> None:
         self._path = path
+
+    @property
+    def folder(self) -> Path:
+        return self._path.parent
 
     def load(self) -> dict[str, Any]:
         try:
@@ -231,7 +366,8 @@ def _report(
 
     told = state["problems"]
     messages = {
-        key: f"{told[key]['name']}: working again"
+        # The default is for one that was sent before `cleared` was remembered.
+        key: f"{told[key]['name']}: {told[key].get('cleared', Problem.cleared)}"
         for key in told
         if key.startswith(f"{check.name}/") and key not in found
     }
@@ -248,7 +384,11 @@ def _report(
             all_taken = False
             continue
         if key in found:
-            told[key] = {"name": found[key].name, "last_sent_on": today}
+            told[key] = {
+                "name": found[key].name,
+                "cleared": found[key].cleared,
+                "last_sent_on": today,
+            }
         else:
             del told[key]
         # After each message, so a run that is cut short does not repeat it.
@@ -335,8 +475,11 @@ def supabase_url() -> str:
     return urlunsplit((parts.scheme, f"{DOCKER_HOST}{port}", parts.path, "", ""))
 
 
-def owner_reader() -> Callable[[str], list[dict[str, Any]]]:
-    """Reads rows from Supabase as the owner, given a PostgREST query such as `table?select=column`."""
+def owner_session() -> Callable[..., Any]:
+    """Asks Supabase as the owner, given a PostgREST query such as `table?select=column`.
+
+    To call a function, give it `rpc/name` and a body.
+    """
     base_url = supabase_url()
     key = _setting("SUPABASE_PUBLISHABLE_KEY")
     credentials = {
@@ -358,38 +501,67 @@ def owner_reader() -> Callable[[str], list[dict[str, Any]]]:
         )
         return session["access_token"]
 
-    def read(query: str) -> list[dict[str, Any]]:
-        # Row Level Security leaves only the owner's own rows.
+    def ask(query: str, body: dict[str, Any] | None = None) -> Any:
+        # Row Level Security leaves only the owner's own rows. create_backup sees to that itself.
         return _fetch_json(
             "Supabase",
             Request(
                 f"{base_url}/rest/v1/{query}",
-                headers={"apikey": key, "Authorization": f"Bearer {access_token()}"},
+                data=None if body is None else json.dumps(body).encode("utf-8"),
+                headers={
+                    "apikey": key,
+                    "Authorization": f"Bearer {access_token()}",
+                    "Content-Type": "application/json",
+                },
             ),
         )
 
-    return read
+    return ask
 
 
-def morning_checks(now: datetime) -> list[Check]:
-    read = owner_reader()
+def backup_check(make: Callable[[date], Backup], folder: BackupFolder, now: datetime) -> Check:
+    """Makes the weekly backup when it is due, then looks at the backups kept."""
+    today = now.astimezone(LONDON).date()
+
+    def find() -> list[Problem]:
+        days = folder.days()
+        if not days or today - days[-1] >= BACKUP_EVERY:
+            try:
+                folder.add(make(today))
+                print("Made the weekly backup.")
+            except CheckerError as error:
+                # Not a failed check: the next morning tries again, and the owner is told once
+                # the newest backup is too old.
+                print(f"The weekly backup failed: {error}", file=sys.stderr)
+        return backup_problems(folder, today)
+
+    return Check("backup", find)
+
+
+def morning_checks(now: datetime, data_folder: Path) -> list[Check]:
+    ask = owner_session()
     fields = ",".join(dict.fromkeys(["day", *GARMIN_FIELDS, *WORN_FIELDS]))
     since = now.astimezone(LONDON).date() - GARMIN_HISTORY
     return [
         Check(
-            "source", lambda: broken_sources(read("sync_runs?select=source,last_succeeded_at"), now)
+            "source", lambda: broken_sources(ask("sync_runs?select=source,last_succeeded_at"), now)
         ),
         Check(
             "field",
             lambda: missing_fields(
-                read(f"daily_health_metrics?select={fields}&day=gte.{since}"), now
+                ask(f"daily_health_metrics?select={fields}&day=gte.{since}"), now
             ),
         ),
         Check(
             "token",
             lambda: expiring_tokens(
-                read("github_accounts?select=id,label,token_expires_at&order=display_order"), now
+                ask("github_accounts?select=id,label,token_expires_at&order=display_order"), now
             ),
+        ),
+        backup_check(
+            lambda day: new_backup(ask("rpc/create_backup", {}), day),
+            BackupFolder(data_folder / "backups"),
+            now,
         ),
     ]
 
@@ -421,7 +593,9 @@ def main() -> int:
     try:
         if command == "run":
             now = utc_now()
-            return 0 if run(now, morning_checks(now), state_file(), ntfy_sender(), pinger()) else 1
+            store = state_file()
+            checks = morning_checks(now, store.folder)
+            return 0 if run(now, checks, store, ntfy_sender(), pinger()) else 1
         if command == "test-message":
             ntfy_sender()("Test message from the checker")
             print("ntfy took the test message.")
