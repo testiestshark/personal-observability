@@ -4,16 +4,25 @@ import os
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from email.message import Message
 from http.client import InvalidURL
 from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import checker
-from checker import Check, CheckerError, Problem, StateFile, broken_sources, run
+from checker import (
+    Check,
+    CheckerError,
+    Problem,
+    StateFile,
+    broken_sources,
+    expiring_tokens,
+    missing_fields,
+    run,
+)
 
 # Invented secrets, which no output may contain.
 TOPIC = "invented-topic-4f9a1c"
@@ -72,6 +81,168 @@ class BrokenSourcesTests(unittest.TestCase):
         rows = runs(now)
         rows[0]["last_succeeded_at"] = "2027-10-30T08:30:00+01:00"
         self.assertEqual([p.id for p in broken_sources(rows, now)], ["garmin"])
+
+
+TODAY = date(2026, 12, 28)
+MEASURED = {
+    "steps": 9000,
+    "resting_heart_rate_bpm": 50,
+    "total_sleep_seconds": 27000,
+    "total_calories_kcal": 2500,
+    "active_calories_kcal": 600,
+}
+
+
+def garmin_days(empty=None, length=40):
+    """Rows of daily_health_metrics by how many days ago, with the fields in `empty` null.
+
+    `empty` maps a field to the days ago on which it has no value. Today is 0.
+    """
+    rows = {
+        ago: {"day": (TODAY - ago * DAY).isoformat(), **MEASURED} for ago in range(length)
+    }
+    for field, days in (empty or {}).items():
+        for ago in days:
+            rows[ago][field] = None
+    return rows
+
+
+def missing(rows, now=MORNING):
+    return missing_fields(list(rows.values()), now)
+
+
+class MissingFieldsTests(unittest.TestCase):
+    def test_a_watched_field_is_missing_after_3_empty_ended_days(self) -> None:
+        for field, name in (
+            ("steps", "Garmin steps"),
+            ("resting_heart_rate_bpm", "Garmin resting heart rate"),
+            ("total_sleep_seconds", "Garmin sleep"),
+            ("total_calories_kcal", "Garmin calories expended"),
+        ):
+            with self.subTest(field=field):
+                self.assertEqual(missing(garmin_days({field: [1, 2]})), [])
+                self.assertEqual(
+                    missing(garmin_days({field: [1, 2, 3]})),
+                    [Problem(field, name, "no value for 3 days")],
+                )
+
+    def test_a_value_on_any_of_the_3_days_means_it_is_not_missing(self) -> None:
+        for present in (1, 2, 3):
+            with self.subTest(present=present):
+                empty = {1, 2, 3, 4} - {present}
+                self.assertEqual(missing(garmin_days({"steps": empty})), [])
+
+    def test_today_never_counts(self) -> None:
+        # Neither as a third empty day, nor as the day the value came back.
+        self.assertEqual(missing(garmin_days({"steps": [0, 1, 2]})), [])
+        self.assertEqual(len(missing(garmin_days({"steps": [1, 2, 3]}))), 1)
+
+    def test_today_is_the_london_day(self) -> None:
+        # 23:30 UTC on 27 June is already 28 June in London, so the 27th has ended.
+        rows = [
+            {"day": f"2026-06-{day:02}", **MEASURED, "steps": None if day >= 25 else 1}
+            for day in range(1, 28)
+        ]
+        before_midnight = datetime(2026, 6, 27, 22, 30, tzinfo=timezone.utc)
+        self.assertEqual(missing_fields(rows, before_midnight), [])
+        self.assertEqual(len(missing_fields(rows, before_midnight + HOUR)), 1)
+
+    def test_it_must_have_been_present_on_most_of_the_14_days_before(self) -> None:
+        # Days 4 to 17 are the 14. Day 18 and before are not looked at.
+        for empty_before, expected in ((6, 1), (7, 0)):
+            with self.subTest(empty_before=empty_before):
+                empty = [1, 2, 3, *range(17, 17 - empty_before, -1)]
+                self.assertEqual(len(missing(garmin_days({"steps": empty}))), expected)
+        self.assertEqual(len(missing(garmin_days({"steps": [1, 2, 3, *range(18, 40)]}))), 1)
+
+    def test_days_with_no_row_are_not_days_it_was_present(self) -> None:
+        self.assertEqual(len(missing(garmin_days({"steps": [1, 2, 3]}, length=12))), 1)
+        self.assertEqual(missing(garmin_days({"steps": [1, 2, 3]}, length=11)), [])
+
+    def test_a_watch_that_has_not_synced_is_not_a_missing_field(self) -> None:
+        rows = garmin_days()
+        for ago in (1, 2, 3):
+            del rows[ago]
+        self.assertEqual(missing(rows), [])
+
+        # Every one of the 3 days needs other data, not just some of them.
+        rows = garmin_days({"steps": [1, 2, 3]})
+        del rows[2]
+        self.assertEqual(missing(rows), [])
+
+    def test_food_vo2_max_and_a_resting_estimate_do_not_show_the_watch_synced(self) -> None:
+        rows = garmin_days({field: [1, 2, 3] for field in checker.WORN_FIELDS})
+        for ago in (1, 2, 3):
+            rows[ago] |= {"consumed_calories_kcal": 2000, "calorie_goal_kcal": 2400, "vo2_max": 50}
+        self.assertEqual(missing(rows), [])
+
+    def test_a_field_off_the_list_is_never_missing(self) -> None:
+        rows = garmin_days({"active_calories_kcal": [1, 2, 3]})
+        for ago, row in rows.items():
+            row["vo2_max"] = None if ago < 4 else 50
+        self.assertEqual(missing(rows), [])
+
+    def test_zero_is_a_value(self) -> None:
+        rows = garmin_days()
+        for ago in (1, 2, 3):
+            rows[ago]["steps"] = 0
+        self.assertEqual(missing(rows), [])
+
+    def test_it_stays_missing_until_a_value_returns(self) -> None:
+        # Otherwise it would be "working again" once the empty days filled the 14 before.
+        [problem] = missing(garmin_days({"steps": range(1, 31)}, length=60))
+        self.assertEqual(problem.detail, "no value for 30 days")
+
+        # Nor does a watch that then stops syncing mean the field is fixed.
+        rows = garmin_days({"steps": range(1, 7)})
+        for ago in (1, 2, 3):
+            del rows[ago]
+        self.assertEqual(len(missing(rows)), 1)
+
+        self.assertEqual(missing(garmin_days({"steps": range(2, 31)}, length=60)), [])
+
+    def test_no_data_at_all_is_no_problem(self) -> None:
+        self.assertEqual(missing_fields([], MORNING), [])
+
+
+def account(expires_at, label="Personal", id="acct-1"):
+    return {"id": id, "label": label, "token_expires_at": expires_at}
+
+
+class ExpiringTokensTests(unittest.TestCase):
+    def test_warns_from_7_days_before_the_expiry_date(self) -> None:
+        self.assertEqual(expiring_tokens([account("2027-01-05T00:00:00+00:00")], MORNING), [])
+        # Later in the day than the check, so waiting for 7 full days would warn a day late.
+        self.assertEqual(
+            expiring_tokens([account("2027-01-04T23:00:00+00:00")], MORNING),
+            [Problem("acct-1", "GitHub token for Personal", "expires on 4 January 2027")],
+        )
+
+    def test_continues_after_it_has_expired(self) -> None:
+        for expires_at, detail in (
+            ("2026-12-28T08:03:00+00:00", "expires on 28 December 2026"),
+            ("2026-12-28T08:02:00+00:00", "expired on 28 December 2026"),
+            ("2026-10-01T12:00:00+00:00", "expired on 1 October 2026"),
+        ):
+            with self.subTest(expires_at=expires_at):
+                [problem] = expiring_tokens([account(expires_at)], MORNING)
+                self.assertEqual(problem.detail, detail)
+
+    def test_the_date_is_the_london_one(self) -> None:
+        now = datetime(2026, 6, 24, 7, 2, tzinfo=timezone.utc)
+        [problem] = expiring_tokens([account("2026-06-30T23:30:00+00:00")], now)
+        self.assertEqual(problem.detail, "expires on 1 July 2026")
+
+    def test_a_token_with_no_recorded_expiry_gives_nothing(self) -> None:
+        self.assertEqual(expiring_tokens([account(None)], MORNING), [])
+
+    def test_each_account_has_its_own_problem(self) -> None:
+        soon = "2026-12-30T12:00:00+00:00"
+        problems = expiring_tokens(
+            [account(soon), account(None, "Third", "acct-3"), account(soon, "Second", "acct-2")],
+            MORNING,
+        )
+        self.assertEqual([problem.id for problem in problems], ["acct-1", "acct-2"])
 
 
 class RunTests(unittest.TestCase):
@@ -255,7 +426,12 @@ class CommandTests(unittest.TestCase):
             "CHECKER_PING_URL": PING_URL,
             "CHECKER_STATE_FILE": str(Path(folder.name) / "state.json"),
         }
-        self.rows = runs()
+        self.now = MORNING
+        self.tables = {
+            "sync_runs": runs(),
+            "daily_health_metrics": list(garmin_days().values()),
+            "github_accounts": [account(None)],
+        }
         self.requests: list = []
         self.ntfy = lambda: Response(b'{"event":"message"}')
         self.pinged = lambda: Response(b"OK")
@@ -269,15 +445,21 @@ class CommandTests(unittest.TestCase):
             return self.pinged()
         if url.path == "/auth/v1/token":
             return Response(b'{"access_token":"token"}')
-        self.assertEqual(url.path, "/rest/v1/sync_runs")
-        return Response(json.dumps(self.rows).encode())
+        table = url.path.removeprefix("/rest/v1/")
+        answer = self.tables[table]
+        if isinstance(answer, Exception):
+            raise answer
+        # Only the columns asked for, so a check cannot rely on one it did not select.
+        columns = parse_qs(url.query)["select"][0].split(",")
+        rows = [{column: row.get(column) for column in columns} for row in answer]
+        return Response(json.dumps(rows).encode())
 
     def command(self, name="run"):
         output = io.StringIO()
         with (
             patch.dict(os.environ, self.env, clear=True),
             patch.object(checker, "urlopen", self.urlopen),
-            patch.object(checker, "utc_now", lambda: MORNING),
+            patch.object(checker, "utc_now", lambda: self.now),
             patch("sys.argv", ["checker.py", name]),
             redirect_stdout(output),
             redirect_stderr(output),
@@ -298,16 +480,60 @@ class CommandTests(unittest.TestCase):
         ]
 
     def test_a_run_reads_as_the_owner_sends_the_message_then_pings(self) -> None:
-        self.rows = runs(garmin=30 * HOUR)
+        self.tables["sync_runs"] = runs(garmin=30 * HOUR)
         code, _ = self.command()
         self.assertEqual(code, 0)
-        self.assertEqual(self.hosts(), ["127.0.0.1", "127.0.0.1", "ntfy.sh", "ping.example.com"])
-        self.assertEqual(self.requests[1].get_header("Authorization"), "Bearer token")
+        # One sign-in, then one read for each of the three checks.
+        supabase = [r for r in self.requests if urlsplit(r.full_url).hostname == "127.0.0.1"]
+        self.assertEqual(len(supabase), 4)
+        for request in supabase[1:]:
+            self.assertEqual(request.get_header("Authorization"), "Bearer token")
+        self.assertEqual(self.hosts()[-1], "ping.example.com")
         [message] = self.messages()
         self.assertEqual(message["message"], "Garmin: no good worker run for 30 hours")
         # In the body, never in an address, which errors and proxies tend to repeat.
         self.assertEqual(message["topic"], TOPIC)
-        self.assertNotIn(TOPIC, self.requests[2].full_url)
+        for request in self.requests:
+            self.assertNotIn(TOPIC, request.full_url)
+
+    def run_on(self, now) -> None:
+        """A run that succeeds at `now`, with every source up to date."""
+        self.now = now
+        self.tables["sync_runs"] = runs(now)
+        self.assertEqual(self.command()[0], 0)
+
+    def test_fields_and_tokens_repeat_daily_then_say_working_again(self) -> None:
+        self.tables["daily_health_metrics"] = list(garmin_days({"steps": [0, 1, 2, 3]}).values())
+        self.tables["github_accounts"] = [
+            {**account("2027-01-02T12:00:00+00:00"), "login": "invented-login"}
+        ]
+        told = [
+            "Garmin steps: no value for 3 days",
+            "GitHub token for Personal: expires on 2 January 2027",
+        ]
+        self.run_on(MORNING)
+        self.run_on(MORNING + HOUR)
+        self.assertEqual([m["message"] for m in self.messages()], told)
+
+        self.run_on(MORNING + DAY)
+        told += ["Garmin steps: no value for 4 days", told[1]]
+        self.assertEqual([m["message"] for m in self.messages()], told)
+
+        self.tables["daily_health_metrics"].append(
+            {**MEASURED, "day": (TODAY + DAY).isoformat()}
+        )
+        self.tables["github_accounts"] = [account("2027-12-30T12:00:00+00:00")]
+        self.run_on(MORNING + 2 * DAY)
+        told += ["Garmin steps: working again", "GitHub token for Personal: working again"]
+        self.assertEqual([m["message"] for m in self.messages()], told)
+
+    def test_a_table_that_cannot_be_read_stops_the_ping_but_not_the_other_checks(self) -> None:
+        self.tables["sync_runs"] = runs(garmin=30 * HOUR)
+        self.tables["daily_health_metrics"] = URLError("down")
+        self.tables["github_accounts"] = [account("2027-01-02T12:00:00+00:00")]
+        self.assertEqual(self.command()[0], 1)
+        self.assertEqual(len(self.messages()), 2)
+        self.assertNotIn("ping.example.com", self.hosts())
 
     def test_failures_never_print_a_secret(self) -> None:
         def raises(error):
@@ -325,7 +551,7 @@ class CommandTests(unittest.TestCase):
             for broken in ("ntfy", "pinged"):
                 with self.subTest(error=type(error).__name__, broken=broken):
                     self.setUp()
-                    self.rows = runs(garmin=30 * HOUR)
+                    self.tables["sync_runs"] = runs(garmin=30 * HOUR)
                     setattr(self, broken, raises(error))
                     code, output = self.command()
                     self.assertEqual(code, 1)
@@ -336,7 +562,7 @@ class CommandTests(unittest.TestCase):
         for body in (b"<html>", b"{}", b"[]"):
             with self.subTest(body=body):
                 self.setUp()
-                self.rows = runs(garmin=30 * HOUR)
+                self.tables["sync_runs"] = runs(garmin=30 * HOUR)
                 self.ntfy = lambda: Response(body)
                 self.assertEqual(self.command()[0], 1)
                 self.assertNotIn("ping.example.com", self.hosts())
