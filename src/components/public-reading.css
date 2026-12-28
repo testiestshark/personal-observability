@@ -1,0 +1,207 @@
+/* The public reading page's shelves. It sits on top of public-home.css and
+   public-page.css: the page's root has the .ph class, so the colours, the typeface, the
+   header and the band below it all come from there. */
+
+/* Currently reading: a raised card for each book */
+
+.ph .pr-now {
+  padding-bottom: 2.5rem;
+}
+
+.ph .pr-now ul {
+  display: grid;
+  gap: var(--gap);
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 40rem) {
+  .ph .pr-now ul {
+    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  }
+}
+
+.ph .pr-now li {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 1.125rem;
+  padding: 1.25rem;
+  border: 1px solid var(--ink);
+  border-radius: var(--card-radius);
+  background: var(--card);
+  box-shadow: 4px 4px 0 color-mix(in oklch, var(--foreground) 50%, transparent);
+}
+
+.ph .pr-now li > div:last-child {
+  min-width: 0;
+}
+
+.ph .pr-nowcover {
+  width: 5.5rem;
+  flex-shrink: 0;
+}
+
+.ph .pr-nowtitle {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+/* A shelf: its name beside a row of covers that scrolls sideways */
+
+.ph .pr-shelves {
+  padding-top: 1rem;
+}
+
+.ph .pr-gap {
+  padding-block: 1.75rem;
+}
+
+.ph .pr-shelf {
+  display: grid;
+  gap: 0.75rem 1.5rem;
+  padding-block: 1.75rem;
+}
+
+.ph .pr-shelf + .pr-shelf,
+.ph .pr-gap + .pr-shelf {
+  border-top: 1px solid var(--ink);
+}
+
+.ph .pr-shelfhead {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+@media (min-width: 48rem) {
+  .ph .pr-shelf {
+    grid-template-columns: 10rem minmax(0, 1fr);
+  }
+
+  .ph .pr-shelfhead {
+    display: block;
+  }
+}
+
+.ph .pr-shelfname {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.ph .pr-shelfname[data-figure] {
+  font-size: clamp(2.25rem, 4.2vw, 3.25rem);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+
+.ph .pr-count {
+  margin: 0.5rem 0 0;
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+/* The row runs to the page's edges, so a cover is cut off there and not short of them.
+   The padding keeps a raised cover's shadow, and its lift, inside the scrolling box. */
+.ph .pr-track {
+  display: flex;
+  min-width: 0;
+  gap: 1.125rem;
+  overflow-x: auto;
+  margin: 0 -1.25rem;
+  padding: 6px 1.25rem 12px;
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.ph .pr-track li {
+  width: 6.5rem;
+  flex-shrink: 0;
+}
+
+@media (min-width: 40rem) {
+  .ph .pr-track li {
+    width: 7.25rem;
+  }
+}
+
+/* Beside its name the row stays inside the page's measure, with room for a cover's lift. */
+@media (min-width: 48rem) {
+  .ph .pr-track {
+    margin: 0 0 0 -4px;
+    padding-inline: 4px 8px;
+  }
+}
+
+.ph .pr-raised {
+  overflow: hidden;
+  border: 1px solid var(--ink);
+  border-radius: 0.375rem;
+  box-shadow: 3px 3px 0 var(--ink);
+  transition:
+    transform 0.12s,
+    box-shadow 0.12s;
+}
+
+@media (hover: hover) {
+  .ph .pr-track li:hover > .pr-raised {
+    box-shadow: 5px 5px 0 var(--primary);
+    transform: translate(-2px, -2px);
+  }
+}
+
+/* The same lift for a book whose link has the keyboard's focus. */
+.ph .pr-track li:focus-within > .pr-raised {
+  box-shadow: 5px 5px 0 var(--primary);
+  transform: translate(-2px, -2px);
+}
+
+.ph .pr-title {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0.625rem 0 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.ph .pr-title a:hover {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* Inside the link's box: the title cuts off what overflows it, an outline included. */
+.ph .pr-title a:focus-visible {
+  outline-offset: -2px;
+}
+
+.ph .pr-sub {
+  display: block;
+  overflow: hidden;
+  margin: 0.125rem 0 0;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ph .pr-raised {
+    transition: none;
+  }
+}
