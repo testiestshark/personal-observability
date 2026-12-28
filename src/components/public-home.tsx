@@ -137,7 +137,7 @@ function SectionLink({
   stat: Stat;
 }) {
   return (
-    <Link to="/">
+    <Link to={to}>
       <span className="ph-navicon">
         <Icon aria-hidden="true" />
       </span>

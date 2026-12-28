@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import homeCss from "@/components/public-home.css?url";
 import { PublicReading } from "@/components/public-reading";
+import { publicPageLinks } from "@/components/public-page-links";
 import css from "@/components/public-reading.css?url";
-import { PUBLIC_FONT_URL, publicHead } from "@/lib/public-site/brand";
+import { publicHead } from "@/lib/public-site/brand";
 import { publicPageHeaders } from "@/lib/public-site/cache";
 import {
   getCurrentlyReading,
@@ -29,12 +29,8 @@ export const Route = createFileRoute("/reading")({
       "The books being read, every finished book by year, and the books the owner wants to read.",
       "Reading",
     ),
-    // The home page's stylesheet first: the reading page's own builds on it.
-    links: [
-      { rel: "stylesheet", href: PUBLIC_FONT_URL },
-      { rel: "stylesheet", href: homeCss },
-      { rel: "stylesheet", href: css },
-    ],
+    // The shared stylesheets first: the reading page's own builds on them.
+    links: [...publicPageLinks, { rel: "stylesheet", href: css }],
   }),
   component: Page,
 });

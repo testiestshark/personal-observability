@@ -33,8 +33,9 @@ function summary(finished: FinishedBook[] | null, wanted: LinkedBook[] | null): 
  * books, then the ones the owner wants to read. Anyone can open it, so it is given only
  * what the published views hold; a list that is null could not be read.
  *
- * It has the home page's look. The route loads public-home.css for the colours, the
- * header and the band, and public-reading.css for the shelves.
+ * It has the look of the site's other public pages, whose stylesheets the route loads
+ * through `publicPageLinks`, and adds public-reading.css for the shelves. It is not built
+ * on `PublicPage`: it is wider, and the books being read sit in its header.
  */
 export function PublicReading({
   current,
@@ -50,18 +51,18 @@ export function PublicReading({
     <main className="ph">
       <div className="ph-head" onPointerMove={trackPointer}>
         <div aria-hidden="true" className="ph-backdrop" />
-        <header className="ph-wrap pr-top">
-          <div className="pr-bar">
-            <Link to="/" className="pr-key">
+        <header className="pp-top ph-wrap">
+          {/* The bar and the title of the site's other public pages (public-page.css). */}
+          <div className="pp-bar">
+            <Link to="/" className="ph-latest pp-back">
               <ChevronLeft aria-hidden="true" />
               Home
             </Link>
-            {/* The home page's wrapper, which gives the button its raised look. */}
             <div className="ph-tools">
               <ThemeSwitch />
             </div>
           </div>
-          <h1 className="ph-name">Reading</h1>
+          <h1 className="pp-title">Reading</h1>
           {counts ? <p className="ph-note">{counts}</p> : null}
         </header>
         <CurrentlyReading books={current} />

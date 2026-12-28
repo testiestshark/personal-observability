@@ -2,7 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { PublicHome } from "@/components/public-home";
 import css from "@/components/public-home.css?url";
-import { PUBLIC_FONT_URL, publicHead } from "@/lib/public-site/brand";
+import { PUBLIC_FONT } from "@/components/public-page-links";
+import { publicHead } from "@/lib/public-site/brand";
 import { homePageHeaders, PUBLIC_PAGE_MAX_AGE_SECONDS } from "@/lib/public-site/cache";
 import { dayFromSearch, publicLog } from "@/lib/public-site/public-days";
 import { getPublishedCalories } from "@/lib/public-site/published-calories.functions";
@@ -56,7 +57,7 @@ export const Route = createFileRoute("/")({
   head: () => ({
     ...publicHead("A daily log of Rhys Frampton's training, health and code."),
     links: [
-      { rel: "stylesheet", href: PUBLIC_FONT_URL },
+      { rel: "stylesheet", href: PUBLIC_FONT },
       { rel: "stylesheet", href: css },
     ],
   }),
