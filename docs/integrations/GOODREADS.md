@@ -120,7 +120,8 @@ on Today and on the Sources page, and the public site keeps the last known books
 
 ## What is published
 
-`published.currently_reading`: title, author, cover address and position. An Unpublished
+`published.currently_reading`: title, author, cover address and position. The home page and
+`/reading` both show it. An Unpublished
 day never affects reading, so the reading views do not use the shared filter, and
 `scripts/verify-published-views.sql` exempts each by name.
 

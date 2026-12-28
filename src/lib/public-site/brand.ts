@@ -22,3 +22,10 @@ export function publicHead(description: string, page?: string) {
     ],
   };
 }
+
+/**
+ * The typeface of the public pages that have the home page's look. The root already
+ * connects to this host for the rest of the site.
+ */
+export const PUBLIC_FONT_URL =
+  "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap";

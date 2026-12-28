@@ -1,42 +1,46 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { ChevronLeft } from "lucide-react";
+import { createFileRoute } from "@tanstack/react-router";
 
-import { FinishedBooks } from "@/components/finished-books";
-import { WantToRead } from "@/components/want-to-read";
-import { publicHead } from "@/lib/public-site/brand";
+import homeCss from "@/components/public-home.css?url";
+import { PublicReading } from "@/components/public-reading";
+import css from "@/components/public-reading.css?url";
+import { PUBLIC_FONT_URL, publicHead } from "@/lib/public-site/brand";
 import { publicPageHeaders } from "@/lib/public-site/cache";
-import { getFinishedBooks, getWantToRead } from "@/lib/public-site/published-reading.functions";
+import {
+  getCurrentlyReading,
+  getFinishedBooks,
+  getWantToRead,
+} from "@/lib/public-site/published-reading.functions";
 
 export const Route = createFileRoute("/reading")({
   loader: async () => {
-    const [finished, wanted] = await Promise.all([getFinishedBooks(), getWantToRead()]);
-    return { finished, wanted };
+    const [current, finished, wanted] = await Promise.all([
+      getCurrentlyReading(),
+      getFinishedBooks(),
+      getWantToRead(),
+    ]);
+    return { current, finished, wanted };
   },
   headers: ({ loaderData }) =>
-    publicPageHeaders(loaderData?.finished != null && loaderData.wanted !== null),
-  head: () =>
-    publicHead("Every finished book, by year, and the books the owner wants to read.", "Reading"),
-  component: PublicReading,
+    publicPageHeaders(
+      loaderData?.current != null && loaderData.finished !== null && loaderData.wanted !== null,
+    ),
+  head: () => ({
+    ...publicHead(
+      "The books being read, every finished book by year, and the books the owner wants to read.",
+      "Reading",
+    ),
+    // The home page's stylesheet first: the reading page's own builds on it.
+    links: [
+      { rel: "stylesheet", href: PUBLIC_FONT_URL },
+      { rel: "stylesheet", href: homeCss },
+      { rel: "stylesheet", href: css },
+    ],
+  }),
+  component: Page,
 });
 
 /** The public reading page. Anyone can open it, so it loads only from published views. */
-function PublicReading() {
-  const { finished, wanted } = Route.useLoaderData();
-
-  return (
-    <main className="min-h-screen bg-background px-5 py-12 text-foreground">
-      <div className="mx-auto w-full max-w-3xl">
-        <Link
-          to="/"
-          className="mb-5 inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ChevronLeft className="h-4 w-4" />
-          Home
-        </Link>
-        <h1 className="mb-8 font-display text-2xl leading-tight">Reading</h1>
-        <FinishedBooks books={finished} />
-        <WantToRead books={wanted} />
-      </div>
-    </main>
-  );
+function Page() {
+  const { current, finished, wanted } = Route.useLoaderData();
+  return <PublicReading current={current} finished={finished} wanted={wanted} />;
 }
