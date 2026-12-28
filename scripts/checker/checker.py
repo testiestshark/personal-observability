@@ -34,6 +34,22 @@ NTFY_URL = "https://ntfy.sh/"
 SOURCES = {"garmin": "Garmin", "hevy": "Hevy", "github": "GitHub", "goodreads": "Goodreads"}
 # For messages only. The app's Stale label has its own, shorter threshold.
 BROKEN_AFTER = timedelta(hours=24)
+# How each watched Garmin field is named in a message, by its column in daily_health_metrics.
+GARMIN_FIELDS = {
+    "steps": "Garmin steps",
+    "resting_heart_rate_bpm": "Garmin resting heart rate",
+    "total_sleep_seconds": "Garmin sleep",
+    "total_calories_kcal": "Garmin calories expended",
+}
+# A value in any of these shows that the watch has synced that day. Food and VO2 max do not come
+# from a day's wear, and Garmin can estimate Calories expended from resting metabolism alone.
+WORN_FIELDS = ("steps", "resting_heart_rate_bpm", "total_sleep_seconds", "active_calories_kcal")
+MISSING_AFTER_DAYS = 3
+# It must have been present on most of this many days before it went empty.
+BASELINE_DAYS = 14
+# How far back to read Garmin's days. PostgREST returns at most 1,000 rows.
+GARMIN_HISTORY = timedelta(days=365)
+TOKEN_WARNING = timedelta(days=7)
 # How each table in a backup is named in a message. See docs/BACKUP.md.
 BACKUP_TABLES = {
     "weight_entries": "weigh-ins",
@@ -93,6 +109,58 @@ def broken_sources(rows: list[dict[str, Any]], now: datetime) -> list[Problem]:
             hours = age // timedelta(hours=1)
             length = f"{hours} hours" if hours < 48 else f"{hours // 24} days"
             problems.append(Problem(source, name, f"no good worker run for {length}"))
+    return problems
+
+
+def missing_fields(rows: list[dict[str, Any]], now: datetime) -> list[Problem]:
+    """The watched Garmin fields that have gone empty, from the rows of daily_health_metrics.
+
+    A field goes missing when it is empty on 3 ended days in a row that have other data from the
+    watch, after being present on most of the 14 days before them. It then stays missing until it
+    has a value again. Judging only the latest 3 days would call it working again as soon as the
+    empty days filled the 14 before, or the watch stopped syncing.
+    """
+    yesterday = now.astimezone(LONDON).date() - timedelta(days=1)
+    by_day = {date.fromisoformat(row["day"]): row for row in rows}
+    worn = {
+        day for day, row in by_day.items() if any(row[field] is not None for field in WORN_FIELDS)
+    }
+    problems = []
+    for field, name in GARMIN_FIELDS.items():
+        present = {
+            day for day, row in by_day.items() if day <= yesterday and row[field] is not None
+        }
+        if not present:
+            continue
+        empty_for = (yesterday - max(present)).days
+
+        def went_missing(first: date) -> bool:
+            empty_days = {first + timedelta(days=n) for n in range(MISSING_AFTER_DAYS)}
+            before = {first - timedelta(days=n) for n in range(1, BASELINE_DAYS + 1)}
+            return empty_days <= worn and len(before & present) > BASELINE_DAYS / 2
+
+        # Every run of 3 days since the last value, up to the one that ends yesterday.
+        firsts = (
+            max(present) + timedelta(days=n) for n in range(1, empty_for - MISSING_AFTER_DAYS + 2)
+        )
+        if any(went_missing(first) for first in firsts):
+            problems.append(Problem(field, name, f"no value for {empty_for} days"))
+    return problems
+
+
+def expiring_tokens(rows: list[dict[str, Any]], now: datetime) -> list[Problem]:
+    """The GitHub accounts whose token expires within 7 days or has expired."""
+    problems = []
+    for row in rows:
+        if row["token_expires_at"] is None:
+            continue
+        expires_at = datetime.fromisoformat(row["token_expires_at"])
+        # By date, so that the first warning is not a day late when the token expires after 08:00.
+        day = expires_at.astimezone(LONDON).date()
+        if day - now.astimezone(LONDON).date() <= TOKEN_WARNING:
+            verb = "expired" if expires_at <= now else "expires"
+            detail = f"{verb} on {day.day} {day:%B %Y}"
+            problems.append(Problem(row["id"], f"GitHub token for {row['label']}", detail))
     return problems
 
 
@@ -408,7 +476,10 @@ def supabase_url() -> str:
 
 
 def owner_session() -> Callable[..., Any]:
-    """Asks Supabase as the owner, given an address under /rest/v1/ and, to call a function, a body."""
+    """Asks Supabase as the owner, given a PostgREST query such as `table?select=column`.
+
+    To call a function, give it `rpc/name` and a body.
+    """
     base_url = supabase_url()
     key = _setting("SUPABASE_PUBLISHABLE_KEY")
     credentials = {
@@ -469,9 +540,23 @@ def backup_check(make: Callable[[date], Backup], folder: BackupFolder, now: date
 
 def morning_checks(now: datetime, data_folder: Path) -> list[Check]:
     ask = owner_session()
+    fields = ",".join(dict.fromkeys(["day", *GARMIN_FIELDS, *WORN_FIELDS]))
+    since = now.astimezone(LONDON).date() - GARMIN_HISTORY
     return [
         Check(
             "source", lambda: broken_sources(ask("sync_runs?select=source,last_succeeded_at"), now)
+        ),
+        Check(
+            "field",
+            lambda: missing_fields(
+                ask(f"daily_health_metrics?select={fields}&day=gte.{since}"), now
+            ),
+        ),
+        Check(
+            "token",
+            lambda: expiring_tokens(
+                ask("github_accounts?select=id,label,token_expires_at&order=display_order"), now
+            ),
         ),
         backup_check(
             lambda day: new_backup(ask("rpc/create_backup", {}), day),
