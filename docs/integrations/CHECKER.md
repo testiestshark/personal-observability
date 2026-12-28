@@ -1,6 +1,6 @@
 # The checker
 
-**Status: built (#252), not live. Going live is #257.**
+**Status: built (#252, #253), not live. Going live is #257.**
 
 A small worker that messages the owner when something has stopped working, so that nobody has to
 open the app to notice. The agreed design is in the comment of 2026-12-27 on
@@ -8,7 +8,8 @@ open the app to notice. The agreed design is in the comment of 2026-12-27 on
 [CONTEXT.md](../../CONTEXT.md).
 
 ```text
-sync_runs -> hourly checker -> ntfy -> the owner's phone
+sync_runs, daily_health_metrics, github_accounts
+          -> hourly checker -> ntfy -> the owner's phone
                             -> ping service -> an email if the pings stop
 ```
 
@@ -17,13 +18,30 @@ Level Security applies to what it reads.
 
 ## What it checks
 
-| Problem       | Message when                                                                                                | Checked      |
-| ------------- | ----------------------------------------------------------------------------------------------------------- | ------------ |
-| Broken source | Garmin, Hevy, GitHub or Goodreads has had no good **Worker run** for 24 hours or more, or has never had one | Each morning |
+| Problem               | Message when                                                                                                                                                        | Checked      |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| Broken source         | Garmin, Hevy, GitHub or Goodreads has had no good **Worker run** for 24 hours or more, or has never had one                                                         | Each morning |
+| Missing Garmin field  | Steps, resting heart rate, sleep or **Calories expended** is empty on each of the last 3 ended **Local days**, and was present on most (8 or more) of the 14 before | Each morning |
+| GitHub token expiring | A **GitHub account**'s token expires within 7 days, or has expired                                                                                                  | Each morning |
 
-It looks only at when each source last had a good Worker run. A quiet day, an old **Device sync** and
-missing nutrition therefore never give a message. The 24 hours are for messages only: the app's
-**Stale** label keeps its own 3 hours.
+A quiet day, an old **Device sync** and missing nutrition never give a message.
+
+**Broken source.** It looks only at when each source last had a good Worker run. The 24 hours are for
+messages only: the app's **Stale** label keeps its own 3 hours.
+
+**Missing Garmin field.** Garmin can rename a field, and runs then succeed while the value vanishes.
+
+- Each of the 3 days must have other data from the watch: steps, resting heart rate, sleep or active
+  calories. Without it the watch has probably just not synced. Food, VO2 max and Calories expended
+  do not count as that data, because they can be there without the watch being worn.
+- Once missing, a field stays missing until an ended day has a value again. The 14 days are those
+  before the value vanished, so a long gap does not turn into a false "working again".
+- Not wearing the watch at night for 3 days can give a false message about sleep. That is accepted.
+- It reads the last 365 days, so a field empty for about a year is no longer reported.
+
+**GitHub token expiring.** It compares London dates, so the first message comes 7 days before the
+expiry date whatever the time of day. It continues after the token has expired, until the `github-sync`
+worker records a later date. A token with no recorded expiry gives no message.
 
 ## When it sends a message
 
@@ -33,7 +51,8 @@ missing nutrition therefore never give a message. The 24 hours are for messages 
   morning check. There is no "all fine" message.
 - A message ntfy refuses is tried again an hour later, or the next morning if the day has ended. The check is done afresh, so what is
   sent is still true: a problem that has cleared by then is not reported.
-- A message names the source and how long it has been, and nothing else.
+- A message names the source or field and how long it has been, or the GitHub account's label and the
+  expiry date, and nothing else.
 
 What was sent is kept in a small state file on the worker's volume. Each run reads
 and saves it before it sends anything. If either fails, nothing is sent and the run fails, because the
@@ -60,10 +79,11 @@ its text, which could quote an address.
 
 ## Adding a source or a check
 
-A new source needs a line in `SOURCES` in `checker.py`, or nothing watches it.
+A new source needs a line in `SOURCES` in `checker.py`, or nothing watches it. Another Garmin field to
+watch needs one in `GARMIN_FIELDS`.
 
-For another kind of problem, write a function that returns every current `Problem` of its kind, and add it to the list of checks in
-`main()` as a `Check`. Repeats, "working again", retries and the ping then work as above. A problem's
+For another kind of problem, write a function that returns every current `Problem` of its kind, and add it to the list in
+`morning_checks()` as a `Check`. Repeats, "working again", retries and the ping then work as above. A problem's
 `name` and `detail` are sent to ntfy, so keep personal data out of them. If a check cannot find
 out, it must raise: returning no problems means "working again".
 
@@ -81,6 +101,8 @@ bun run checker:test           # the unit tests, in the image Railway builds
 - Before 08:00, or when that day's check is done, a run has nothing to check. Delete
   `.checker/` (gitignored), which holds the state, to have it check again.
 - Local data is a copy, so its Worker runs are usually old and every source is reported.
+- To see a token message, set `token_expires_at` in the local `github_accounts` to a date under 7 days
+  away.
 - Without `CHECKER_PING_URL` a local run says that no ping was sent. Never put the live address there: a
   local ping would hide that the live checker has stopped.
 
