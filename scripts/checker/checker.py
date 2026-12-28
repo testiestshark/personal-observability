@@ -43,9 +43,10 @@ GARMIN_FIELDS = {
 # from a day's wear, and Garmin can estimate Calories expended from resting metabolism alone.
 WORN_FIELDS = ("steps", "resting_heart_rate_bpm", "total_sleep_seconds", "active_calories_kcal")
 MISSING_AFTER_DAYS = 3
-DAYS_BEFORE = 14
-# How far back to read. PostgREST returns at most 1,000 rows.
-HISTORY = timedelta(days=365)
+# It must have been present on most of this many days before it went empty.
+BASELINE_DAYS = 14
+# How far back to read Garmin's days. PostgREST returns at most 1,000 rows.
+GARMIN_HISTORY = timedelta(days=365)
 TOKEN_WARNING = timedelta(days=7)
 LOCAL_HOSTS = {"127.0.0.1", "localhost"}
 DOCKER_HOST = "host.docker.internal"
@@ -117,8 +118,8 @@ def missing_fields(rows: list[dict[str, Any]], now: datetime) -> list[Problem]:
 
         def went_missing(first: date) -> bool:
             empty_days = {first + timedelta(days=n) for n in range(MISSING_AFTER_DAYS)}
-            before = {first - timedelta(days=n) for n in range(1, DAYS_BEFORE + 1)}
-            return empty_days <= worn and len(before & present) > DAYS_BEFORE / 2
+            before = {first - timedelta(days=n) for n in range(1, BASELINE_DAYS + 1)}
+            return empty_days <= worn and len(before & present) > BASELINE_DAYS / 2
 
         # Every run of 3 days since the last value, up to the one that ends yesterday.
         firsts = (
@@ -335,7 +336,7 @@ def supabase_url() -> str:
 
 
 def owner_reader() -> Callable[[str], list[dict[str, Any]]]:
-    """Reads rows from Supabase as the owner, given a table and its query."""
+    """Reads rows from Supabase as the owner, given a PostgREST query such as `table?select=column`."""
     base_url = supabase_url()
     key = _setting("SUPABASE_PUBLISHABLE_KEY")
     credentials = {
@@ -373,7 +374,7 @@ def owner_reader() -> Callable[[str], list[dict[str, Any]]]:
 def morning_checks(now: datetime) -> list[Check]:
     read = owner_reader()
     fields = ",".join(dict.fromkeys(["day", *GARMIN_FIELDS, *WORN_FIELDS]))
-    since = now.astimezone(LONDON).date() - HISTORY
+    since = now.astimezone(LONDON).date() - GARMIN_HISTORY
     return [
         Check(
             "source", lambda: broken_sources(read("sync_runs?select=source,last_succeeded_at"), now)

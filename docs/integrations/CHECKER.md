@@ -18,11 +18,11 @@ Level Security applies to what it reads.
 
 ## What it checks
 
-| Problem               | Message when                                                                                                                                                        | Checked      |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| Broken source         | Garmin, Hevy, GitHub or Goodreads has had no good **Worker run** for 24 hours or more, or has never had one                                                         | Each morning |
-| Missing Garmin field  | Steps, resting heart rate, sleep or **Calories expended** is empty on each of the last 3 ended **Local days**, and was present on most (8 or more) of the 14 before | Each morning |
-| GitHub token expiring | A **GitHub account**'s token expires within 7 days, or has expired                                                                                                  | Each morning |
+| Problem               | Message when                                                                                                                                                                                         | Checked      |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| Broken source         | Garmin, Hevy, GitHub or Goodreads has had no good **Worker run** for 24 hours or more, or has never had one                                                                                          | Each morning |
+| Missing Garmin field  | Steps, resting heart rate, sleep or **Calories expended** is empty on each of the last 3 ended **Local days**, and was present on most (8 or more) of the 14 before; then until it has a value again | Each morning |
+| GitHub token expiring | A **GitHub account**'s token expires within 7 days, or has expired                                                                                                                                   | Each morning |
 
 A quiet day, an old **Device sync** and missing nutrition never give a message.
 
@@ -37,11 +37,13 @@ messages only: the app's **Stale** label keeps its own 3 hours.
 - Once missing, a field stays missing until an ended day has a value again. The 14 days are those
   before the value vanished, so a long gap does not turn into a false "working again".
 - Not wearing the watch at night for 3 days can give a false message about sleep. That is accepted.
-- It reads the last 365 days, so a field empty for about a year is no longer reported.
+- It reads the last 365 days, so a field empty for about a year stops being reported, with a
+  false "working again". Stop watching a field that is gone for good.
 
 **GitHub token expiring.** It compares London dates, so the first message comes 7 days before the
 expiry date whatever the time of day. It continues after the token has expired, until the `github-sync`
-worker records a later date. A token with no recorded expiry gives no message.
+worker records a later date. A token with no recorded expiry gives no message. The
+account's label is sent to ntfy, so keep it neutral.
 
 ## When it sends a message
 
