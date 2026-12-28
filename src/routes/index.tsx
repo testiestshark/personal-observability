@@ -4,7 +4,7 @@ import { PublicHome } from "@/components/public-home";
 import css from "@/components/public-home.css?url";
 import { PUBLIC_FONT } from "@/components/public-page-links";
 import { publicHead } from "@/lib/public-site/brand";
-import { PUBLIC_PAGE_MAX_AGE_SECONDS, publicPageHeaders } from "@/lib/public-site/cache";
+import { homePageHeaders, PUBLIC_PAGE_MAX_AGE_SECONDS } from "@/lib/public-site/cache";
 import { dayFromSearch, publicLog } from "@/lib/public-site/public-days";
 import { getPublishedCalories } from "@/lib/public-site/published-calories.functions";
 import { getPublishedGithub } from "@/lib/public-site/published-github.functions";
@@ -53,7 +53,7 @@ export const Route = createFileRoute("/")({
   },
   staleTime: FRESH_FOR_MS,
   headers: ({ loaderData }) =>
-    publicPageHeaders(loaderData?.log.unavailable.length === 0 && loaderData.reading !== null),
+    homePageHeaders(loaderData?.log.unavailable.length === 0 && loaderData.reading !== null),
   head: () => ({
     ...publicHead("A daily log of Rhys Frampton's training, health and code."),
     links: [
