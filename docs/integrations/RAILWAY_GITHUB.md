@@ -82,8 +82,8 @@ both come up for replacement together.
 
 Do not choose a token that never expires, even where GitHub offers it. The worker
 learns the date from a header GitHub sends for a token that expires. Without the
-header it leaves the old `token_expires_at` in place, so the app would warn about a
-date that no longer means anything.
+header it leaves the old `token_expires_at` in place, so the app and the checker would
+warn about a date that no longer means anything.
 
 ### Check B's scopes
 
@@ -267,9 +267,9 @@ Replace both on the same day, before the earlier of the two expires. Creating,
 pasting and deleting tokens is the owner's step; an agent can run the queries. Why
 the two tokens differ is in [NON_GOALS.md](../NON_GOALS.md).
 
-The Sources page warns from 14 days before a token expires. A message sent to the
-owner from 7 days before is planned in [#167][alerts]; until that ships, keep a
-calendar reminder as well.
+The Sources page warns from 14 days before a token expires. [The checker](CHECKER.md)
+also messages the owner daily from 7 days before, once it is live (#257); until then, keep
+a calendar reminder as well.
 
 ### Note what is there now
 
@@ -400,5 +400,4 @@ letter:
 
 [issue]: https://github.com/testiestshark/personal-observability/issues/77
 [hardening]: https://github.com/testiestshark/personal-observability/issues/94
-[alerts]: https://github.com/testiestshark/personal-observability/issues/167
 [probe]: GITHUB_MULTI_ACCOUNT.md#decisions-2026-10-10-20

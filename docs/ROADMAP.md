@@ -53,7 +53,8 @@ GitHub issues** — that is where to look when deciding what to do next.
 ## Next
 
 - Alerts when something breaks, and a weekly backup of Irreplaceable data (#167). The checker that
-  messages the owner about a broken source (#252) or the public site being down (#254) is built but not live (#257). See
+  messages the owner about a broken source, a missing Garmin field, an expiring GitHub token or the
+  public site being down is on Railway (#252, #253, #254); what is left to confirm is in #257. See
   [integrations/CHECKER.md](integrations/CHECKER.md).
 
 ## Later (unordered, one per data domain in [PRODUCT.md](PRODUCT.md))

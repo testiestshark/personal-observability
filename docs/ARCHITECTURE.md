@@ -55,7 +55,7 @@ Detailed planned designs:
 - [Nutrition from the phone](integrations/NUTRITION.md)
 - [Garmin health and wellness integration](integrations/GARMIN.md)
 - [Railway-hosted Garmin sync](integrations/RAILWAY.md)
-- [The checker](integrations/CHECKER.md), which messages the owner when a source breaks or the public site is down
+- [The checker](integrations/CHECKER.md), which messages the owner when a source breaks, a Garmin field goes missing, a GitHub token nears expiry or the public site is down
 - [GitHub activity, two accounts](integrations/GITHUB_MULTI_ACCOUNT.md) (supersedes [GitHub integration](integrations/GITHUB.md))
 
 ### The `weather` schema

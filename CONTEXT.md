@@ -135,6 +135,10 @@ _Avoid_: Out of date, outdated, offline
 A source with no good **Worker run** for 24 hours, or that has never had one. The owner is sent a message about it. Not the same as **Stale**, which is a label in the app with a shorter threshold.
 _Avoid_: Stale (for the message), down
 
+**Missing Garmin field**:
+Steps, resting heart rate, sleep or **Calories expended** when Garmin has stopped giving it while still giving other data from the watch: empty on 3 ended **Local days** in a row, after being there on most of the 14 before. It stays missing until a day has a value again. The owner is sent a message about it.
+_Avoid_: Broken source (its **Worker runs** still succeed), gap
+
 ### Backup
 
 **Irreplaceable data**:
