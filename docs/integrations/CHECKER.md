@@ -48,7 +48,8 @@ The live site must have the header before the checker is live, or every check fa
 - A site failure is looked for on every run. The first is only logged. The second in a row sends a
   message at once, day or night, repeated at 08:00 each day while the site is down. "Working again"
   is sent on the first good check.
-- A message ntfy refuses is tried again an hour later, or the next morning if the day has ended. The check is done afresh, so what is
+- A message ntfy refuses is tried again an hour later. One from the morning check waits for the next
+  morning if the day has ended. The check is done afresh, so what is
   sent is still true: a problem that has cleared by then is not reported.
 - A message names the source and how long it has been, or how the site failed, and nothing else.
 

@@ -247,6 +247,12 @@ def _setting(name: str) -> str:
     return value
 
 
+def _is_left_out(name: str) -> bool:
+    """Whether a setting that only Railway must have is not set here."""
+    on_railway = bool(os.getenv("RAILWAY_ENVIRONMENT_NAME"))
+    return not on_railway and not os.getenv(name, "").strip()
+
+
 def ntfy_sender() -> Callable[[str], None]:
     topic = _setting("NTFY_TOPIC")
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", topic):
@@ -269,8 +275,7 @@ def ntfy_sender() -> Callable[[str], None]:
 
 
 def pinger() -> Callable[[], None]:
-    on_railway = bool(os.getenv("RAILWAY_ENVIRONMENT_NAME"))
-    if not on_railway and not os.getenv("CHECKER_PING_URL", "").strip():
+    if _is_left_out("CHECKER_PING_URL"):
         return lambda: print("No ping was sent: CHECKER_PING_URL is not set.")
 
     address = _setting("CHECKER_PING_URL")
@@ -335,8 +340,7 @@ def source_check(now: datetime) -> Check:
 def site_check(now: datetime) -> Check | None:
     """Whether the Public site loads, with its published data. None when there is no address for it,
     which only a local run may leave out."""
-    on_railway = bool(os.getenv("RAILWAY_ENVIRONMENT_NAME"))
-    if not on_railway and not os.getenv("PUBLIC_SITE_URL", "").strip():
+    if _is_left_out("PUBLIC_SITE_URL"):
         print("The public site was not checked: PUBLIC_SITE_URL is not set.")
         return None
 
@@ -360,12 +364,12 @@ def site_check(now: datetime) -> Check | None:
 
     def find() -> list[Problem]:
         try:
-            _, headers = _fetch("The public site", request)
+            _, answer_headers = _fetch("The public site", request)
         except CheckerError as error:
             print(error)
             return [Problem("home", "Public site", "the page does not load")]
         # A page without the header is not ours, such as a host's own error page.
-        if headers.get(SITE_DATA_HEADER) != SITE_DATA_READ:
+        if answer_headers.get(SITE_DATA_HEADER) != SITE_DATA_READ:
             return [Problem("home", "Public site", "the page loads without its published data")]
         return []
 
