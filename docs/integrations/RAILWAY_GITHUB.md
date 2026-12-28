@@ -268,8 +268,7 @@ pasting and deleting tokens is the owner's step; an agent can run the queries. W
 the two tokens differ is in [NON_GOALS.md](../NON_GOALS.md).
 
 The Sources page warns from 14 days before a token expires. [The checker](CHECKER.md)
-also messages the owner daily from 7 days before, once it is live (#257); until then, keep
-a calendar reminder as well.
+also messages the owner daily from 7 days before.
 
 ### Note what is there now
 

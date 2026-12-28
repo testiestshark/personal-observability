@@ -1,7 +1,7 @@
 # The checker
 
-**Status: built (#252, #253, #254) and on Railway since 2026-12-28. What is left to confirm, and to
-switch on the public site check, is in #257.**
+**Status: live on Railway since 2026-12-28 (#252, #253, #254). The last go-live checks, and
+switching on the public site check, are in #257.**
 
 A small worker that messages the owner when something has stopped working, so that nobody has to
 open the app to notice. The agreed design is in the comment of 2026-12-27 on
