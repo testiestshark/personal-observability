@@ -1,0 +1,1273 @@
+/*
+ * The home page in three looks. The markup is one component (components/variations/home);
+ * the first half of this file is the layout they share, and each look below it sets its
+ * colours and type. Colours use light-dark(), which follows the site's own light and dark
+ * switch through the root's color-scheme.
+ */
+
+/* ---------- Shared layout ---------- */
+
+.vh {
+  min-height: 100vh;
+  padding-bottom: 5rem;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-body);
+  --font-display: var(--font-body);
+  --measure: 66rem;
+  --gap: 1rem;
+  --card-radius: 1rem;
+  --pill: 999px;
+  --plot-height: 3.5rem;
+  --bar-gap: 2px;
+  --bar-radius: 2px;
+  --hue: var(--primary);
+  --bar: color-mix(in oklch, var(--foreground) 16%, transparent);
+  --bar-hover: color-mix(in oklch, var(--foreground) 38%, transparent);
+  --bar-empty: color-mix(in oklch, var(--foreground) 10%, transparent);
+  --avg: color-mix(in oklch, var(--foreground) 45%, transparent);
+}
+
+.vh a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.vh :focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.vh-wrap {
+  width: 100%;
+  max-width: var(--measure);
+  margin-inline: auto;
+  padding-inline: 1.25rem;
+}
+
+.vh-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.25rem 2rem;
+  padding-top: 3.5rem;
+  padding-bottom: 2rem;
+}
+
+.vh-name {
+  margin: 0;
+  font-family: var(--font-display);
+}
+
+.vh-tools,
+.vh-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.vh-nav a {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--pill);
+  background: var(--card);
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: background-color 0.15s;
+}
+
+.vh-nav a:hover,
+.vh-all a:hover,
+.vh-step:hover {
+  background: var(--muted);
+}
+
+.vh-tools button {
+  border-radius: var(--pill);
+}
+
+.vh-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.vh-label svg {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+
+.vh-note {
+  margin: 0.25rem 0 0;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+
+/* Currently reading */
+
+.vh-reading {
+  padding-bottom: 2rem;
+}
+
+.vh-reading ul {
+  display: grid;
+  gap: 1rem 1.5rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vh-reading li {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 1rem;
+}
+
+.vh-reading li > div:last-child {
+  min-width: 0;
+}
+
+.vh-cover {
+  width: 4rem;
+  flex-shrink: 0;
+}
+
+.vh-book {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  font-weight: 500;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.vh-author {
+  overflow: hidden;
+  margin: 0.125rem 0 0;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The strip of days */
+
+.vh-strip {
+  position: sticky;
+  z-index: 10;
+  top: 0;
+  border-block: 1px solid var(--border);
+  background: var(--background);
+}
+
+.vh-strip ol {
+  display: flex;
+  overflow-x: auto;
+  flex-direction: row-reverse;
+  gap: 0.25rem;
+  margin-block: 0;
+  padding-block: 0.75rem;
+  list-style: none;
+  /* A day cut off by the edge fades out instead of being sliced. */
+  mask-image: linear-gradient(to right, transparent, #000 1.25rem);
+  scrollbar-width: none;
+}
+
+.vh-strip ol::-webkit-scrollbar {
+  display: none;
+}
+
+.vh-strip li {
+  flex-shrink: 0;
+}
+
+.vh-strip a {
+  display: flex;
+  width: 2.75rem;
+  flex-direction: column;
+  align-items: center;
+  padding-block: 0.5rem;
+  border-radius: 1rem;
+  transition: background-color 0.15s;
+}
+
+.vh-strip a:hover {
+  background: var(--muted);
+}
+
+.vh-strip a[data-faint] {
+  color: color-mix(in oklch, var(--muted-foreground) 70%, transparent);
+}
+
+.vh-strip a[data-selected] {
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.vh-weekday {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  opacity: 0.7;
+}
+
+.vh-dom {
+  margin-top: 0.125rem;
+  font-size: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.vh-mark {
+  width: 0.25rem;
+  height: 0.25rem;
+  margin-top: 0.25rem;
+  border-radius: 50%;
+}
+
+.vh-strip a[data-marked] .vh-mark {
+  background: var(--primary);
+}
+
+.vh-strip a[data-selected][data-marked] .vh-mark {
+  background: currentColor;
+}
+
+/* The selected day */
+
+.vh-dayhead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 2.5rem;
+}
+
+.vh-eyebrow {
+  margin: 0;
+  color: var(--primary);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.vh-date {
+  margin: 0.25rem 0 0;
+  font-family: var(--font-display);
+}
+
+.vh-steps {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.5rem;
+}
+
+.vh-step {
+  display: flex;
+  width: 2.5rem;
+  height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: var(--pill);
+  background: var(--card);
+  transition: background-color 0.15s;
+}
+
+.vh-step svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.vh-step[data-inert] {
+  color: color-mix(in oklch, var(--muted-foreground) 45%, transparent);
+}
+
+.vh-finished {
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vh-finished li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-top: 0.375rem;
+}
+
+.vh-finished svg {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  margin-top: 0.25rem;
+  color: var(--primary);
+}
+
+.vh-finished a {
+  font-weight: 500;
+}
+
+.vh-finished a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* The grid of cards: two columns on a phone, twelve on a wide screen */
+
+.vh-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+  margin-top: 2rem;
+}
+
+.vh-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  background: var(--card);
+}
+
+.vh-card-training,
+.vh-card-steps,
+.vh-card-calories,
+.vh-card-github {
+  grid-column: span 2;
+}
+
+.vh-fig {
+  margin: 0.75rem 0 0;
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.vh-none {
+  color: color-mix(in oklch, var(--muted-foreground) 50%, transparent);
+}
+
+.vh-unit {
+  color: var(--muted-foreground);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.vh-aside {
+  margin: 0.75rem 0 0;
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+
+.vh-quiet {
+  color: var(--muted-foreground);
+}
+
+.vh-meter {
+  overflow: hidden;
+  height: 0.375rem;
+  margin-top: 0.75rem;
+  border-radius: var(--pill);
+  background: var(--muted);
+}
+
+.vh-meter div {
+  height: 100%;
+  background: var(--hue);
+}
+
+.vh-pairs {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1rem 0 0;
+  font-size: 0.875rem;
+}
+
+.vh-pairs div {
+  min-width: 0;
+}
+
+.vh-pairs dt {
+  color: var(--muted-foreground);
+}
+
+.vh-pairs dd {
+  margin: 0.125rem 0 0;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Training rows */
+
+.vh-rows {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vh-rows li + li {
+  border-top: 1px solid var(--border);
+}
+
+.vh-rows a {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding-block: 0.75rem;
+}
+
+.vh-badge {
+  display: flex;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--pill);
+  background: var(--muted);
+}
+
+.vh-badge svg,
+.vh-chevron {
+  width: 1rem;
+  height: 1rem;
+}
+
+.vh-rowtext {
+  min-width: 0;
+  flex: 1;
+}
+
+.vh-rowtitle,
+.vh-rowdetail {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vh-rowtitle {
+  font-weight: 500;
+}
+
+.vh-rowdetail {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.vh-chevron {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+  transition: transform 0.15s;
+}
+
+.vh-rows a:hover .vh-chevron {
+  transform: translateX(2px);
+}
+
+.vh-all {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: auto;
+  padding-top: 1.5rem;
+}
+
+.vh-all a {
+  padding: 0.375rem 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: var(--pill);
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: background-color 0.15s;
+}
+
+/* The month behind a figure */
+
+.vh-chart {
+  margin-top: auto;
+  padding-top: 1.5rem;
+}
+
+.vh-plot {
+  position: relative;
+  display: flex;
+  height: var(--plot-height);
+  align-items: flex-end;
+  gap: var(--bar-gap);
+}
+
+.vh-col {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  height: 100%;
+  flex: 1;
+  align-items: flex-end;
+}
+
+.vh-bar {
+  width: 100%;
+  height: max(var(--h), 4%);
+  border-radius: var(--bar-radius) var(--bar-radius) 0 0;
+  background: var(--bar);
+  transition: background-color 0.15s;
+}
+
+.vh-col:hover .vh-bar {
+  background: var(--bar-hover);
+}
+
+.vh-col[data-empty] .vh-bar {
+  height: 2px;
+  background: var(--bar-empty);
+}
+
+.vh-col[data-selected] .vh-bar {
+  background: var(--hue);
+}
+
+.vh-avg {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  left: 0;
+  border-top: 1px dashed var(--avg);
+  pointer-events: none;
+}
+
+.vh-line {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--foreground);
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+
+.vh-chart[data-kind="line"] .vh-plot {
+  gap: 0;
+}
+
+.vh-chart[data-kind="line"] .vh-bar {
+  position: absolute;
+  bottom: var(--h);
+  left: 50%;
+  display: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--background);
+  transform: translate(-50%, 50%);
+}
+
+.vh-chart[data-kind="line"] .vh-col:not([data-empty]):hover .vh-bar,
+.vh-chart[data-kind="line"] .vh-col[data-selected]:not([data-empty]) .vh-bar {
+  display: block;
+}
+
+.vh-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+}
+
+@media (min-width: 40rem) {
+  .vh-top {
+    padding-top: 5rem;
+    padding-bottom: 2.5rem;
+  }
+
+  .vh-reading {
+    padding-bottom: 2.5rem;
+  }
+
+  .vh-reading ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vh-card {
+    padding: 1.5rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .vh-reading ul {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .vh-grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+
+  .vh-card {
+    grid-column: span 3;
+  }
+
+  .vh-card-training,
+  .vh-card-github {
+    grid-column: span 7;
+  }
+
+  .vh-card-steps,
+  .vh-card-calories {
+    grid-column: span 5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vh * {
+    transition: none !important;
+  }
+}
+
+/* ---------- 1. Signal: the current page, sharpened ---------- */
+
+.vh-1 {
+  --font-body: "Geist", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --background: light-dark(oklch(0.962 0.004 85), oklch(0.14 0.003 85));
+  --foreground: light-dark(oklch(0.18 0.005 85), oklch(0.96 0.004 85));
+  --card: light-dark(oklch(0.995 0.002 85), oklch(0.18 0.004 85));
+  --border: light-dark(oklch(0.88 0.005 85), oklch(0.265 0.004 85));
+  --muted: light-dark(oklch(0.925 0.005 85), oklch(0.235 0.004 85));
+  --muted-foreground: light-dark(oklch(0.46 0.008 85), oklch(0.7 0.006 85));
+  --primary: light-dark(oklch(0.56 0.21 35), oklch(0.72 0.19 42));
+  --primary-foreground: light-dark(oklch(0.99 0 0), oklch(0.16 0.03 42));
+  --card-radius: 0.75rem;
+  --pill: 0.5rem;
+  --gap: 0.75rem;
+  --plot-height: 4rem;
+  letter-spacing: -0.012em;
+}
+
+.vh-1 .vh-top {
+  padding-bottom: 2.75rem;
+}
+
+.vh-1 .vh-name {
+  font-size: clamp(3rem, 10vw, 5.75rem);
+  font-weight: 600;
+  letter-spacing: -0.06em;
+  line-height: 0.88;
+}
+
+.vh-1 .vh-name::after {
+  color: var(--primary);
+  content: ".";
+}
+
+.vh-1 .vh-label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.vh-1 .vh-label svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--primary);
+}
+
+.vh-1 .vh-strip a {
+  border-radius: 0.5rem;
+}
+
+.vh-1 .vh-strip a[data-selected] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.vh-1 .vh-weekday {
+  font-size: 0.625rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.vh-1 .vh-mark {
+  width: 0.75rem;
+  height: 2px;
+  border-radius: 0;
+}
+
+.vh-1 .vh-eyebrow {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.vh-1 .vh-date {
+  font-size: clamp(2rem, 5vw, 3rem);
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+
+.vh-1 .vh-fig {
+  font-size: clamp(2.25rem, 4.2vw, 3.25rem);
+  font-weight: 600;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+
+.vh-1 .vh-unit {
+  font-size: 0.9375rem;
+  letter-spacing: -0.01em;
+}
+
+.vh-1 .vh-note {
+  margin-top: 0.5rem;
+}
+
+.vh-1 .vh-badge {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.vh-1 .vh-rowtitle {
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+/* ---------- 2. Almanac: printed, ruled, no boxes ---------- */
+
+.vh-2 {
+  --font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+  --background: light-dark(oklch(0.955 0.013 88), oklch(0.165 0.008 75));
+  --foreground: light-dark(oklch(0.2 0.012 60), oklch(0.93 0.016 88));
+  --card: transparent;
+  --border: color-mix(in oklch, var(--foreground) 20%, transparent);
+  --muted: color-mix(in oklch, var(--foreground) 8%, transparent);
+  --muted-foreground: light-dark(oklch(0.41 0.014 60), oklch(0.73 0.016 88));
+  --primary: light-dark(oklch(0.43 0.1 155), oklch(0.79 0.11 150));
+  --primary-foreground: light-dark(oklch(0.98 0.01 88), oklch(0.18 0.02 150));
+  --rule: var(--foreground);
+  --gap: 0;
+  --card-radius: 0;
+  --plot-height: 4.5rem;
+  --bar-gap: 3px;
+  --bar-radius: 0;
+  --bar: color-mix(in oklch, var(--foreground) 26%, transparent);
+}
+
+.vh-2 .vh-top {
+  align-items: baseline;
+  padding-bottom: 1.5rem;
+}
+
+.vh-2 .vh-name {
+  font-size: clamp(3.5rem, 11vw, 7.5rem);
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  line-height: 0.9;
+}
+
+.vh-2 .vh-nav {
+  gap: 1.25rem;
+}
+
+.vh-2 .vh-nav a,
+.vh-2 .vh-all a {
+  padding: 0.25rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.vh-2 .vh-nav a:hover,
+.vh-2 .vh-all a:hover {
+  border-bottom-color: var(--primary);
+  background: none;
+  color: var(--primary);
+}
+
+.vh-2 .vh-tools {
+  gap: 1.25rem;
+}
+
+.vh-2 .vh-tools button,
+.vh-2 .vh-step {
+  background: none;
+}
+
+.vh-2 .vh-label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.vh-2 .vh-label svg {
+  display: none;
+}
+
+.vh-2 .vh-reading {
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--rule);
+}
+
+.vh-2 .vh-reading.vh-wrap {
+  /* The rule runs the width of the text, not the window. */
+  width: calc(100% - 2.5rem);
+  max-width: calc(var(--measure) - 2.5rem);
+  padding-inline: 0;
+}
+
+.vh-2 .vh-book {
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  font-weight: 400;
+  line-height: 1.15;
+}
+
+.vh-2 .vh-strip a {
+  border-radius: 0;
+}
+
+.vh-2 .vh-strip a:hover {
+  background: none;
+  color: var(--primary);
+}
+
+.vh-2 .vh-strip a[data-selected] {
+  background: none;
+  box-shadow: inset 0 -2px 0 var(--foreground);
+  color: var(--foreground);
+}
+
+.vh-2 .vh-weekday {
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.vh-2 .vh-dom {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.vh-2 .vh-strip a[data-selected][data-marked] .vh-mark {
+  background: var(--primary);
+}
+
+.vh-2 .vh-mark {
+  margin-bottom: 0.25rem;
+}
+
+.vh-2 .vh-eyebrow {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.vh-2 .vh-date {
+  font-size: clamp(2.5rem, 6.5vw, 4.25rem);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.vh-2 .vh-finished cite {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+}
+
+.vh-2 .vh-card {
+  padding: 1.25rem 1.25rem 1.5rem;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  border-left: 1px solid var(--border);
+}
+
+/* The first card of each row starts at the page's edge, with no rule to its left. */
+.vh-2 .vh-card-training,
+.vh-2 .vh-card-steps,
+.vh-2 .vh-card-sleep,
+.vh-2 .vh-card-weight,
+.vh-2 .vh-card-calories,
+.vh-2 .vh-card-github {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.vh-2 .vh-card-heart,
+.vh-2 .vh-card-vo2 {
+  padding-right: 0;
+}
+
+.vh-2 .vh-fig {
+  margin-top: 0.5rem;
+  font-size: clamp(3rem, 5.4vw, 4.5rem);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.vh-2 .vh-unit {
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.vh-2 .vh-note {
+  margin-top: 0.375rem;
+  font-size: 0.8125rem;
+}
+
+.vh-2 .vh-aside {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 400;
+  line-height: 1.15;
+}
+
+.vh-2 .vh-badge {
+  width: 1.5rem;
+  background: none;
+  color: var(--primary);
+}
+
+.vh-2 .vh-badge svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  stroke-width: 1.5;
+}
+
+.vh-2 .vh-rowtitle {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.vh-2 .vh-all {
+  gap: 1.25rem;
+}
+
+.vh-2 .vh-meter {
+  height: 3px;
+  border-radius: 0;
+}
+
+.vh-2 .vh-axis {
+  font-size: 0.625rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+@media (min-width: 64rem) {
+  .vh-2 .vh-card {
+    padding: 1.5rem 1.5rem 1.75rem;
+  }
+
+  .vh-2 .vh-card-steps,
+  .vh-2 .vh-card-weight,
+  .vh-2 .vh-card-github {
+    padding-left: 1.5rem;
+    border-left: 1px solid var(--border);
+  }
+
+  .vh-2 .vh-card-training,
+  .vh-2 .vh-card-sleep,
+  .vh-2 .vh-card-calories {
+    padding-left: 0;
+  }
+
+  .vh-2 .vh-card-heart {
+    padding-right: 1.5rem;
+  }
+
+  .vh-2 .vh-card-steps,
+  .vh-2 .vh-card-vo2,
+  .vh-2 .vh-card-github {
+    padding-right: 0;
+  }
+}
+
+/* ---------- 3. Track: a scoreboard, with a colour for each measure ---------- */
+
+.vh-3 {
+  --font-body: "Barlow", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --lime: oklch(0.9 0.2 125);
+  --on-lime: oklch(0.17 0.02 125);
+  --background: light-dark(oklch(0.93 0.005 110), oklch(0.125 0.004 250));
+  --foreground: light-dark(oklch(0.16 0.006 250), oklch(0.97 0.004 110));
+  --card: light-dark(oklch(0.995 0.002 110), oklch(0.185 0.006 250));
+  --border: light-dark(oklch(0.16 0.006 250 / 14%), oklch(1 0 0 / 11%));
+  --muted: light-dark(oklch(0.16 0.006 250 / 8%), oklch(1 0 0 / 9%));
+  --muted-foreground: light-dark(oklch(0.42 0.01 250), oklch(0.74 0.008 250));
+  --primary: light-dark(oklch(0.16 0.006 250), var(--lime));
+  --primary-foreground: light-dark(var(--lime), var(--on-lime));
+  --card-radius: 0.25rem;
+  --pill: 0.1875rem;
+  --gap: 0.5rem;
+  --plot-height: 5rem;
+  --bar-gap: 3px;
+  --bar-radius: 1px;
+}
+
+.vh-3 .vh-top {
+  flex-direction: column-reverse;
+  align-items: stretch;
+  gap: 1rem;
+  padding-top: 1.25rem;
+  padding-bottom: 1.25rem;
+}
+
+.vh-3 .vh-tools {
+  justify-content: space-between;
+}
+
+.vh-3 .vh-name {
+  font-size: clamp(3rem, 15.4vw, 11rem);
+  font-weight: 700;
+  letter-spacing: -0.012em;
+  line-height: 0.82;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.vh-3 .vh-nav a,
+.vh-3 .vh-all a {
+  padding: 0.375rem 0.875rem;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.vh-3 .vh-label {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.vh-3 .vh-card .vh-label svg {
+  color: var(--hue);
+}
+
+.vh-3 .vh-book {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.vh-3 .vh-strip ol {
+  gap: 0.1875rem;
+}
+
+.vh-3 .vh-strip a {
+  border-radius: var(--pill);
+}
+
+.vh-3 .vh-strip a[data-selected] {
+  background: var(--lime);
+  color: var(--on-lime);
+}
+
+.vh-3 .vh-weekday {
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.vh-3 .vh-dom {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.vh-3 .vh-mark {
+  width: 1rem;
+  height: 3px;
+  border-radius: 0;
+}
+
+.vh-3 .vh-strip a[data-marked] .vh-mark {
+  background: light-dark(oklch(0.6 0.19 132), var(--lime));
+}
+
+.vh-3 .vh-strip a[data-selected][data-marked] .vh-mark {
+  background: var(--on-lime);
+}
+
+.vh-3 .vh-eyebrow {
+  display: inline-block;
+  padding: 0.0625rem 0.5rem;
+  border-radius: var(--pill);
+  background: var(--lime);
+  color: var(--on-lime);
+  font-family: var(--font-display);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.vh-3 .vh-date {
+  margin-top: 0.5rem;
+  font-size: clamp(2.5rem, 7vw, 4.5rem);
+  font-weight: 700;
+  line-height: 0.9;
+  text-transform: uppercase;
+}
+
+.vh-3 .vh-finished svg {
+  color: inherit;
+}
+
+.vh-3 .vh-card {
+  /* Set here and not on the page, so each card mixes its own colour. */
+  --bar: color-mix(in oklch, var(--hue) 30%, transparent);
+  --bar-hover: color-mix(in oklch, var(--hue) 60%, transparent);
+  border-color: light-dark(var(--border), transparent);
+}
+
+.vh-3 .vh-card-steps {
+  --hue: light-dark(oklch(0.6 0.19 132), var(--lime));
+}
+
+.vh-3 .vh-card-sleep {
+  --hue: light-dark(oklch(0.52 0.2 290), oklch(0.76 0.15 290));
+}
+
+.vh-3 .vh-card-heart {
+  --hue: light-dark(oklch(0.57 0.22 25), oklch(0.72 0.19 22));
+}
+
+.vh-3 .vh-card-weight {
+  --hue: light-dark(oklch(0.56 0.12 225), oklch(0.81 0.12 215));
+}
+
+.vh-3 .vh-card-vo2 {
+  --hue: light-dark(oklch(0.62 0.17 50), oklch(0.8 0.16 62));
+}
+
+.vh-3 .vh-card-calories {
+  --hue: light-dark(oklch(0.68 0.15 85), oklch(0.87 0.16 95));
+}
+
+.vh-3 .vh-card-github {
+  --hue: light-dark(oklch(0.56 0.22 352), oklch(0.75 0.17 352));
+}
+
+.vh-3 .vh-fig {
+  margin-top: 0.875rem;
+  font-size: clamp(3rem, 5.6vw, 4rem);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 0.85;
+  white-space: nowrap;
+}
+
+.vh-3 .vh-unit {
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.vh-3 .vh-note {
+  margin-top: 0.625rem;
+}
+
+.vh-3 .vh-pairs dd {
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.vh-3 .vh-aside {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+
+/* The training card is the one solid block of colour, in light and in dark alike. */
+.vh-3 .vh-card-training {
+  --border: oklch(0.17 0.02 125 / 22%);
+  --muted: oklch(0.17 0.02 125 / 10%);
+  --muted-foreground: oklch(0.17 0.02 125 / 78%);
+  --primary: var(--on-lime);
+  border-color: transparent;
+  background: var(--lime);
+  color: var(--on-lime);
+}
+
+.vh-3 .vh-card-training .vh-label,
+.vh-3 .vh-card-training .vh-label svg,
+.vh-3 .vh-card-training .vh-chevron {
+  color: var(--on-lime);
+}
+
+.vh-3 .vh-badge {
+  background: var(--on-lime);
+  color: var(--lime);
+}
+
+.vh-3 .vh-rowtitle {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.vh-3 .vh-rowdetail {
+  margin-top: 0.125rem;
+  font-weight: 500;
+}
+
+.vh-3 .vh-axis {
+  font-family: var(--font-display);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+@media (min-width: 40rem) {
+  .vh-3 .vh-top {
+    padding-top: 1.75rem;
+    padding-bottom: 1.75rem;
+  }
+}
