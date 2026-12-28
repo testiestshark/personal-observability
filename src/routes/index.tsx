@@ -1,9 +1,8 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 
-import { CurrentlyReading } from "@/components/currently-reading";
-import { PublicDayLog } from "@/components/public-day-log";
-import { ThemeSwitch } from "@/components/theme-switch";
-import { publicHead, SITE_NAME } from "@/lib/public-site/brand";
+import { PublicHome } from "@/components/public-home";
+import css from "@/components/public-home.css?url";
+import { publicHead } from "@/lib/public-site/brand";
 import { homePageHeaders, PUBLIC_PAGE_MAX_AGE_SECONDS } from "@/lib/public-site/cache";
 import { dayFromSearch, publicLog } from "@/lib/public-site/public-days";
 import { getPublishedCalories } from "@/lib/public-site/published-calories.functions";
@@ -16,6 +15,9 @@ import {
 import { getPublishedRuns } from "@/lib/public-site/published-runs.functions";
 import { getPublishedSteps } from "@/lib/public-site/published-steps.functions";
 import { getPublishedWorkouts } from "@/lib/public-site/published-workouts.functions";
+
+/** The home page's typeface. The root already connects to this host for the rest of the site. */
+const FONT = "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap";
 
 /** As long as a shared cache keeps the page: choosing another day reads nothing new. */
 const FRESH_FOR_MS = PUBLIC_PAGE_MAX_AGE_SECONDS * 1000;
@@ -54,39 +56,18 @@ export const Route = createFileRoute("/")({
   staleTime: FRESH_FOR_MS,
   headers: ({ loaderData }) =>
     homePageHeaders(loaderData?.log.unavailable.length === 0 && loaderData.reading !== null),
-  head: () => publicHead("A daily log of Rhys Frampton's training, health and code."),
-  component: PublicHome,
+  head: () => ({
+    ...publicHead("A daily log of Rhys Frampton's training, health and code."),
+    links: [
+      { rel: "stylesheet", href: FONT },
+      { rel: "stylesheet", href: css },
+    ],
+  }),
+  component: Page,
 });
 
-const sectionLinkClass =
-  "rounded-full border border-border bg-card px-4 py-2 text-sm font-medium transition-colors hover:bg-muted";
-
-/** The public site. Anyone can open it, so it loads only from published views. */
-function PublicHome() {
+function Page() {
   const { log, reading } = Route.useLoaderData();
   const { day } = Route.useSearch();
-
-  return (
-    <main className="min-h-screen bg-background pb-16 text-foreground">
-      <header className="mx-auto flex w-full max-w-5xl flex-wrap items-end justify-between gap-x-8 gap-y-5 px-5 pt-14 pb-8 sm:pt-20 sm:pb-10">
-        <h1 className="text-4xl font-semibold tracking-[-0.04em] sm:text-6xl">{SITE_NAME}</h1>
-        <div className="flex items-center gap-2">
-          <nav aria-label="Sections" className="flex gap-2">
-            <Link to="/runs" className={sectionLinkClass}>
-              Runs
-            </Link>
-            <Link to="/workouts" className={sectionLinkClass}>
-              Workouts
-            </Link>
-            <Link to="/reading" className={sectionLinkClass}>
-              Reading
-            </Link>
-          </nav>
-          <ThemeSwitch />
-        </div>
-      </header>
-      <CurrentlyReading books={reading} />
-      <PublicDayLog log={log} wanted={day} />
-    </main>
-  );
+  return <PublicHome log={log} reading={reading} wanted={day} />;
 }

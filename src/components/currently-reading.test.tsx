@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { type CurrentBook, toCurrentBook } from "@/lib/public-site/published-reading";
 
-import { CurrentlyReading } from "./currently-reading";
+import { CurrentlyReading } from "./public-home";
 
 const book = (over: Partial<CurrentBook> = {}): CurrentBook => ({
   title: "The Tin Lighthouse",

@@ -1,0 +1,1058 @@
+/*
+ * The look of the public home page (components/public-home). Layout first, then colours
+ * and type, then the backdrops and how the buttons and cards respond. Colours use
+ * light-dark(), which follows the site's light and dark switch through the root's
+ * color-scheme. The names Tailwind's tokens go by are set again here, so the shared
+ * light and dark switch and the book covers take this page's colours.
+ */
+
+/* ---------- Shared layout ---------- */
+
+.ph {
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  padding-bottom: 5rem;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-body);
+  --font-display: var(--font-body);
+  --measure: 66rem;
+  --gap: 1rem;
+  --card-radius: 1rem;
+  --pill: 999px;
+  --plot-height: 3.5rem;
+  --bar-gap: 2px;
+  --bar-radius: 2px;
+  --hue: var(--primary);
+  --bar: color-mix(in oklch, var(--foreground) 16%, transparent);
+  --bar-hover: color-mix(in oklch, var(--foreground) 38%, transparent);
+  --bar-empty: color-mix(in oklch, var(--foreground) 10%, transparent);
+  --avg: color-mix(in oklch, var(--foreground) 45%, transparent);
+}
+
+.ph a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.ph :focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.ph-wrap {
+  width: 100%;
+  max-width: var(--measure);
+  margin-inline: auto;
+  padding-inline: 1.25rem;
+}
+
+.ph-head {
+  position: relative;
+}
+
+/* Sits behind the header, above the page's own background. */
+.ph-backdrop {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* The day log has a backdrop of its own. */
+.ph-log {
+  position: relative;
+}
+
+.ph-logdrop {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+}
+
+.ph-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.25rem 2rem;
+  padding-top: 3.5rem;
+  padding-bottom: 2rem;
+}
+
+.ph-name {
+  margin: 0;
+  font-family: var(--font-display);
+}
+
+.ph-tools,
+.ph-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ph-nav a {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--pill);
+  background: var(--card);
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: background-color 0.15s;
+}
+
+.ph-navicon,
+.ph-navstat,
+.ph-navarrow {
+  display: none;
+}
+
+.ph-navicon svg,
+.ph-navarrow {
+  width: 1rem;
+  height: 1rem;
+}
+
+.ph-navstat {
+  font-variant-numeric: tabular-nums;
+}
+
+.ph-nav a:hover,
+.ph-latest:hover,
+.ph-all a:hover,
+.ph-step:hover {
+  background: var(--muted);
+}
+
+.ph-tools button {
+  border-radius: var(--pill);
+}
+
+.ph-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.ph-label svg {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+
+.ph-note {
+  margin: 0.25rem 0 0;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+
+/* Currently reading */
+
+.ph-reading {
+  padding-bottom: 2rem;
+}
+
+.ph-reading ul {
+  display: grid;
+  gap: 1rem 1.5rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ph-reading li {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 1rem;
+}
+
+.ph-reading li > div:last-child {
+  min-width: 0;
+}
+
+.ph-cover {
+  width: 4rem;
+  flex-shrink: 0;
+}
+
+.ph-book {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  font-weight: 500;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.ph-author {
+  overflow: hidden;
+  margin: 0.125rem 0 0;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The strip of days */
+
+.ph-strip {
+  position: sticky;
+  z-index: 10;
+  top: 0;
+  border-block: 1px solid var(--border);
+  background: var(--background);
+}
+
+.ph-strip ol {
+  display: flex;
+  overflow-x: auto;
+  flex-direction: row-reverse;
+  gap: 0.25rem;
+  margin-block: 0;
+  padding-block: 0.75rem;
+  list-style: none;
+  /* A day cut off by the edge fades out instead of being sliced. */
+  mask-image: linear-gradient(to right, transparent, #000 1.25rem);
+  scrollbar-width: none;
+}
+
+.ph-strip ol::-webkit-scrollbar {
+  display: none;
+}
+
+.ph-strip li {
+  flex-shrink: 0;
+}
+
+.ph-strip a {
+  display: flex;
+  width: 2.75rem;
+  flex-direction: column;
+  align-items: center;
+  padding-block: 0.5rem;
+  border-radius: 1rem;
+  transition: background-color 0.15s;
+}
+
+.ph-strip a:hover {
+  background: var(--muted);
+}
+
+.ph-strip a[data-faint] {
+  color: color-mix(in oklch, var(--muted-foreground) 70%, transparent);
+}
+
+.ph-strip a[data-selected] {
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.ph-weekday {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  opacity: 0.7;
+}
+
+.ph-dom {
+  margin-top: 0.125rem;
+  font-size: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ph-mark {
+  width: 0.25rem;
+  height: 0.25rem;
+  margin-top: 0.25rem;
+  border-radius: 50%;
+}
+
+.ph-strip a[data-marked] .ph-mark {
+  background: var(--primary);
+}
+
+.ph-strip a[data-selected][data-marked] .ph-mark {
+  background: currentColor;
+}
+
+/* The selected day */
+
+.ph-dayhead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 2.5rem;
+}
+
+.ph-eyebrow {
+  margin: 0;
+  color: var(--primary);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.ph-date {
+  margin: 0.25rem 0 0;
+  font-family: var(--font-display);
+}
+
+.ph-steps {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.5rem;
+}
+
+.ph-step {
+  display: flex;
+  width: 2.5rem;
+  height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: var(--pill);
+  background: var(--card);
+  transition: background-color 0.15s;
+}
+
+.ph-latest {
+  display: flex;
+  height: 2.5rem;
+  align-items: center;
+  padding-inline: 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: var(--pill);
+  background: var(--card);
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: background-color 0.15s;
+}
+
+.ph-step svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.ph-step[data-inert] {
+  color: color-mix(in oklch, var(--muted-foreground) 45%, transparent);
+}
+
+.ph-finished {
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ph-finished li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-top: 0.375rem;
+}
+
+.ph-finished svg {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  margin-top: 0.25rem;
+  color: var(--primary);
+}
+
+.ph-finished a {
+  font-weight: 500;
+}
+
+.ph-finished a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* The grid of cards: two columns on a phone, twelve on a wide screen */
+
+.ph-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+  margin-top: 2rem;
+}
+
+.ph-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  background: var(--card);
+}
+
+.ph-card-training,
+.ph-card-steps,
+.ph-card-calories,
+.ph-card-github {
+  grid-column: span 2;
+}
+
+.ph-fig {
+  margin: 0.75rem 0 0;
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.ph-none {
+  color: color-mix(in oklch, var(--muted-foreground) 50%, transparent);
+}
+
+.ph-unit {
+  color: var(--muted-foreground);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.ph-aside {
+  margin: 0.75rem 0 0;
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+
+.ph-quiet {
+  color: var(--muted-foreground);
+}
+
+.ph-meter {
+  overflow: hidden;
+  height: 0.375rem;
+  margin-top: 0.75rem;
+  border-radius: var(--pill);
+  background: var(--muted);
+}
+
+.ph-meter div {
+  height: 100%;
+  background: var(--hue);
+}
+
+.ph-pairs {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1rem 0 0;
+  font-size: 0.875rem;
+}
+
+.ph-pairs div {
+  min-width: 0;
+}
+
+.ph-pairs dt {
+  color: var(--muted-foreground);
+}
+
+.ph-pairs dd {
+  margin: 0.125rem 0 0;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Training rows */
+
+.ph-rows {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ph-rows li + li {
+  border-top: 1px solid var(--border);
+}
+
+.ph-rows a {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding-block: 0.75rem;
+}
+
+.ph-badge {
+  display: flex;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--pill);
+  background: var(--muted);
+}
+
+.ph-badge svg,
+.ph-chevron {
+  width: 1rem;
+  height: 1rem;
+}
+
+.ph-rowtext {
+  min-width: 0;
+  flex: 1;
+}
+
+.ph-rowtitle,
+.ph-rowdetail {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ph-rowtitle {
+  font-weight: 500;
+}
+
+.ph-rowdetail {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ph-chevron {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+  transition: transform 0.15s;
+}
+
+.ph-rows a:hover .ph-chevron {
+  transform: translateX(2px);
+}
+
+.ph-all {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: auto;
+  padding-top: 1.5rem;
+}
+
+.ph-all a {
+  padding: 0.375rem 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: var(--pill);
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: background-color 0.15s;
+}
+
+/* The month behind a figure */
+
+.ph-chart {
+  margin-top: auto;
+  padding-top: 1.5rem;
+}
+
+.ph-plot {
+  position: relative;
+  display: flex;
+  height: var(--plot-height);
+  align-items: flex-end;
+  gap: var(--bar-gap);
+}
+
+.ph-col {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  height: 100%;
+  flex: 1;
+  align-items: flex-end;
+}
+
+.ph-bar {
+  width: 100%;
+  height: max(var(--h), 4%);
+  border-radius: var(--bar-radius) var(--bar-radius) 0 0;
+  background: var(--bar);
+  transition: background-color 0.15s;
+}
+
+.ph-col:hover .ph-bar {
+  background: var(--bar-hover);
+}
+
+.ph-col[data-empty] .ph-bar {
+  height: 2px;
+  background: var(--bar-empty);
+}
+
+.ph-col[data-selected] .ph-bar {
+  background: var(--hue);
+}
+
+.ph-avg {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  left: 0;
+  border-top: 1px dashed var(--avg);
+  pointer-events: none;
+}
+
+.ph-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+}
+
+.ph-readout {
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 40rem) {
+  .ph-top {
+    padding-top: 5rem;
+    padding-bottom: 2.5rem;
+  }
+
+  .ph-reading {
+    padding-bottom: 2.5rem;
+  }
+
+  .ph-reading ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ph-card {
+    padding: 1.5rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .ph-reading ul {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .ph-grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+
+  .ph-card {
+    grid-column: span 3;
+  }
+
+  .ph-card-training,
+  .ph-card-github {
+    grid-column: span 7;
+  }
+
+  .ph-card-steps,
+  .ph-card-calories {
+    grid-column: span 5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ph * {
+    transition: none !important;
+  }
+}
+
+/* ---------- Colours and type ---------- */
+
+.ph {
+  --font-body: "Geist", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --background: light-dark(oklch(0.962 0.004 85), oklch(0.14 0.003 85));
+  --foreground: light-dark(oklch(0.18 0.005 85), oklch(0.96 0.004 85));
+  --card: light-dark(oklch(0.995 0.002 85), oklch(0.18 0.004 85));
+  --border: light-dark(oklch(0.88 0.005 85), oklch(0.265 0.004 85));
+  --muted: light-dark(oklch(0.925 0.005 85), oklch(0.235 0.004 85));
+  --muted-foreground: light-dark(oklch(0.46 0.008 85), oklch(0.7 0.006 85));
+  --primary: light-dark(oklch(0.56 0.21 35), oklch(0.72 0.19 42));
+  --primary-foreground: light-dark(oklch(0.99 0 0), oklch(0.16 0.03 42));
+  --card-radius: 0.75rem;
+  --pill: 0.5rem;
+  --gap: 0.75rem;
+  --plot-height: 4rem;
+  letter-spacing: -0.012em;
+}
+
+.ph .ph-top {
+  padding-bottom: 2.75rem;
+}
+
+.ph .ph-name {
+  font-size: clamp(3rem, 10vw, 5.75rem);
+  font-weight: 600;
+  letter-spacing: -0.06em;
+  line-height: 0.88;
+}
+
+.ph .ph-name::after {
+  color: var(--primary);
+  content: ".";
+}
+
+.ph .ph-label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.ph .ph-label svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--primary);
+}
+
+.ph .ph-strip a {
+  border-radius: 0.5rem;
+}
+
+.ph .ph-strip a[data-selected] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.ph .ph-weekday {
+  font-size: 0.625rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ph .ph-mark {
+  width: 0.75rem;
+  height: 2px;
+  border-radius: 0;
+}
+
+.ph .ph-eyebrow {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.ph .ph-date {
+  font-size: clamp(2rem, 5vw, 3rem);
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+
+.ph .ph-fig {
+  font-size: clamp(2.25rem, 4.2vw, 3.25rem);
+  font-weight: 600;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+
+.ph .ph-unit {
+  font-size: 0.9375rem;
+  letter-spacing: -0.01em;
+}
+
+.ph .ph-note {
+  margin-top: 0.5rem;
+}
+
+.ph .ph-badge {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.ph .ph-rowtitle {
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+/* ---------- The header: name and switch on one row, section links below ---------- */
+
+.ph .ph-top {
+  display: grid;
+  grid-template-areas: "name theme" "nav nav";
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.ph .ph-tools {
+  display: contents;
+}
+
+.ph .ph-name {
+  grid-area: name;
+}
+
+.ph .ph-nav {
+  grid-area: nav;
+}
+
+.ph .ph-tools > button {
+  grid-area: theme;
+  align-self: start;
+}
+
+/* Every button is a key: it sits proud of the page, lifts under the mouse and goes down. */
+.ph a.ph-step,
+.ph .ph-latest,
+.ph .ph-all a,
+.ph .ph-tools > button {
+  border-color: var(--ink);
+  background: var(--card);
+  box-shadow: 2px 2px 0 var(--ink);
+  transition:
+    transform 0.1s,
+    box-shadow 0.1s;
+}
+
+.ph a.ph-step:hover,
+.ph .ph-latest:hover,
+.ph .ph-all a:hover,
+.ph .ph-tools > button:hover {
+  background: var(--card);
+  box-shadow: 4px 4px 0 var(--primary);
+  transform: translate(-2px, -2px);
+}
+
+.ph a.ph-step:active,
+.ph .ph-latest:active,
+.ph .ph-all a:active,
+.ph .ph-tools > button:active {
+  box-shadow: 0 0 0 var(--ink);
+  transform: translate(2px, 2px);
+}
+
+/*
+ * ---------- Backdrops ----------
+ * Contour lines behind the header. The day log sits on a band of its own colour that runs
+ * to the foot of the page.
+ */
+
+.ph {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+
+.ph .ph-backdrop::before {
+  position: absolute;
+  inset: 0 0 -10rem;
+  background: var(--foreground);
+  content: "";
+  mask-image: url("./public-home-contours.svg"), linear-gradient(to bottom, #000 30%, transparent);
+  mask-composite: intersect;
+  mask-position: center top;
+  mask-repeat: no-repeat;
+  mask-size:
+    max(100%, 90rem) auto,
+    100% 100%;
+  opacity: 0.32;
+}
+
+.ph .ph-log {
+  flex: 1;
+  isolation: isolate;
+  padding-bottom: 5rem;
+  background: var(--band);
+}
+
+.ph .ph-strip {
+  background: var(--band);
+}
+
+/* ---------- Lines and dots that light up, everything raised off the sheet ---------- */
+
+.ph {
+  --band: light-dark(oklch(0.935 0.006 85), oklch(0.105 0.003 85));
+  --ink: color-mix(in oklch, var(--foreground) 82%, transparent);
+}
+
+/* The same lines in orange, shown only around the pointer, or a fixed spot without one. */
+.ph .ph-backdrop::after {
+  position: absolute;
+  inset: 0 0 -10rem;
+  background: var(--primary);
+  content: "";
+  mask-image:
+    url("./public-home-contours.svg"),
+    radial-gradient(circle 15rem at var(--mx, 78%) var(--my, 5rem), #000, transparent);
+  mask-composite: intersect;
+  mask-position: center top;
+  mask-repeat: no-repeat;
+  mask-size:
+    max(100%, 90rem) auto,
+    100% 100%;
+}
+
+.ph .ph-nav {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+}
+
+.ph .ph-nav a {
+  display: grid;
+  align-items: center;
+  padding: 0.75rem;
+  border-color: var(--ink);
+  border-radius: var(--card-radius);
+  background: var(--card);
+  box-shadow: 3px 3px 0 var(--ink);
+  grid-template-areas: "icon count" "name name" "rest rest";
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.5rem;
+  transition:
+    transform 0.12s,
+    box-shadow 0.12s;
+}
+
+.ph .ph-nav a:hover {
+  background: var(--card);
+  box-shadow: 5px 5px 0 var(--primary);
+  transform: translate(-2px, -2px);
+}
+
+.ph .ph-nav a:active {
+  box-shadow: 0 0 0 var(--ink);
+  transform: translate(3px, 3px);
+}
+
+/* The count stands on its own in the tile, so its wrappers step aside. */
+.ph .ph-navtext,
+.ph .ph-navstat {
+  display: contents;
+}
+
+.ph .ph-navicon {
+  display: flex;
+  width: 2.25rem;
+  height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.5rem;
+  background: var(--muted);
+  grid-area: icon;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+
+.ph .ph-nav a:hover .ph-navicon {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.ph .ph-navcount {
+  font-size: 1.75rem;
+  font-weight: 600;
+  grid-area: count;
+  justify-self: end;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+
+.ph .ph-navname {
+  margin-top: 0.75rem;
+  font-size: 1rem;
+  font-weight: 600;
+  grid-area: name;
+  letter-spacing: -0.02em;
+}
+
+.ph .ph-navrest {
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 400;
+  grid-area: rest;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The sheet under the day: dots, and orange ones around the pointer. */
+.ph .ph-log {
+  border-top: 1px solid var(--ink);
+}
+
+.ph .ph-strip {
+  border-top: 0;
+  border-bottom-color: var(--ink);
+}
+
+.ph .ph-logdrop {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in oklch, var(--foreground) 24%, transparent) 1px,
+    transparent 1.6px
+  );
+  background-position: center top;
+  background-size: 22px 22px;
+}
+
+.ph .ph-logdrop::after {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle, var(--primary) 1.6px, transparent 2.2px);
+  background-position: center top;
+  background-size: 22px 22px;
+  content: "";
+  mask-image: radial-gradient(circle 13rem at var(--mx, 85%) var(--my, 9rem), #000, transparent);
+}
+
+.ph .ph-card {
+  border-color: var(--ink);
+  box-shadow: 4px 4px 0 color-mix(in oklch, var(--foreground) 50%, transparent);
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
+}
+
+@media (hover: hover) {
+  .ph .ph-card:hover {
+    box-shadow: 6px 6px 0 var(--primary);
+    transform: translate(-2px, -2px);
+  }
+}
+
+@media (min-width: 40rem) {
+  .ph .ph-top {
+    row-gap: 2rem;
+  }
+
+  .ph .ph-nav a {
+    padding: 1rem 1.125rem;
+    grid-template-areas: "icon name count" "icon rest count";
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 0.875rem;
+  }
+
+  .ph .ph-navicon {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .ph .ph-navname {
+    align-self: end;
+    margin-top: 0;
+    font-size: 1.125rem;
+  }
+
+  .ph .ph-navrest {
+    align-self: start;
+    font-size: 0.8125rem;
+  }
+
+  .ph .ph-navcount {
+    font-size: 2.25rem;
+  }
+}
