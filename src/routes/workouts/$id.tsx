@@ -1,7 +1,7 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { ChevronLeft } from "lucide-react";
+import { createFileRoute, notFound } from "@tanstack/react-router";
 
-import { PageHeader } from "@/components/app-shell";
+import { PublicPage } from "@/components/public-page";
+import { publicPageLinks } from "@/components/public-page-links";
 import { WorkoutBody } from "@/components/workout-body";
 import { workoutHeader } from "@/lib/health/workout";
 import { publicHead } from "@/lib/public-site/brand";
@@ -18,11 +18,13 @@ export const Route = createFileRoute("/workouts/$id")({
     return { workout };
   },
   headers: ({ loaderData }) => publicPageHeaders(loaderData != null),
-  head: ({ loaderData }) =>
-    publicHead(
+  head: ({ loaderData }) => ({
+    ...publicHead(
       "One strength workout: its exercises and sets.",
       loaderData ? workoutHeader(loaderData.workout).title : "Workout",
     ),
+    links: publicPageLinks,
+  }),
   component: PublicWorkout,
 });
 
@@ -32,18 +34,12 @@ function PublicWorkout() {
   const header = workoutHeader(workout);
 
   return (
-    <main className="min-h-screen bg-background px-5 py-12 text-foreground">
-      <div className="mx-auto w-full max-w-xl">
-        <Link
-          to="/workouts"
-          className="mb-5 inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ChevronLeft className="h-4 w-4" />
-          All workouts
-        </Link>
-        <PageHeader eyebrow={`${header.dateLabel} · ${header.startTime}`} title={header.title} />
-        <WorkoutBody workout={workout} />
-      </div>
-    </main>
+    <PublicPage
+      back={{ to: "/workouts", label: "All workouts" }}
+      eyebrow={`${header.dateLabel} · ${header.startTime}`}
+      title={header.title}
+    >
+      <WorkoutBody workout={workout} />
+    </PublicPage>
   );
 }

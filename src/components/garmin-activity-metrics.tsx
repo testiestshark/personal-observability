@@ -47,7 +47,7 @@ function SplitsSection({ rows }: { rows: SplitRow[] }) {
       <h2 id="section-splits" className="mb-3 font-display text-lg text-foreground">
         Splits
       </h2>
-      <div className="rounded-2xl border border-border bg-card px-4 py-1 md:px-5">
+      <div data-surface="" className="rounded-2xl border border-border bg-card px-4 py-1 md:px-5">
         <table className="w-full table-fixed text-sm tabular-nums">
           <thead>
             <tr className="text-left text-[11px] font-normal text-muted-foreground">
@@ -113,7 +113,10 @@ function MetricSection({ section }: { section: GarminSection }) {
       <h2 id={headingId} className="mb-3 font-display text-lg text-foreground">
         {section.title}
       </h2>
-      <dl className="divide-y divide-border rounded-2xl border border-border bg-card px-4 md:px-5">
+      <dl
+        data-surface=""
+        className="divide-y divide-border rounded-2xl border border-border bg-card px-4 md:px-5"
+      >
         {section.rows.map((row) => (
           <div key={row.label} className="flex items-baseline justify-between gap-4 py-3">
             <dt className="text-sm text-muted-foreground">{row.label}</dt>

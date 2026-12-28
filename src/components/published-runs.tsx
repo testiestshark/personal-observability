@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { ChevronRight, Footprints } from "lucide-react";
 
 import { formatActivityTime, formatActivityType } from "@/lib/health/format";
 import type { PublishedRunSummary } from "@/lib/public-site/published-runs";
@@ -7,29 +8,25 @@ import { formatDayLabel } from "@/lib/weight/units";
 
 /** The public run list. `runs` is null when the runs could not be read. */
 export function PublishedRuns({ runs }: { runs: PublishedRunSummary[] | null }) {
-  if (runs === null)
-    return <p className="text-sm text-muted-foreground">Runs can't be shown right now.</p>;
-  if (runs.length === 0)
-    return <p className="text-sm text-muted-foreground">No runs are published yet.</p>;
+  if (runs === null) return <p className="ph-note">Runs can't be shown right now.</p>;
+  if (runs.length === 0) return <p className="ph-note">No runs are published yet.</p>;
 
   return (
-    <ul className="divide-y divide-border">
+    <ul className="pp-list">
       {runs.map((run) => (
         <li key={run.id}>
-          <Link
-            to="/runs/$id"
-            params={{ id: run.id }}
-            className="block py-3 text-sm transition-colors hover:text-primary"
-          >
-            <span className="flex items-baseline justify-between gap-4">
-              <span className="font-medium">{formatActivityType(run.type)}</span>
-              <time dateTime={run.startedAt} className="text-muted-foreground">
+          <Link to="/runs/$id" params={{ id: run.id }} className="pp-item">
+            <span className="ph-badge">
+              <Footprints aria-hidden="true" />
+            </span>
+            <span className="ph-rowtext">
+              <time dateTime={run.startedAt} className="pp-when">
                 {formatDayLabel(run.localDay)} · {formatActivityTime(run.startedAt)}
               </time>
+              <span className="ph-rowtitle">{formatActivityType(run.type)}</span>
+              <span className="ph-rowdetail">{runSummaryLine(run)}</span>
             </span>
-            <span className="mt-1 block tabular-nums text-muted-foreground">
-              {runSummaryLine(run)}
-            </span>
+            <ChevronRight aria-hidden="true" className="ph-chevron" />
           </Link>
         </li>
       ))}

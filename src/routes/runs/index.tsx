@@ -1,6 +1,7 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { ChevronLeft } from "lucide-react";
+import { createFileRoute } from "@tanstack/react-router";
 
+import { PublicPage } from "@/components/public-page";
+import { publicPageLinks } from "@/components/public-page-links";
 import { PublishedRuns } from "@/components/published-runs";
 import { publicHead } from "@/lib/public-site/brand";
 import { publicPageHeaders } from "@/lib/public-site/cache";
@@ -9,7 +10,7 @@ import { getPublishedRuns } from "@/lib/public-site/published-runs.functions";
 export const Route = createFileRoute("/runs/")({
   loader: async () => ({ runs: await getPublishedRuns() }),
   headers: ({ loaderData }) => publicPageHeaders(loaderData?.runs != null),
-  head: () => publicHead("Published runs, newest first.", "Runs"),
+  head: () => ({ ...publicHead("Published runs, newest first.", "Runs"), links: publicPageLinks }),
   component: PublicRuns,
 });
 
@@ -18,18 +19,8 @@ function PublicRuns() {
   const { runs } = Route.useLoaderData();
 
   return (
-    <main className="min-h-screen bg-background px-5 py-12 text-foreground">
-      <div className="mx-auto w-full max-w-md">
-        <Link
-          to="/"
-          className="mb-5 inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ChevronLeft className="h-4 w-4" />
-          Home
-        </Link>
-        <h1 className="mb-4 font-display text-2xl leading-tight">Runs</h1>
-        <PublishedRuns runs={runs} />
-      </div>
-    </main>
+    <PublicPage back={{ to: "/", label: "Home" }} title="Runs">
+      <PublishedRuns runs={runs} />
+    </PublicPage>
   );
 }

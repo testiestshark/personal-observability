@@ -16,10 +16,11 @@ import {
   Scale,
   Wind,
 } from "lucide-react";
-import { type PointerEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import { BookCover } from "@/components/book-cover";
 import { ThemeSwitch } from "@/components/theme-switch";
+import { trackPointer } from "@/components/track-pointer";
 import { searchFor } from "@/lib/days/day-window";
 import {
   formatActivityTime,
@@ -71,14 +72,6 @@ function trainingStat(log: PublicLog, source: "runs" | "workouts"): Stat {
   if (log.days.length === 0 || log.unavailable.includes(source)) return null;
   const count = log.days.reduce((sum, day) => sum + day[source].length, 0);
   return { count, rest: `in ${log.days.length} days` };
-}
-
-/** Lets a backdrop follow the mouse: where the pointer is, measured from the element. */
-function trackPointer(event: PointerEvent<HTMLDivElement>) {
-  if (event.pointerType !== "mouse") return;
-  const box = event.currentTarget.getBoundingClientRect();
-  event.currentTarget.style.setProperty("--mx", `${event.clientX - box.left}px`);
-  event.currentTarget.style.setProperty("--my", `${event.clientY - box.top}px`);
 }
 
 /**
@@ -144,7 +137,7 @@ function SectionLink({
   stat: Stat;
 }) {
   return (
-    <Link to="/">
+    <Link to={to}>
       <span className="ph-navicon">
         <Icon aria-hidden="true" />
       </span>
