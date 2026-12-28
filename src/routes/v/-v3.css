@@ -1,0 +1,292 @@
+/* Variation 3, Today. Scoped to .v3. */
+.v3 {
+  --ground: #11281f;
+  --raised: #183628;
+  --text: #f2ecdb;
+  --soft: #b4c2b4;
+  --mark: #f3c44f;
+  --line: #36533f;
+  min-height: 100vh;
+  background: var(--ground);
+  color: var(--text);
+  font-family: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+  padding: 0 1.25rem 3rem;
+}
+.v3 *:focus-visible {
+  outline: 2px solid var(--mark);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+.v3 a {
+  color: inherit;
+}
+.v3 p {
+  margin: 0;
+}
+
+.v3-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  max-width: 70rem;
+  margin: 0 auto;
+  padding: 1.25rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.v3-name {
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: -0.01em;
+}
+.v3-contact {
+  color: var(--mark) !important;
+  text-underline-offset: 4px;
+  font-weight: 500;
+}
+
+.v3-main {
+  max-width: 70rem;
+  margin: 0 auto;
+}
+.v3-who {
+  font-size: clamp(1.75rem, 5.4vw, 3.5rem);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  font-weight: 700;
+  margin: 2.5rem 0 0;
+  max-width: 24ch;
+  text-wrap: balance;
+}
+.v3-dateline {
+  margin-top: 2.5rem !important;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.95rem;
+  color: var(--soft);
+}
+.v3-dateline time {
+  color: var(--text);
+  font-weight: 500;
+}
+.v3-stale {
+  margin-top: 0.75rem !important;
+  color: var(--mark);
+  font-size: 0.95rem;
+  max-width: 44rem;
+}
+
+.v3-sentence {
+  margin-top: 2.25rem;
+}
+.v3-sentence > p {
+  font-size: clamp(1.5rem, 4.3vw, 2.7rem);
+  line-height: 1.16;
+  letter-spacing: -0.025em;
+  font-weight: 400;
+  max-width: 30ch;
+  text-wrap: pretty;
+}
+.v3-fact {
+  color: var(--mark);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-thickness: 0.07em;
+  text-underline-offset: 0.16em;
+}
+.v3-fact:hover,
+.v3-fact[aria-expanded="true"] {
+  background: var(--mark);
+  color: var(--ground);
+  text-decoration-color: transparent;
+}
+
+.v3-history {
+  margin-top: 1.25rem;
+  padding: 1.25rem 0 1.5rem 1.1rem;
+  border-left: 3px solid var(--mark);
+  max-width: 46rem;
+}
+.v3-history-line {
+  font-size: 1.1rem;
+  margin-bottom: 1.1rem !important;
+  max-width: 38rem;
+}
+.v3-key {
+  font-size: 0.85rem;
+  color: var(--soft);
+  margin-top: 0.6rem !important;
+}
+.v3-chart {
+  display: block;
+  width: 100%;
+  max-width: 34rem;
+  height: auto;
+}
+.v3-bar {
+  fill: var(--soft);
+}
+.v3-bar-dim {
+  fill: #6f8a76;
+}
+.v3-bar-mark {
+  fill: var(--mark);
+}
+.v3-usual {
+  stroke: var(--text);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.v3-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.v3-weeks {
+  border-collapse: collapse;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+.v3-weeks th {
+  text-align: left;
+  font-weight: 400;
+  color: var(--soft);
+  padding: 0.28rem 1.1rem 0.28rem 0;
+  white-space: nowrap;
+}
+.v3-weeks thead th {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.v3-weeks td {
+  padding: 0.28rem 1.1rem 0.28rem 0;
+}
+.v3-weeks td:last-child {
+  text-align: right;
+  padding-right: 0;
+}
+.v3-slots {
+  display: inline-flex;
+  gap: 4px;
+  vertical-align: middle;
+}
+.v3-slots i {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--soft);
+}
+.v3-slots i[data-done="true"] {
+  background: var(--text);
+  border-color: var(--text);
+}
+.v3-slots i[data-done="true"][data-kind="run"] {
+  background: var(--mark);
+  border-color: var(--mark);
+}
+.v3-slots i[data-extra="true"] {
+  opacity: 0.55;
+}
+
+.v3-books,
+.v3-records {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.v3-books li {
+  display: grid;
+  grid-template-columns: 4.2rem 1fr;
+  gap: 0 0.75rem;
+  padding: 0.45rem 0;
+  border-top: 1px solid var(--line);
+}
+.v3-books span {
+  color: var(--soft);
+  font-size: 0.9rem;
+  grid-row: span 2;
+  padding-top: 0.15rem;
+}
+.v3-books b {
+  font-weight: 500;
+}
+.v3-books em {
+  font-style: normal;
+  color: var(--soft);
+  font-size: 0.9rem;
+}
+.v3-records li {
+  display: grid;
+  grid-template-columns: 4.2rem 3.6rem 1fr;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.35rem 0;
+  font-variant-numeric: tabular-nums;
+}
+.v3-records span {
+  color: var(--soft);
+  font-size: 0.9rem;
+}
+.v3-records b {
+  font-weight: 700;
+  font-size: 1.15rem;
+}
+.v3-records i {
+  height: 0.7rem;
+  background: var(--mark);
+  min-width: 2px;
+}
+.v3-records-target b,
+.v3-records-target span {
+  color: var(--soft);
+}
+.v3-records-target i {
+  background: var(--soft);
+}
+
+.v3-foot {
+  max-width: 70rem;
+  margin: 4rem auto 0;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 2rem;
+  color: var(--soft);
+}
+.v3-foot h2 {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-weight: 500;
+  color: var(--text);
+  margin: 0 0 0.6rem;
+}
+.v3-foot p + p {
+  margin-top: 0.75rem;
+}
+
+@media (min-width: 800px) {
+  .v3 {
+    padding: 0 3rem 4rem;
+  }
+  .v3-who {
+    margin-top: 4.5rem;
+  }
+  .v3-sentence {
+    margin-top: 3rem;
+  }
+  .v3-history {
+    padding-left: 1.75rem;
+  }
+  .v3-foot {
+    grid-template-columns: 1.2fr 1fr;
+    gap: 4rem;
+    margin-top: 6rem;
+  }
+}

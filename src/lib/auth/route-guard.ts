@@ -5,8 +5,15 @@ const PUBLIC_SITE_PATHS: ReadonlySet<string> = new Set(["/", "/reading", "/runs"
 // One run's or workout's page: exactly one segment below the list, and nothing deeper.
 const PUBLIC_RECORD_PATH = /^\/(runs|workouts)\/[^/]+$/;
 
+// The redesign variations at /v: dev server only, and compiled out of a production build.
+const VARIATION_PATH = /^\/v(\/[123]?)?$/;
+
 function isPublicSitePath(pathname: string): boolean {
-  return PUBLIC_SITE_PATHS.has(pathname) || PUBLIC_RECORD_PATH.test(pathname);
+  return (
+    PUBLIC_SITE_PATHS.has(pathname) ||
+    PUBLIC_RECORD_PATH.test(pathname) ||
+    (import.meta.env.DEV && VARIATION_PATH.test(pathname))
+  );
 }
 
 export function isPublicPath(pathname: string): boolean {

@@ -1,0 +1,303 @@
+/* Variation 2, The Record. Scoped to .v2. */
+.v2 {
+  --paper: #fbfaf6;
+  --ink: #191817;
+  --soft: #5a5652;
+  --rule: #d8d3c8;
+  --red: #a8201a;
+  --bar: #a9a399;
+  --spine: 4.75rem;
+  min-height: 100vh;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Newsreader", "Iowan Old Style", Georgia, serif;
+  font-size: 1.1875rem;
+  line-height: 1.55;
+  font-variant-numeric: oldstyle-nums;
+  padding: 0 1.1rem 4rem;
+}
+.v2 *:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 3px;
+}
+.v2 a {
+  color: inherit;
+  text-decoration-color: var(--red);
+  text-underline-offset: 3px;
+}
+.v2 p {
+  margin: 0;
+}
+
+.v2-head {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 2.5rem 0 2.5rem;
+}
+.v2-kicker {
+  font-size: 0.82rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--red);
+  padding-bottom: 0.9rem;
+  border-bottom: 3px double var(--ink);
+}
+.v2 h1 {
+  font-size: clamp(3rem, 13vw, 6.5rem);
+  font-weight: 500;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  margin: 1.5rem 0 0;
+}
+.v2-stand {
+  font-size: 1.35rem;
+  line-height: 1.42;
+  margin-top: 1.5rem !important;
+  text-wrap: pretty;
+}
+.v2-contact {
+  margin-top: 1.25rem !important;
+  font-style: italic;
+  color: var(--soft);
+}
+.v2-nav {
+  margin-top: 2rem;
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+}
+.v2-nav ol {
+  list-style: none;
+  margin: 0;
+  padding: 0.55rem 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.25rem;
+  font-size: 0.98rem;
+}
+.v2-nav a {
+  text-decoration: none;
+  display: inline-block;
+  padding: 0.2rem 0;
+}
+.v2-nav a:hover {
+  text-decoration: underline;
+}
+.v2-nav span {
+  color: var(--red);
+  font-variant-numeric: lining-nums;
+  font-size: 0.8em;
+  letter-spacing: 0.06em;
+}
+.v2-legend,
+.v2-note {
+  margin-top: 1.25rem !important;
+  font-size: 0.95rem;
+  color: var(--soft);
+  line-height: 1.5;
+}
+.v2-legend-title {
+  font-style: italic;
+  color: var(--ink);
+}
+.v2-legend i {
+  display: inline-block;
+  width: 1.1rem;
+  height: 0.6rem;
+  margin-right: 0.15rem;
+}
+.v2-k-weight {
+  height: 0 !important;
+  border-top: 2px solid var(--ink);
+  vertical-align: 0.3rem;
+}
+.v2-k-lifts {
+  background: var(--bar);
+}
+.v2-k-runs {
+  background: var(--red);
+}
+
+/* An era: the spine on the left, its account on the right. */
+.v2-era {
+  display: grid;
+  grid-template-columns: var(--spine) minmax(0, 1fr);
+  gap: 0 1.1rem;
+  max-width: 58rem;
+  margin: 0 auto;
+  border-top: 1px solid var(--ink);
+  scroll-margin-top: 0.5rem;
+}
+.v2-spine {
+  position: relative;
+  border-right: 1px solid var(--rule);
+  min-height: 12rem;
+}
+.v2-spine svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.v2-spine-empty span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 35%;
+  border-left: 2px dotted var(--bar);
+}
+.v2-kg {
+  stroke: var(--rule);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.v2-weight {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.v2-lifts {
+  fill: var(--bar);
+}
+.v2-runs {
+  fill: var(--red);
+}
+.v2-year,
+.v2-tick {
+  position: absolute;
+  left: 0;
+  font-size: 0.68rem;
+  line-height: 1;
+  font-variant-numeric: lining-nums;
+  letter-spacing: 0.04em;
+  color: var(--soft);
+  background: var(--paper);
+  padding: 2px 3px 2px 0;
+  transform: translateY(2px);
+}
+.v2-year {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.v2-body {
+  padding: 1.5rem 0 3rem;
+  max-width: 36rem;
+}
+.v2 h2 {
+  font-size: 2.1rem;
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+.v2-numeral {
+  display: block;
+  font-size: 0.85rem;
+  letter-spacing: 0.2em;
+  color: var(--red);
+  font-variant-numeric: lining-nums;
+  margin-bottom: 0.4rem;
+}
+.v2-span {
+  display: block;
+  font-size: 1rem;
+  font-style: italic;
+  letter-spacing: 0;
+  color: var(--soft);
+  margin-top: 0.3rem;
+}
+.v2-lede {
+  font-size: 1.3rem;
+  line-height: 1.4;
+  margin-top: 1rem !important;
+  text-wrap: pretty;
+}
+.v2-entry {
+  margin-top: 1.6rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--rule);
+}
+.v2-date {
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-variant-numeric: lining-nums;
+  color: var(--soft);
+  margin-bottom: 0.3rem !important;
+}
+.v2-date b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.v2-entry[data-kind="Stall"] .v2-date b {
+  color: var(--red);
+}
+.v2-gap {
+  font-family: ui-monospace, "Cascadia Mono", Menlo, monospace;
+  font-size: 0.72em;
+  font-style: normal;
+  background: #fbeeb8;
+  color: #4a3b00;
+  padding: 0.1em 0.3em;
+}
+
+.v2-foot {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding-top: 1.5rem;
+  border-top: 3px double var(--ink);
+  font-size: 1rem;
+  color: var(--soft);
+}
+.v2-foot p + p {
+  margin-top: 0.75rem;
+  font-size: 1.25rem;
+  color: var(--ink);
+}
+
+@media (min-width: 760px) {
+  .v2 {
+    --spine: 15rem;
+    font-size: 1.25rem;
+    padding: 0 2rem 6rem;
+  }
+  .v2-head {
+    padding: 4.5rem 0 3.5rem;
+  }
+  .v2-stand {
+    font-size: 1.6rem;
+  }
+  .v2-era {
+    gap: 0 3rem;
+  }
+  .v2-body {
+    padding: 2.25rem 0 4.5rem;
+  }
+  .v2 h2 {
+    font-size: 2.9rem;
+  }
+  .v2-year,
+  .v2-tick {
+    font-size: 0.78rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .v2 {
+    scroll-behavior: smooth;
+  }
+}
+
+/* The highest and lowest monthly averages, labelled where the line turns. */
+.v2-mark {
+  position: absolute;
+  font-size: 0.68rem;
+  line-height: 1;
+  font-variant-numeric: lining-nums;
+  white-space: nowrap;
+  background: var(--paper);
+  padding: 1px 2px;
+  transform: translate(4px, -50%);
+}
