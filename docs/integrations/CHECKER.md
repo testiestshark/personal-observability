@@ -1,6 +1,6 @@
 # The checker
 
-**Status: built (#252), not live. Going live is #257.**
+**Status: built (#252, #254), not live. Going live is #257.**
 
 A small worker that messages the owner when something has stopped working, so that nobody has to
 open the app to notice. The agreed design is in the comment of 2026-12-27 on
@@ -8,8 +8,8 @@ open the app to notice. The agreed design is in the comment of 2026-12-27 on
 [CONTEXT.md](../../CONTEXT.md).
 
 ```text
-sync_runs -> hourly checker -> ntfy -> the owner's phone
-                            -> ping service -> an email if the pings stop
+sync_runs   -> hourly checker -> ntfy -> the owner's phone
+public site ->                -> ping service -> an email if the pings stop
 ```
 
 The code is `scripts/checker/checker.py`, standard library only. It signs in as the owner, so Row
@@ -20,10 +20,24 @@ Level Security applies to what it reads.
 | Problem       | Message when                                                                                                | Checked      |
 | ------------- | ----------------------------------------------------------------------------------------------------------- | ------------ |
 | Broken source | Garmin, Hevy, GitHub or Goodreads has had no good **Worker run** for 24 hours or more, or has never had one | Each morning |
+| Site down     | The **Public site**'s home page does not load, or loads without its published data, twice in a row          | Every run    |
 
-It looks only at when each source last had a good Worker run. A quiet day, an old **Device sync** and
+For sources, it looks only at when each one last had a good Worker run. A quiet day, an old **Device sync** and
 missing nutrition therefore never give a message. The 24 hours are for messages only: the app's
 **Stale** label keeps its own 3 hours.
+
+### The public site
+
+The page can load while its data cannot be read, so the home page says which in a response header:
+`X-Published-Data` is `read` or `unavailable` (`homePageHeaders` in `src/lib/public-site/cache.ts`).
+It is `unavailable` if any part of the page could not be read, which the page already says in words.
+A day with no records, or an **Unpublished day**, was still read. A page without the header counts as
+a failure, because it is not our page.
+
+Shared caches may keep the page for five minutes, so each check asks for an address with a new
+`?check=` number, which no cache has a copy of.
+
+The live site must have the header before the checker is live, or every check fails: publish the site first.
 
 ## When it sends a message
 
@@ -31,9 +45,12 @@ missing nutrition therefore never give a message. The 24 hours are for messages 
   **Local day**. If that run is missed, the next one that day does it.
 - A problem gives one message a day until it is fixed, then one "working again" at the next
   morning check. There is no "all fine" message.
+- A site failure is looked for on every run. The first is only logged. The second in a row sends a
+  message at once, day or night, repeated at 08:00 each day while the site is down. "Working again"
+  is sent on the first good check.
 - A message ntfy refuses is tried again an hour later, or the next morning if the day has ended. The check is done afresh, so what is
   sent is still true: a problem that has cleared by then is not reported.
-- A message names the source and how long it has been, and nothing else.
+- A message names the source and how long it has been, or how the site failed, and nothing else.
 
 What was sent is kept in a small state file on the worker's volume. Each run reads
 and saves it before it sends anything. If either fails, nothing is sent and the run fails, because the
@@ -63,7 +80,7 @@ its text, which could quote an address.
 A new source needs a line in `SOURCES` in `checker.py`, or nothing watches it.
 
 For another kind of problem, write a function that returns every current `Problem` of its kind, and add it to the list of checks in
-`main()` as a `Check`. Repeats, "working again", retries and the ping then work as above. A problem's
+`main()` as a `Check`. `is_hourly` does it on every run, and `finds_needed` waits for that many finds in a row. Repeats, "working again", retries and the ping then work as above. A problem's
 `name` and `detail` are sent to ntfy, so keep personal data out of them. If a check cannot find
 out, it must raise: returning no problems means "working again".
 
@@ -78,8 +95,10 @@ bun run checker:test-message   # send a test message now
 bun run checker:test           # the unit tests, in the image Railway builds
 ```
 
-- Before 08:00, or when that day's check is done, a run has nothing to check. Delete
+- Before 08:00, or when that day's check is done, a run checks only the site. Delete
   `.checker/` (gitignored), which holds the state, to have it check again.
+- To check the site too, put `PUBLIC_SITE_URL=http://localhost:8080` in `.env.local` while `bun run local`
+  is running. Without it a run says that the site was not checked.
 - Local data is a copy, so its Worker runs are usually old and every source is reported.
 - Without `CHECKER_PING_URL` a local run says that no ping was sent. Never put the live address there: a
   local ping would hide that the live checker has stopped.

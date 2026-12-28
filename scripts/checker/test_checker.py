@@ -236,8 +236,78 @@ class RunTests(unittest.TestCase):
         self.assertEqual(self.pings, 0)
 
 
+    def site(self) -> Check:
+        return Check("site", self.find, is_hourly=True, finds_needed=2)
+
+    def test_an_hourly_problem_needs_two_finds_in_a_row_then_is_sent_at_once_at_night(self) -> None:
+        night = MORNING + 15 * HOUR
+        for hour, is_down, expected in (
+            (0, True, []),
+            (1, False, []),
+            (2, True, []),
+            (3, True, ["Site: broken"]),
+            (4, False, ["Site: broken", "Site: working again"]),
+            (5, False, ["Site: broken", "Site: working again"]),
+            (6, True, ["Site: broken", "Site: working again"]),
+        ):
+            with self.subTest(hour=hour):
+                self.breaks(*(["Site"] if is_down else []))
+                self.run_at(night + hour * HOUR, [self.site()])
+                self.assertEqual(self.sent, expected)
+
+    def test_an_hourly_problem_repeats_each_morning_and_not_at_midnight(self) -> None:
+        self.breaks("Site")
+        sent_at = []
+        for hour in range(14, 62):
+            before = len(self.sent)
+            self.run_at(MORNING + hour * HOUR, [self.site()])
+            if len(self.sent) > before:
+                sent_at.append(hour)
+        # Down from 22:02, told at 23:02, then at 08:02 on each of the next two days.
+        self.assertEqual(sent_at, [15, 24, 48])
+
+    def test_an_hourly_problem_stops_neither_the_other_checks_nor_the_ping(self) -> None:
+        self.breaks("Site")
+        source = Check("source", lambda: [Problem("garmin", "Garmin", "broken")])
+        for hour in range(3):
+            self.assertTrue(self.run_at(MORNING + hour * HOUR, [self.site(), source]))
+        self.assertEqual(self.sent, ["Garmin: broken", "Site: broken"])
+        self.assertEqual(self.pings, 3)
+
+    def test_a_refused_hourly_message_withholds_the_ping_and_is_tried_again(self) -> None:
+        self.breaks("Site")
+        self.refused = {"Site"}
+        self.assertTrue(self.run_at(MORNING, [self.site()]))
+        self.assertFalse(self.run_at(MORNING + HOUR, [self.site()]))
+        self.assertEqual((self.sent, self.pings), ([], 1))
+        self.refused = set()
+        self.assertTrue(self.run_at(MORNING + 2 * HOUR, [self.site()]))
+        self.assertEqual((self.sent, self.pings), (["Site: broken"], 2))
+
+    def test_the_hourly_check_goes_on_while_a_morning_check_is_unfinished(self) -> None:
+        # The first ever run is at night, so no morning check has finished.
+        night = MORNING - 6 * HOUR
+        self.breaks("Site")
+        for hour in range(2):
+            self.run_at(night + hour * HOUR, [self.site()])
+        self.assertEqual((self.sent, self.pings), (["Site: broken"], 0))
+
+    def test_a_state_file_from_before_the_counts_still_works(self) -> None:
+        told = {"source/garmin": {"name": "Garmin", "last_sent_on": "2026-12-27"}}
+        old = {"morning_done_on": "2026-12-27", "problems": told}
+        self.path.write_text(json.dumps(old), encoding="utf-8")
+        self.assertTrue(self.run_at(MORNING))
+        self.assertEqual(self.sent, ["Garmin: working again"])
+
+
 class Response(io.BytesIO):
     status = 200
+
+    def __init__(self, body: bytes, headers: dict[str, str] | None = None) -> None:
+        super().__init__(body)
+        self.headers = Message()
+        for name, value in (headers or {}).items():
+            self.headers[name] = value
 
 
 class CommandTests(unittest.TestCase):
@@ -254,11 +324,14 @@ class CommandTests(unittest.TestCase):
             "NTFY_TOPIC": TOPIC,
             "CHECKER_PING_URL": PING_URL,
             "CHECKER_STATE_FILE": str(Path(folder.name) / "state.json"),
+            "PUBLIC_SITE_URL": "https://site.example.com",
         }
+        self.now = MORNING
         self.rows = runs()
         self.requests: list = []
         self.ntfy = lambda: Response(b'{"event":"message"}')
         self.pinged = lambda: Response(b"OK")
+        self.site = lambda: Response(b"<html>", {"x-published-data": "read"})
 
     def urlopen(self, request, timeout):
         self.requests.append(request)
@@ -267,6 +340,8 @@ class CommandTests(unittest.TestCase):
             return self.ntfy()
         if url.hostname == "ping.example.com":
             return self.pinged()
+        if url.hostname == "site.example.com":
+            return self.site()
         if url.path == "/auth/v1/token":
             return Response(b'{"access_token":"token"}')
         self.assertEqual(url.path, "/rest/v1/sync_runs")
@@ -277,7 +352,7 @@ class CommandTests(unittest.TestCase):
         with (
             patch.dict(os.environ, self.env, clear=True),
             patch.object(checker, "urlopen", self.urlopen),
-            patch.object(checker, "utc_now", lambda: MORNING),
+            patch.object(checker, "utc_now", lambda: self.now),
             patch("sys.argv", ["checker.py", name]),
             redirect_stdout(output),
             redirect_stderr(output),
@@ -301,13 +376,87 @@ class CommandTests(unittest.TestCase):
         self.rows = runs(garmin=30 * HOUR)
         code, _ = self.command()
         self.assertEqual(code, 0)
-        self.assertEqual(self.hosts(), ["127.0.0.1", "127.0.0.1", "ntfy.sh", "ping.example.com"])
-        self.assertEqual(self.requests[1].get_header("Authorization"), "Bearer token")
+        self.assertEqual(
+            self.hosts(),
+            ["site.example.com", "127.0.0.1", "127.0.0.1", "ntfy.sh", "ping.example.com"],
+        )
+        self.assertEqual(self.requests[2].get_header("Authorization"), "Bearer token")
         [message] = self.messages()
         self.assertEqual(message["message"], "Garmin: no good worker run for 30 hours")
         # In the body, never in an address, which errors and proxies tend to repeat.
         self.assertEqual(message["topic"], TOPIC)
-        self.assertNotIn(TOPIC, self.requests[2].full_url)
+        self.assertNotIn(TOPIC, self.requests[3].full_url)
+
+    def test_a_page_that_fails_and_a_page_without_its_data_both_count_as_down(self) -> None:
+        def fails():
+            raise HTTPError("https://site.example.com", 500, "", Message(), io.BytesIO(b""))
+
+        def times_out():
+            raise TimeoutError()
+
+        no_load = "Public site: the page does not load"
+        no_data = "Public site: the page loads without its published data"
+        for name, site, expected in (
+            ("error", fails, no_load),
+            ("timeout", times_out, no_load),
+            ("data", lambda: Response(b"", {"X-Published-Data": "unavailable"}), no_data),
+            ("another page", lambda: Response(b"<html>"), no_data),
+        ):
+            with self.subTest(name):
+                self.setUp()
+                self.site = site
+                self.assertEqual(self.command()[0], 0)
+                self.assertEqual(self.messages(), [])
+                self.now += HOUR
+                self.assertEqual(self.command()[0], 0)
+                self.assertEqual([m["message"] for m in self.messages()], [expected])
+                self.assertEqual(self.hosts().count("ping.example.com"), 2)
+
+    def test_the_two_kinds_of_site_failure_count_together(self) -> None:
+        self.site = lambda: Response(b"")
+        self.command()
+        self.now += HOUR
+        self.site = lambda: (_ for _ in ()).throw(URLError("no route"))
+        self.command()
+        self.assertEqual(len(self.messages()), 1)
+
+    def test_every_run_asks_for_the_page_at_an_address_no_cache_has_seen(self) -> None:
+        self.command()
+        self.now += HOUR
+        self.command()
+        asked = [r for r in self.requests if urlsplit(r.full_url).hostname == "site.example.com"]
+        self.assertEqual(len({r.full_url for r in asked}), 2)
+        self.assertEqual(asked[0].get_header("Cache-control"), "no-cache")
+
+    def test_a_local_site_is_reached_from_the_container_under_its_own_name(self) -> None:
+        self.command()
+        self.assertFalse(self.requests[0].has_header("Host"))
+
+        self.requests.clear()
+        self.env |= {"CHECKER_IN_DOCKER": "true", "PUBLIC_SITE_URL": "http://localhost:8080"}
+        with patch.object(checker, "DOCKER_HOST", "site.example.com"):
+            self.command()
+        self.assertEqual(self.requests[0].host, "site.example.com:8080")
+        self.assertEqual(self.requests[0].get_header("Host"), "localhost:8080")
+
+    def test_the_site_address_is_optional_only_away_from_railway(self) -> None:
+        self.env["PUBLIC_SITE_URL"] = ""
+        code, output = self.command()
+        self.assertEqual(code, 0)
+        self.assertIn("public site was not checked", output)
+
+        self.env["RAILWAY_ENVIRONMENT_NAME"] = "production"
+        code, output = self.command()
+        self.assertEqual(code, 1)
+        self.assertIn("PUBLIC_SITE_URL", output)
+
+    def test_a_malformed_site_address_is_refused(self) -> None:
+        for value in ("site.example.com", "https://site.example.com/runs", "https://[bad"):
+            with self.subTest(value=value):
+                self.env["PUBLIC_SITE_URL"] = value
+                code, output = self.command()
+                self.assertEqual((code, self.requests), (1, []))
+                self.assertIn("PUBLIC_SITE_URL", output)
 
     def test_failures_never_print_a_secret(self) -> None:
         def raises(error):

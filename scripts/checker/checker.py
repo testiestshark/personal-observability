@@ -15,6 +15,7 @@ import sys
 import unittest
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from email.message import Message
 from http.client import HTTPException
 from pathlib import Path
 from typing import Any, Callable
@@ -31,6 +32,10 @@ NTFY_URL = "https://ntfy.sh/"
 SOURCES = {"garmin": "Garmin", "hevy": "Hevy", "github": "GitHub", "goodreads": "Goodreads"}
 # For messages only. The app's Stale label has its own, shorter threshold.
 BROKEN_AFTER = timedelta(hours=24)
+# The home page's answer to whether its published data could be read. It is set in
+# src/lib/public-site/cache.ts, so change the two together.
+SITE_DATA_HEADER = "X-Published-Data"
+SITE_DATA_READ = "read"
 LOCAL_HOSTS = {"127.0.0.1", "localhost"}
 DOCKER_HOST = "host.docker.internal"
 
@@ -50,10 +55,16 @@ class Problem:
 
 @dataclass(frozen=True)
 class Check:
-    """Finds every current problem of one kind. Its name keeps their ids apart from other kinds'."""
+    """Finds every current problem of one kind. Its name keeps their ids apart from other kinds'.
+
+    It is done each morning, or on every run if `is_hourly`. A problem gives a message once it has
+    been found `finds_needed` times in a row.
+    """
 
     name: str
     find: Callable[[], list[Problem]]
+    is_hourly: bool = False
+    finds_needed: int = 1
 
 
 def broken_sources(rows: list[dict[str, Any]], now: datetime) -> list[Problem]:
@@ -81,7 +92,8 @@ class StateFile:
     """What the checker remembers between runs.
 
     `morning_done_on` is the last Local day whose morning check finished. `problems` holds each
-    problem the owner has been told about and not yet told is fixed.
+    problem the owner has been told about and not yet told is fixed. `finds_in_a_row` counts how
+    many times running each current problem has been found, whether or not it was sent.
     """
 
     def __init__(self, path: Path) -> None:
@@ -91,11 +103,13 @@ class StateFile:
         try:
             state = json.loads(self._path.read_text(encoding="utf-8"))
         except FileNotFoundError:
-            return {"morning_done_on": None, "problems": {}}
+            return {"morning_done_on": None, "problems": {}, "finds_in_a_row": {}}
         except (OSError, ValueError):
             raise CheckerError("The checker's state file could not be read.") from None
         if not isinstance(state, dict) or not {"morning_done_on", "problems"} <= state.keys():
             raise CheckerError("The checker's state file is not valid.")
+        # Files from before #254 have no counts.
+        state.setdefault("finds_in_a_row", {})
         return state
 
     def save(self, state: dict[str, Any]) -> None:
@@ -132,26 +146,35 @@ def run(
     # Fails here, before anything is sent, if what was sent could not be remembered.
     store.save(state)
 
-    done = state["morning_done_on"] == last_due.isoformat()
-    if not done and not is_morning_due:
-        print("The last morning check did not finish. No ping until the next one does.")
-        return True
-    if not done:
-        # A list, so that one failure does not skip the checks after it.
-        if not all([_report(check, today.isoformat(), state, store, send) for check in checks]):
+    def report_all(due: list[Check]) -> bool:
+        # A list, so that one failure does not skip the checks after it. The day is the one that
+        # began at 08:00, so a message sent at night is repeated in the morning, not at midnight.
+        return all([_report(check, last_due.isoformat(), state, store, send) for check in due])
+
+    is_hourly_finished = report_all([check for check in checks if check.is_hourly])
+    if not is_hourly_finished:
+        print("The hourly check did not finish. The next run tries again.", file=sys.stderr)
+
+    if state["morning_done_on"] != last_due.isoformat():
+        if not is_morning_due:
+            print("The last morning check did not finish. No ping until the next one does.")
+            return is_hourly_finished
+        if not report_all([check for check in checks if not check.is_hourly]):
             print("The morning check did not finish. The next run tries again.", file=sys.stderr)
             return False
-        state["morning_done_on"] = today.isoformat()
+        state["morning_done_on"] = last_due.isoformat()
         store.save(state)
         print("The morning check finished.")
+    if not is_hourly_finished:
+        return False
     ping()
     return True
 
 
 def _report(
-    check: Check, today: str, state: dict[str, Any], store: StateFile, send: Callable[[str], None]
+    check: Check, day: str, state: dict[str, Any], store: StateFile, send: Callable[[str], None]
 ) -> bool:
-    """Send what one check has to say today. True if it finished and every message was taken."""
+    """Send what one check has to say on `day`. True if it finished and every message was taken."""
     try:
         found = {f"{check.name}/{problem.id}": problem for problem in check.find()}
     except Exception as error:
@@ -160,6 +183,13 @@ def _report(
         print(f"The {check.name} check failed: {reason}", file=sys.stderr)
         return False
 
+    counts = state["finds_in_a_row"]
+    for key in [key for key in counts if key.startswith(f"{check.name}/") and key not in found]:
+        del counts[key]
+    for key in found:
+        counts[key] = counts.get(key, 0) + 1
+    store.save(state)
+
     told = state["problems"]
     messages = {
         key: f"{told[key]['name']}: working again"
@@ -167,7 +197,9 @@ def _report(
         if key.startswith(f"{check.name}/") and key not in found
     }
     for key, problem in found.items():
-        if key not in told or told[key]["last_sent_on"] != today:
+        if counts[key] < check.finds_needed:
+            print(f"The {check.name} check found a problem, but not yet often enough to send.")
+        elif key not in told or told[key]["last_sent_on"] != day:
             messages[key] = f"{problem.name}: {problem.detail}"
 
     all_taken = True
@@ -179,7 +211,7 @@ def _report(
             all_taken = False
             continue
         if key in found:
-            told[key] = {"name": found[key].name, "last_sent_on": today}
+            told[key] = {"name": found[key].name, "last_sent_on": day}
         else:
             del told[key]
         # After each message, so a run that is cut short does not repeat it.
@@ -187,11 +219,12 @@ def _report(
     return all_taken
 
 
-def _fetch(service: str, request: Request) -> bytes:
-    """The response body. An error names only the service, as others can quote the address."""
+def _fetch(service: str, request: Request) -> tuple[bytes, Message]:
+    """The response's body and headers. An error names only the service, as others can quote the
+    address."""
     try:
         with urlopen(request, timeout=30) as response:
-            return response.read()
+            return response.read(), response.headers
     except HTTPError as error:
         error.close()
         raise CheckerError(f"{service} refused the request ({error.code}).") from None
@@ -201,7 +234,8 @@ def _fetch(service: str, request: Request) -> bytes:
 
 def _fetch_json(service: str, request: Request) -> Any:
     try:
-        return json.loads(_fetch(service, request))
+        body, _ = _fetch(service, request)
+        return json.loads(body)
     except ValueError:
         raise CheckerError(f"{service} sent an answer that is not JSON.") from None
 
@@ -255,9 +289,9 @@ def pinger() -> Callable[[], None]:
     return ping
 
 
-def supabase_url() -> str:
-    """SUPABASE_URL, made reachable from the container when it is on this computer."""
-    value = _setting("SUPABASE_URL").rstrip("/")
+def _reachable(address: str) -> str:
+    """The address, made reachable from the container when it is on this computer."""
+    value = address.rstrip("/")
     parts = urlsplit(value)
     in_docker = os.getenv("CHECKER_IN_DOCKER", "").lower() == "true"
     if not in_docker or parts.hostname not in LOCAL_HOSTS:
@@ -267,7 +301,7 @@ def supabase_url() -> str:
 
 
 def source_check(now: datetime) -> Check:
-    base_url = supabase_url()
+    base_url = _reachable(_setting("SUPABASE_URL"))
     key = _setting("SUPABASE_PUBLISHABLE_KEY")
     credentials = {
         "email": _setting("PERSONAL_OBSERVABILITY_APP_EMAIL"),
@@ -298,6 +332,46 @@ def source_check(now: datetime) -> Check:
     return Check("source", find)
 
 
+def site_check(now: datetime) -> Check | None:
+    """Whether the Public site loads, with its published data. None when there is no address for it,
+    which only a local run may leave out."""
+    on_railway = bool(os.getenv("RAILWAY_ENVIRONMENT_NAME"))
+    if not on_railway and not os.getenv("PUBLIC_SITE_URL", "").strip():
+        print("The public site was not checked: PUBLIC_SITE_URL is not set.")
+        return None
+
+    address = _setting("PUBLIC_SITE_URL")
+    try:
+        parts = urlsplit(address)
+        is_valid = parts.scheme in {"http", "https"} and bool(parts.hostname)
+    except ValueError:
+        is_valid = False
+    if not is_valid or parts.path.strip("/") or parts.query or parts.fragment:
+        raise CheckerError("PUBLIC_SITE_URL must be the site's address with no path.")
+
+    # Some hosts refuse Python's own user agent.
+    headers = {"Cache-Control": "no-cache", "User-Agent": "personal-observability-checker"}
+    base_url = _reachable(address)
+    if urlsplit(base_url).hostname != parts.hostname:
+        # The dev server refuses a host name it does not know, such as Docker's.
+        headers["Host"] = parts.netloc
+    # A shared cache may keep the page for five minutes, but has no copy of a new address.
+    request = Request(f"{base_url}/?check={int(now.timestamp())}", headers=headers)
+
+    def find() -> list[Problem]:
+        try:
+            _, headers = _fetch("The public site", request)
+        except CheckerError as error:
+            print(error)
+            return [Problem("home", "Public site", "the page does not load")]
+        # A page without the header is not ours, such as a host's own error page.
+        if headers.get(SITE_DATA_HEADER) != SITE_DATA_READ:
+            return [Problem("home", "Public site", "the page loads without its published data")]
+        return []
+
+    return Check("site", find, is_hourly=True, finds_needed=2)
+
+
 def state_file() -> StateFile:
     path = Path(os.getenv("CHECKER_STATE_FILE", "/data/checker-state.json"))
     if os.getenv("RAILWAY_ENVIRONMENT_NAME"):
@@ -325,7 +399,8 @@ def main() -> int:
     try:
         if command == "run":
             now = utc_now()
-            return 0 if run(now, [source_check(now)], state_file(), ntfy_sender(), pinger()) else 1
+            checks = [check for check in (site_check(now), source_check(now)) if check]
+            return 0 if run(now, checks, state_file(), ntfy_sender(), pinger()) else 1
         if command == "test-message":
             ntfy_sender()("Test message from the checker")
             print("ntfy took the test message.")
