@@ -20,8 +20,11 @@ Level Security applies to what it reads.
 | Problem       | Message when                                                                                                | Checked      |
 | ------------- | ----------------------------------------------------------------------------------------------------------- | ------------ |
 | Broken source | Garmin, Hevy, GitHub or Goodreads has had no good **Worker run** for 24 hours or more, or has never had one | Each morning |
+| Backup        | The newest is over 8 days old, or has lost rows since the one before                                        | Each morning |
 
-It looks only at when each source last had a good Worker run. A quiet day, an old **Device sync** and
+It also makes the backup, once a week. See [BACKUP.md](../BACKUP.md).
+
+For a broken source it looks only at when that source last had a good Worker run. A quiet day, an old **Device sync** and
 missing nutrition therefore never give a message. The 24 hours are for messages only: the app's
 **Stale** label keeps its own 3 hours.
 
@@ -33,7 +36,7 @@ missing nutrition therefore never give a message. The 24 hours are for messages 
   morning check. There is no "all fine" message.
 - A message ntfy refuses is tried again an hour later, or the next morning if the day has ended. The check is done afresh, so what is
   sent is still true: a problem that has cleared by then is not reported.
-- A message names the source and how long it has been, and nothing else.
+- A message names what is wrong and for how long, and nothing else personal.
 
 What was sent is kept in a small state file on the worker's volume. Each run reads
 and saves it before it sends anything. If either fails, nothing is sent and the run fails, because the
@@ -63,8 +66,9 @@ its text, which could quote an address.
 A new source needs a line in `SOURCES` in `checker.py`, or nothing watches it.
 
 For another kind of problem, write a function that returns every current `Problem` of its kind, and add it to the list of checks in
-`main()` as a `Check`. Repeats, "working again", retries and the ping then work as above. A problem's
-`name` and `detail` are sent to ntfy, so keep personal data out of them. If a check cannot find
+`morning_checks()` as a `Check`. Repeats, "working again", retries and the ping then work as above. A problem's
+`name`, `detail` and `cleared` are sent to ntfy, so keep personal data out of them. `cleared` replaces "working again" where that would
+not be true. If a check cannot find
 out, it must raise: returning no problems means "working again".
 
 ## Running it locally
@@ -81,6 +85,7 @@ bun run checker:test           # the unit tests, in the image Railway builds
 - Before 08:00, or when that day's check is done, a run has nothing to check. Delete
   `.checker/` (gitignored), which holds the state, to have it check again.
 - Local data is a copy, so its Worker runs are usually old and every source is reported.
+- A local backup needs a local key, from `bun run backup:key`. Without one, the run reports that none has been made.
 - Without `CHECKER_PING_URL` a local run says that no ping was sent. Never put the live address there: a
   local ping would hide that the live checker has stopped.
 

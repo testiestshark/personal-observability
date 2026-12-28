@@ -26,7 +26,7 @@ coverage
 .github-sync/
 .goodreads-sync/
 
-# What a local checker has already sent.
+# What a local checker has already sent, and its backups.
 .checker/
 
 # Data exports, such as the Goodreads one, which holds private notes and reviews (#224).

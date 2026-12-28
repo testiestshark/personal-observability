@@ -53,7 +53,7 @@ export default defineRailway(() => {
     volumeMounts: { "/data": goodreadsData },
   });
 
-  // Holds what the checker has already sent. The checker refuses to run without it.
+  // Holds the backups, and what the checker has already sent. It refuses to run without it.
   const checkerData = volume("checker-volume", {
     alerts: { usage: { "100": {}, "80": {}, "95": {} } },
     allowOnlineResize: true,

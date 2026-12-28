@@ -36,6 +36,7 @@
     "checker:test-message": "docker compose --env-file .env.local -f docker-compose.checker.yml run --rm --build checker test-message",
     "checker:test": "docker compose --env-file .env.local -f docker-compose.checker.yml run --rm --build checker test",
     "nutrition:token": "bun scripts/nutrition-token.ts",
+    "backup:key": "bun scripts/backup-key.ts",
     "verify": "bun run lint && bun run build && bun run typecheck && bun run test"
   },
   "dependencies": {
