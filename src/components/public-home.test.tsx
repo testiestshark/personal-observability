@@ -314,6 +314,15 @@ describe("PublicHome", () => {
     );
   });
 
+  it("leads from each section link to that section", () => {
+    show(SOURCES);
+    const sections = within(screen.getByRole("navigation", { name: "Sections" }));
+
+    expect(sections.getByRole("link", { name: /^Runs/ })).toHaveAttribute("href", "/runs");
+    expect(sections.getByRole("link", { name: /^Workouts/ })).toHaveAttribute("href", "/workouts");
+    expect(sections.getByRole("link", { name: /^Reading/ })).toHaveAttribute("href", "/reading");
+  });
+
   it("leaves the count off a section link whose source could not be read", () => {
     show({ ...SOURCES, runs: null });
     const sections = within(screen.getByRole("navigation", { name: "Sections" }));

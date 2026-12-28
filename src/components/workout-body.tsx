@@ -81,7 +81,7 @@ export function WorkoutBody({ workout }: { workout: WorkoutDetail }) {
 
 function ExerciseCard({ exercise }: { exercise: WorkoutExercise }) {
   return (
-    <div className="rounded-2xl border border-border bg-card p-4 md:p-5">
+    <div data-surface="" className="rounded-2xl border border-border bg-card p-4 md:p-5">
       <h3 className="text-sm font-medium text-foreground">{exercise.title}</h3>
       {exercise.notes && (
         <p className="mt-1 whitespace-pre-line text-xs text-muted-foreground">{exercise.notes}</p>

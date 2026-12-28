@@ -1,7 +1,7 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { ChevronLeft } from "lucide-react";
-import type { ReactNode } from "react";
+import { createFileRoute, notFound } from "@tanstack/react-router";
 
+import { PublicPage } from "@/components/public-page";
+import { publicPageLinks } from "@/components/public-page-links";
 import { PublishedRunView } from "@/components/published-run";
 import { activityIdSchema } from "@/lib/health/health.functions";
 import { publicHead } from "@/lib/public-site/brand";
@@ -18,7 +18,10 @@ export const Route = createFileRoute("/runs/$id")({
   },
   headers: ({ loaderData }) =>
     publicPageHeaders(loaderData?.result.status === "found" && loaderData.result.lapsLoaded),
-  head: () => publicHead("One run: its stats, splits and weather.", "Run"),
+  head: () => ({
+    ...publicHead("One run: its stats, splits and weather.", "Run"),
+    links: publicPageLinks,
+  }),
   component: PublicRun,
   notFoundComponent: RunNotFound,
 });
@@ -26,35 +29,13 @@ export const Route = createFileRoute("/runs/$id")({
 /** Part of the public site: it loads only from published views. */
 function PublicRun() {
   const { result } = Route.useLoaderData();
-  return (
-    <RunPage>
-      <PublishedRunView result={result} />
-    </RunPage>
-  );
+  return <PublishedRunView result={result} />;
 }
 
 function RunNotFound() {
   return (
-    <RunPage>
-      <h1 className="font-display text-2xl leading-tight">Run not found</h1>
-      <p className="mt-2 text-sm text-muted-foreground">There is no published run here.</p>
-    </RunPage>
-  );
-}
-
-function RunPage({ children }: { children: ReactNode }) {
-  return (
-    <main className="min-h-screen bg-background px-5 py-12 text-foreground">
-      <div className="mx-auto w-full max-w-3xl">
-        <Link
-          to="/runs"
-          className="mb-5 inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ChevronLeft className="h-4 w-4" />
-          All runs
-        </Link>
-        {children}
-      </div>
-    </main>
+    <PublicPage back={{ to: "/runs", label: "All runs" }} title="Run not found">
+      <p className="ph-note">There is no published run here.</p>
+    </PublicPage>
   );
 }

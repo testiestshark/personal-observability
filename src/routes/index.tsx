@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { PublicHome } from "@/components/public-home";
 import css from "@/components/public-home.css?url";
+import { PUBLIC_FONT } from "@/components/public-page-links";
 import { publicHead } from "@/lib/public-site/brand";
 import { homePageHeaders, PUBLIC_PAGE_MAX_AGE_SECONDS } from "@/lib/public-site/cache";
 import { dayFromSearch, publicLog } from "@/lib/public-site/public-days";
@@ -15,9 +16,6 @@ import {
 import { getPublishedRuns } from "@/lib/public-site/published-runs.functions";
 import { getPublishedSteps } from "@/lib/public-site/published-steps.functions";
 import { getPublishedWorkouts } from "@/lib/public-site/published-workouts.functions";
-
-/** The home page's typeface. The root already connects to this host for the rest of the site. */
-const FONT = "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap";
 
 /** As long as a shared cache keeps the page: choosing another day reads nothing new. */
 const FRESH_FOR_MS = PUBLIC_PAGE_MAX_AGE_SECONDS * 1000;
@@ -59,7 +57,7 @@ export const Route = createFileRoute("/")({
   head: () => ({
     ...publicHead("A daily log of Rhys Frampton's training, health and code."),
     links: [
-      { rel: "stylesheet", href: FONT },
+      { rel: "stylesheet", href: PUBLIC_FONT },
       { rel: "stylesheet", href: css },
     ],
   }),

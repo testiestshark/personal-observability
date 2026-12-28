@@ -1,4 +1,7 @@
-/** Labelled figures in a card, two or four to a row. */
+/**
+ * Labelled figures in a card, two or four to a row. `data-surface` marks a card for the
+ * public pages, which draw it their own way (public-page.css).
+ */
 export function StatGrid({
   label,
   tiles,
@@ -9,6 +12,7 @@ export function StatGrid({
   return (
     <section
       aria-label={label}
+      data-surface=""
       className="grid grid-cols-2 gap-3 rounded-3xl border border-border bg-card p-5 md:grid-cols-4 md:p-6"
     >
       {tiles.map((tile) => (

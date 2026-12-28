@@ -1,0 +1,157 @@
+/*
+ * The layout of a public page below the home page (components/public-page). The colours,
+ * the backdrops and the key-like buttons are the home page's, from public-home.css, which
+ * is loaded first; this adds the page's header, its lists and the look of the cards that
+ * the private pages share with it.
+ */
+
+.pp {
+  --measure: 46rem;
+}
+
+/* ---------- The header: the way back and the switch, then the title ---------- */
+
+.pp-top {
+  padding-top: 1.5rem;
+  padding-bottom: 2.25rem;
+}
+
+.pp-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 2.75rem;
+}
+
+.pp-back {
+  gap: 0.25rem;
+  padding-left: 0.5rem;
+}
+
+.pp-back svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.pp-title {
+  margin: 0.375rem 0 0;
+  font-size: clamp(2.5rem, 9vw, 4.5rem);
+  font-weight: 600;
+  letter-spacing: -0.055em;
+  line-height: 0.92;
+  overflow-wrap: anywhere;
+}
+
+.pp-title::after {
+  color: var(--primary);
+  content: ".";
+}
+
+.pp-body {
+  padding-top: 2rem;
+}
+
+/* ---------- A list of runs or workouts: each one a raised row ---------- */
+
+.pp-list {
+  display: grid;
+  gap: var(--gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pp a.pp-item {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--ink);
+  border-radius: var(--card-radius);
+  background: var(--card);
+  box-shadow: 3px 3px 0 color-mix(in oklch, var(--foreground) 50%, transparent);
+  transition:
+    transform 0.12s,
+    box-shadow 0.12s;
+}
+
+@media (hover: hover) {
+  .pp a.pp-item:hover {
+    box-shadow: 5px 5px 0 var(--primary);
+    transform: translate(-2px, -2px);
+  }
+
+  .pp a.pp-item:hover .ph-chevron {
+    transform: translateX(2px);
+  }
+}
+
+.pp a.pp-item:active {
+  box-shadow: 0 0 0 var(--ink);
+  transform: translate(3px, 3px);
+}
+
+.pp-when {
+  display: block;
+  margin-bottom: 0.125rem;
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+/* A list row's figures wrap on a narrow phone; on the home page they are cut short. */
+.pp a.pp-item .ph-rowdetail {
+  white-space: normal;
+}
+
+/* A note under the cards, clear of their shadow. */
+.pp .pp-below {
+  margin-top: 1.5rem;
+}
+
+.pp-pages {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 1.75rem;
+}
+
+/* ---------- The cards the private pages share: raised here, like the home page's ---------- */
+
+.pp [data-surface] {
+  border-color: var(--ink);
+  border-radius: var(--card-radius);
+  box-shadow: 4px 4px 0 color-mix(in oklch, var(--foreground) 50%, transparent);
+}
+
+/* Section headings are small labels here, as on the home page's cards. */
+.pp-body h2 {
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+/* The figures in a card of totals. */
+.pp [data-surface] p.font-display {
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+
+@media (min-width: 40rem) {
+  .pp-top {
+    padding-top: 2.5rem;
+    padding-bottom: 2.75rem;
+  }
+
+  .pp-bar {
+    margin-bottom: 3.5rem;
+  }
+
+  .pp a.pp-item {
+    padding: 1rem 1.25rem;
+  }
+}
