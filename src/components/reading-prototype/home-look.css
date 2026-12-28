@@ -1,0 +1,359 @@
+/* PROTOTYPE for #249. Throwaway: not for main. D's shelves in the home page's look.
+   Sits on top of public-home.css: the page root has the .ph class, so the colours, the
+   typeface, the contour header and the dotted band all come from there. */
+
+.ph .rp-top {
+  padding-top: 1.5rem;
+  padding-bottom: 2.5rem;
+}
+
+.ph .rp-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 2.5rem;
+}
+
+.ph .rp-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.4rem 0.8rem 0.4rem 0.5rem;
+  border: 1px solid var(--ink);
+  border-radius: var(--pill);
+  background: var(--card);
+  box-shadow: 2px 2px 0 var(--ink);
+  font-size: 0.875rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  transition:
+    transform 0.1s,
+    box-shadow 0.1s;
+}
+
+.ph .rp-key:hover {
+  box-shadow: 4px 4px 0 var(--primary);
+  transform: translate(-2px, -2px);
+}
+
+.ph .rp-key:active {
+  box-shadow: 0 0 0 var(--ink);
+  transform: translate(2px, 2px);
+}
+
+.ph .rp-key svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.ph .rp-key b {
+  margin-left: 0.4rem;
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+
+.ph .rp-years {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1.75rem;
+}
+
+/* Reading now */
+
+.ph .rp-now {
+  padding-bottom: 2.5rem;
+}
+
+.ph .rp-now ul {
+  display: grid;
+  gap: var(--gap);
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 40rem) {
+  .ph .rp-now ul {
+    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  }
+}
+
+.ph .rp-card {
+  min-width: 0;
+  padding: 1.25rem;
+  border: 1px solid var(--ink);
+  border-radius: var(--card-radius);
+  background: var(--card);
+  box-shadow: 4px 4px 0 color-mix(in oklch, var(--foreground) 50%, transparent);
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
+}
+
+@media (hover: hover) {
+  .ph .rp-card:hover {
+    box-shadow: 6px 6px 0 var(--primary);
+    transform: translate(-2px, -2px);
+  }
+}
+
+.ph .rp-nowbook {
+  display: flex;
+  align-items: center;
+  gap: 1.125rem;
+}
+
+.ph .rp-nowbook > div:first-child {
+  width: 5.5rem;
+  flex-shrink: 0;
+}
+
+.ph .rp-nowtitle {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+/* A shelf: the year beside a row of covers that scrolls sideways */
+
+.ph .rp-shelves {
+  padding-top: 1rem;
+}
+
+.ph .rp-shelf {
+  display: grid;
+  gap: 0.75rem 1.5rem;
+  padding-block: 1.75rem;
+  scroll-margin-top: 4rem;
+}
+
+.ph .rp-shelf + .rp-shelf {
+  border-top: 1px solid var(--ink);
+}
+
+.ph .rp-shelfhead {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+@media (min-width: 48rem) {
+  .ph .rp-shelf {
+    grid-template-columns: 10rem minmax(0, 1fr);
+  }
+
+  .ph .rp-shelfhead {
+    display: block;
+  }
+}
+
+.ph .rp-year {
+  margin: 0;
+  font-size: clamp(2.25rem, 4.2vw, 3.25rem);
+  font-weight: 600;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+
+.ph .rp-year[data-words] {
+  font-size: 1.5rem;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.ph .rp-count {
+  margin: 0.5rem 0 0;
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.ph .rp-track {
+  display: flex;
+  gap: 1.125rem;
+  overflow-x: auto;
+  margin: 0 -1.25rem;
+  padding: 6px 1.25rem 12px;
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.ph .rp-track li {
+  width: 6.5rem;
+  flex-shrink: 0;
+}
+
+@media (min-width: 40rem) {
+  .ph .rp-track li {
+    width: 7.25rem;
+  }
+}
+
+.ph .rp-title {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0.625rem 0 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.ph .rp-title a:hover {
+  color: var(--primary);
+}
+
+.ph .rp-sub {
+  overflow: hidden;
+  margin: 0.125rem 0 0;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* H: every cover is raised like a key */
+
+.ph .rp-raised {
+  overflow: hidden;
+  border: 1px solid var(--ink);
+  border-radius: 0.375rem;
+  box-shadow: 3px 3px 0 var(--ink);
+  transition:
+    transform 0.12s,
+    box-shadow 0.12s;
+}
+
+@media (hover: hover) {
+  .ph li:hover > .rp-raised {
+    box-shadow: 5px 5px 0 var(--primary);
+    transform: translate(-2px, -2px);
+  }
+}
+
+/* I: every year is a raised card */
+
+.ph .rp-yearcards {
+  display: grid;
+  gap: 1.25rem;
+  padding-top: 2rem;
+}
+
+.ph .rp-yearcard {
+  scroll-margin-top: 1rem;
+}
+
+.ph .rp-yearcard:hover {
+  transform: none;
+}
+
+.ph .rp-cardhead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.ph .rp-yearcard .rp-track {
+  padding-bottom: 6px;
+}
+
+/* J: a strip of years, and a chart of the year's months beside each shelf */
+
+.ph .rp-strip {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  border-bottom: 1px solid var(--ink);
+  background: var(--band);
+}
+
+.ph .rp-strip ol {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  margin-block: 0;
+  padding-block: 0.5rem;
+  list-style: none;
+  scrollbar-width: none;
+}
+
+.ph .rp-strip a {
+  display: flex;
+  min-width: 3.75rem;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ph .rp-strip a:hover {
+  background: var(--muted);
+}
+
+.ph .rp-strip a[data-selected] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.ph .rp-strip small {
+  font-size: 0.625rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  opacity: 0.75;
+  text-transform: uppercase;
+}
+
+.ph .rp-months {
+  display: none;
+}
+
+@media (min-width: 48rem) {
+  .ph .rp-months {
+    display: grid;
+    height: 3rem;
+    align-items: end;
+    margin-top: 1rem;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 2px;
+  }
+}
+
+.ph .rp-months span {
+  min-height: 2px;
+  border-radius: 2px;
+  background: var(--bar);
+}
+
+.ph .rp-months span[data-empty] {
+  background: var(--bar-empty);
+}
+
+.ph .rp-months span[data-top] {
+  background: var(--primary);
+}
+
+.ph .rp-axis {
+  display: none;
+  justify-content: space-between;
+  margin-top: 0.25rem;
+  color: var(--muted-foreground);
+  font-size: 0.625rem;
+  letter-spacing: 0.06em;
+}
+
+@media (min-width: 48rem) {
+  .ph .rp-axis {
+    display: flex;
+  }
+}
