@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 
-/** Whether `bun run nutrition:token` was asked for hosted, or null when the arguments make no sense. */
+/** Whether a command such as `bun run nutrition:token` was asked for hosted, or null when the arguments make no sense. */
 export function parseLiveFlag(args: string[]): boolean | null {
   if (args.length === 0) return false;
   return args.length === 1 && args[0] === "--live" ? true : null;

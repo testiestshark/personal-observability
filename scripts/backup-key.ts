@@ -33,6 +33,9 @@ function createKeyPair(): { publicKey: Uint8Array; privateKey: string } {
     return result.stdout;
   };
 
+  // Ctrl+C then stops gpg but not this script, which still has the folder to delete.
+  const ignore = () => {};
+  process.on("SIGINT", ignore);
   try {
     run(["--generate-key"], KEY_PARAMETERS);
     return {
@@ -43,6 +46,7 @@ function createKeyPair(): { publicKey: Uint8Array; privateKey: string } {
     // gpg leaves an agent running that holds the folder open.
     inFolder(gpg === "gpg" ? "gpgconf" : join(dirname(gpg), "gpgconf.exe"), ["--kill", "all"]);
     rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    process.off("SIGINT", ignore);
   }
 }
 

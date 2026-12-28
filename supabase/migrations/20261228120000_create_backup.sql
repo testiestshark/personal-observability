@@ -80,7 +80,8 @@ begin
         jsonb_build_object('format', 1, 'created_at', now(), 'tables', tables)::text, 'UTF8'
       ),
       encryption_key,
-      'cipher-algo=aes256, compress-algo=1'
+      -- Not compressed, because the length would then say something about the contents.
+      'cipher-algo=aes256, compress-algo=0'
     )),
     'rows', (
       select jsonb_object_agg(t.name, jsonb_array_length(t.contents))

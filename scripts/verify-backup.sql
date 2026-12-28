@@ -66,7 +66,7 @@ insert into public.daily_nutrition
 values (current_setting('test.owner_id')::uuid, '1900-01-01', 2000, 150, 200, 60),
        (current_setting('test.other_id')::uuid, '1900-01-01', 2999, 150, 200, 60);
 insert into public.books (user_id, goodreads_review_id, shelf, position, title, author)
-values (current_setting('test.owner_id')::uuid, 'test-1', 'read', 0, 'Títle “one” 書', 'An author'),
+values (current_setting('test.owner_id')::uuid, 'test-1', 'read', 0, U&'T\00EDtle \201Cone\201D \66F8', 'An author'),
        (current_setting('test.owner_id')::uuid, 'test-2', 'to-read', 0, 'Title two', 'An author'),
        (current_setting('test.other_id')::uuid, 'test-1', 'read', 0, 'Not the owner''s', 'An author');
 insert into public.read_throughs (user_id, book_id, finished_on)
@@ -218,8 +218,10 @@ begin
      '{"weight_entries": 2, "unpublished_days": 1, "daily_nutrition": 1, "books": 2, "read_throughs": 1}' then
     raise exception 'the row counts are wrong: %', answer -> 'rows';
   end if;
-  if answer ->> 'backup' not like '-----BEGIN PGP MESSAGE-----%' then
-    raise exception 'the backup is not an encrypted message';
+  -- The whole text, so that nothing readable can sit in a header or after the end.
+  if answer ->> 'backup' !~
+     '\A-----BEGIN PGP MESSAGE-----\n\n[A-Za-z0-9+/=\n]+\n-----END PGP MESSAGE-----\n\Z' then
+    raise exception 'the backup is not one encrypted message and nothing else';
   end if;
 
   contents := convert_from(extensions.pgp_pub_decrypt_bytea(

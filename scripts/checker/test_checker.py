@@ -380,6 +380,19 @@ class BackupTests(unittest.TestCase):
                 self.assertIn("none left", problem.detail)
                 self.assertEqual(self.problems_after(counts(**{table: 0}), counts(**{table: 0})), [])
 
+    def test_an_empty_table_is_reported_until_its_rows_are_back(self) -> None:
+        self.problems_after(counts(), counts(weight_entries=0))
+        for day in range(8, 28):
+            self.assertEqual([p.id for p in self.morning(day)], ["weight_entries"], day)
+        self.rows = counts()
+        self.assertEqual(self.morning(28), [])
+
+    def test_no_unpublished_days_is_reported_only_until_the_next_backup(self) -> None:
+        # The owner may have published them all again.
+        [problem] = self.problems_after(counts(), counts(unpublished_days=0))
+        self.assertEqual(problem.id, "unpublished_days")
+        self.assertEqual(self.morning(14), [])
+
     def test_a_table_the_database_no_longer_sends_counts_as_empty(self) -> None:
         [problem] = self.problems_after(counts(extra=1), counts())
         self.assertEqual(problem.name, "Backup of extra")

@@ -58,7 +58,7 @@ class CheckerError(RuntimeError):
 
 @dataclass(frozen=True)
 class Problem:
-    """Something wrong now. Its name and detail are sent, so they hold nothing else personal."""
+    """Something wrong now. Its three texts are sent, so they hold nothing else personal."""
 
     id: str
     name: str
@@ -175,7 +175,7 @@ def new_backup(answer: Any, day: date) -> Backup:
 
 
 def backup_problems(folder: BackupFolder, today: date) -> list[Problem]:
-    """What is wrong with the backups kept: too old, or with fewer rows than the one before."""
+    """What is wrong with the backups kept: too old, or missing rows that earlier ones have."""
     days = folder.days()
     if not days:
         return [Problem("age", "Backup", "none has been made yet")]
@@ -186,19 +186,26 @@ def backup_problems(folder: BackupFolder, today: date) -> list[Problem]:
     if len(days) < 2:
         return problems
 
-    previous, newest = folder.rows(days[-2]), folder.rows(days[-1])
-    for table, before in previous.items():
-        now = newest.get(table, 0)
-        if before > 0 and now == 0:
-            detail = "none left, and the backup before had some"
+    *earlier, newest = [folder.rows(day) for day in days]
+    previous = earlier[-1]
+    # In the order of the tables, with any the database has stopped sending after them.
+    for table in dict.fromkeys(table for rows in [BACKUP_TABLES, *earlier] for table in rows):
+        before, now = previous.get(table, 0), newest.get(table, 0)
+        # Any kept backup counts, or the message would stop after a week with the rows still gone.
+        # Only Unpublished days can rightly go down to none.
+        had_rows = before > 0 or (
+            table != "unpublished_days" and any(rows.get(table, 0) > 0 for rows in earlier)
+        )
+        if had_rows and now == 0:
+            detail = "none left, and an earlier backup has some"
         # In whole numbers, so that exactly 10% is not over it.
         elif table == "weight_entries" and (before - now) * 10 > before:
             detail = "over 10% fewer than in the backup before"
         else:
             continue
-        # It clears when the next backup is no smaller, which does not mean the rows are back.
+        # A drop clears after the next backup, which does not mean the rows are back.
         name = f"Backup of {BACKUP_TABLES.get(table, table)}"
-        problems.append(Problem(table, name, detail, "the newest backup has not lost any more"))
+        problems.append(Problem(table, name, detail, "no such loss in the newest backup"))
     return problems
 
 
@@ -424,7 +431,7 @@ def owner_session() -> Callable[..., Any]:
         return session["access_token"]
 
     def ask(query: str, body: dict[str, Any] | None = None) -> Any:
-        # Row Level Security leaves only the owner's own rows.
+        # Row Level Security leaves only the owner's own rows. create_backup sees to that itself.
         return _fetch_json(
             "Supabase",
             Request(

@@ -13,14 +13,14 @@ sync_runs -> hourly checker -> ntfy -> the owner's phone
 ```
 
 The code is `scripts/checker/checker.py`, standard library only. It signs in as the owner, so Row
-Level Security applies to what it reads.
+Level Security applies to what it reads. The backup is the exception: see [BACKUP.md](../BACKUP.md).
 
 ## What it checks
 
 | Problem       | Message when                                                                                                | Checked      |
 | ------------- | ----------------------------------------------------------------------------------------------------------- | ------------ |
 | Broken source | Garmin, Hevy, GitHub or Goodreads has had no good **Worker run** for 24 hours or more, or has never had one | Each morning |
-| Backup        | The newest is over 8 days old, or has lost rows since the one before                                        | Each morning |
+| Backup        | The newest is over 8 days old, or a table is empty or weigh-ins fell by over 10% since the one before       | Each morning |
 
 It also makes the backup, once a week. See [BACKUP.md](../BACKUP.md).
 
@@ -83,7 +83,7 @@ bun run checker:test           # the unit tests, in the image Railway builds
 ```
 
 - Before 08:00, or when that day's check is done, a run has nothing to check. Delete
-  `.checker/` (gitignored), which holds the state, to have it check again.
+  `.checker/` (gitignored), which holds the state and any local backups, to have it check again.
 - Local data is a copy, so its Worker runs are usually old and every source is reported.
 - A local backup needs a local key, from `bun run backup:key`. Without one, the run reports that none has been made.
 - Without `CHECKER_PING_URL` a local run says that no ping was sent. Never put the live address there: a

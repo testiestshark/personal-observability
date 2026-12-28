@@ -22,8 +22,8 @@ reading those tables directly still needs. With no key set it refuses.
 The public key is one row in `backup.public_key`. No API role can use the `backup` schema, and it must
 never be exposed. `scripts/verify-backup.sql` checks all of this, and that a backup holds every column.
 
-A new table of Irreplaceable data must be added in four places: the function, `BACKUP_TABLES` in
-`scripts/checker/checker.py`, `scripts/verify-backup.sql` and the definition in `CONTEXT.md`. A new column in a
+A new table of Irreplaceable data must be added to the function, `BACKUP_TABLES` in
+`scripts/checker/checker.py` and `counts()` in its tests, `scripts/verify-backup.sql` and the definition in `CONTEXT.md`. A new column in a
 table already there needs nothing.
 
 ## Making the key pair
@@ -67,13 +67,20 @@ gpg --decrypt backup-2026-12-28.asc
 | Message                                      | When                                                       |
 | -------------------------------------------- | ---------------------------------------------------------- |
 | Backup: the newest is 9 days old             | The newest is over 8 days old, or there has never been one |
-| Backup of books: none left, ...              | A table that had rows in the backup before has none        |
+| Backup of books: none left, ...              | A table has none, and an earlier backup has some           |
 | Backup of weigh-ins: over 10% fewer than ... | Weigh-ins dropped by more than 10% since the backup before |
 
-They never give a row count. The last two compare the newest backup with the one before it, so they repeat daily
-until the next backup and then clear, **whether or not the rows came back**. The clearing message says only that
-no more were lost. If the loss is real, restore from a file made before it: there is a year of them.
-Republishing your only Unpublished day also gives a message, and needs nothing doing.
+They never give a row count. Each repeats daily:
+
+- **An empty table**, until it has rows again, or until no kept backup has any. Unpublished days are the exception, because
+  you may have republished them all: that message clears at the next backup.
+- **A drop in weigh-ins**, until the next backup, because it compares the newest with the one before. It then clears
+  **whether or not the rows came back**.
+
+If the loss is real, restore from a file made before it: there is a year of them.
 
 If the log says `The weekly backup failed: Supabase refused the request`, the likely causes are that no key is
 set or that the migration is not applied.
+
+If the log says that the backup of a day could not be read, that file is damaged. The checker does not ping until it
+is deleted.
