@@ -1,4 +1,4 @@
-import { SITE_NAME } from "@/lib/public-site/brand";
+import { pageTitle } from "@/lib/public-site/brand";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { PageHeader, Placeholder, PlaceholderRow } from "@/components/app-shell";
@@ -16,12 +16,12 @@ import { getNutritionReceivedAt } from "@/lib/nutrition/nutrition.functions";
 export const Route = createFileRoute("/me/integrations")({
   head: () => ({
     meta: [
-      { title: `Sources — ${SITE_NAME}` },
+      { title: pageTitle("Sources") },
       {
         name: "description",
         content: "Manage the data sources that will feed your private workspace.",
       },
-      { property: "og:title", content: `Sources — ${SITE_NAME}` },
+      { property: "og:title", content: pageTitle("Sources") },
       {
         property: "og:description",
         content: "Manage the data sources that will feed your private workspace.",

@@ -19,8 +19,8 @@ describe("publicHead", () => {
 
   it("puts a page's own name before the site's, in the tab and the link preview alike", () => {
     const head = publicHead("Published runs.", "Runs");
-    expect(head.meta).toContainEqual({ title: `Runs — ${SITE_NAME}` });
-    expect(content(head, "og:title")).toMatchObject({ content: `Runs — ${SITE_NAME}` });
+    expect(head.meta).toContainEqual({ title: "Runs | Rhys Frampton" });
+    expect(content(head, "og:title")).toMatchObject({ content: "Runs | Rhys Frampton" });
   });
 
   it("never carries the private app's name", () => {
