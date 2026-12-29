@@ -4,7 +4,7 @@
  */
 export const SITE_NAME = "Rhys Frampton";
 
-/** A page's tab title: its own name, then the site's. */
+/** A page's title, in the tab and in link previews: its own name, then the site's. */
 export function pageTitle(page: string) {
   return `${page} | ${SITE_NAME}`;
 }
