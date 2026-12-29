@@ -1,4 +1,4 @@
-import { SITE_NAME } from "@/lib/public-site/brand";
+import { pageTitle } from "@/lib/public-site/brand";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { PageHeader, Placeholder } from "@/components/app-shell";
@@ -6,12 +6,12 @@ import { PageHeader, Placeholder } from "@/components/app-shell";
 export const Route = createFileRoute("/me/timeline")({
   head: () => ({
     meta: [
-      { title: `Timeline — ${SITE_NAME}` },
+      { title: pageTitle("Timeline") },
       {
         name: "description",
         content: "A chronological record of activity, health and reflection over time.",
       },
-      { property: "og:title", content: `Timeline — ${SITE_NAME}` },
+      { property: "og:title", content: pageTitle("Timeline") },
       {
         property: "og:description",
         content: "A chronological record of activity, health and reflection over time.",

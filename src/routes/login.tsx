@@ -1,4 +1,4 @@
-import { SITE_NAME } from "@/lib/public-site/brand";
+import { pageTitle, SITE_NAME } from "@/lib/public-site/brand";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent, type ReactNode } from "react";
 
@@ -20,7 +20,7 @@ import { SIGNUP_ENABLED } from "@/lib/auth/signup-policy";
 export const Route = createFileRoute("/login")({
   head: () => ({
     meta: [
-      { title: `Sign in — ${SITE_NAME}` },
+      { title: pageTitle("Sign in") },
       { name: "description", content: "Sign in to your private workspace." },
       { name: "robots", content: "noindex" },
     ],

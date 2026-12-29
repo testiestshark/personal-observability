@@ -4,12 +4,17 @@
  */
 export const SITE_NAME = "Rhys Frampton";
 
+/** A page's title, in the tab and in link previews: its own name, then the site's. */
+export function pageTitle(page: string) {
+  return `${page} | ${SITE_NAME}`;
+}
+
 /**
  * A public page's `head`: its tab title, and the title and description a link preview
  * shows. `page` is left out on the home page, whose title is the site's name alone.
  */
 export function publicHead(description: string, page?: string) {
-  const title = page ? `${page} — ${SITE_NAME}` : SITE_NAME;
+  const title = page ? pageTitle(page) : SITE_NAME;
   return {
     meta: [
       { title },

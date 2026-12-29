@@ -1,4 +1,4 @@
-import { SITE_NAME } from "@/lib/public-site/brand";
+import { pageTitle } from "@/lib/public-site/brand";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 
 import { AuthenticatorSetup } from "@/components/authenticator-setup";
@@ -10,12 +10,12 @@ import type { SignOutScope } from "@/lib/auth/end-session";
 export const Route = createFileRoute("/me/settings")({
   head: () => ({
     meta: [
-      { title: `Settings — ${SITE_NAME}` },
+      { title: pageTitle("Settings") },
       {
         name: "description",
         content: "Preferences, privacy choices and data handling for your personal workspace.",
       },
-      { property: "og:title", content: `Settings — ${SITE_NAME}` },
+      { property: "og:title", content: pageTitle("Settings") },
       {
         property: "og:description",
         content: "Preferences, privacy choices and data handling for your workspace.",
